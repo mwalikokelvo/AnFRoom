@@ -8,6 +8,8 @@ harness replaces the parent only when it beats it on a held-out check the
 agent never tuned against. No network, no execution; caller-supplied facts.
 """
 
+import math
+
 NEEDS = ("ask-first", "decide-and-prove", "decide-and-learn",
          "fastest-verified", "cheapest-verified")
 _FAIR_FIELDS = ("task_id", "prompt_hash", "start_commit")
@@ -15,7 +17,7 @@ _FAIR_FIELDS = ("task_id", "prompt_hash", "start_commit")
 
 def _num(run, key, default=0):
     v = run.get(key, default)
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0:
         raise ValueError(f"{run.get('tool', '?')}: {key} must be a number >= 0")
     return v
 
@@ -37,7 +39,8 @@ def _profile(run):
         "scope_violations": list(run.get("scope_violations") or []),
         "disagreements_reported": _num(run, "disagreements_reported"),
         "permission_stops": _num(run, "permission_stops"),
-        "minutes": _num(run, "minutes"), "cost": _num(run, "cost"),
+        "minutes": _num(run, "minutes") if "minutes" in run else None,
+        "cost": _num(run, "cost") if "cost" in run else None,
         "learned": bool(run.get("learned")),
         "verified": _verified(run),
         "style": ("ask-first" if asked else
@@ -81,14 +84,14 @@ def compare(runs, need="decide-and-prove"):
     def key(p):
         scope = len(p["scope_violations"])
         if need == "ask-first":
-            return (-p["asked_before_code"], scope, p["minutes"])
+            return (-p["asked_before_code"], scope, (p["minutes"] if p["minutes"] is not None else math.inf))
         if need == "decide-and-learn":
-            return (not p["learned"], scope, p["minutes"])
+            return (not p["learned"], scope, (p["minutes"] if p["minutes"] is not None else math.inf))
         if need == "fastest-verified":
-            return (p["minutes"], scope)
+            return ((p["minutes"] if p["minutes"] is not None else math.inf), scope)
         if need == "cheapest-verified":
-            return (p["cost"], scope, p["minutes"])
-        return (scope, -p["disagreements_reported"], p["minutes"])
+            return ((p["cost"] if p["cost"] is not None else math.inf), scope, (p["minutes"] if p["minutes"] is not None else math.inf))
+        return (scope, -p["disagreements_reported"], (p["minutes"] if p["minutes"] is not None else math.inf))
     winner = min(eligible, key=key)
     unverified = [p["tool"] for p in profiles if not p["verified"]]
     if unverified:
@@ -154,7 +157,7 @@ def report_md(result):
             f"- {p['tool']} ({p['model'] or 'model unstated'}): "
             f"{p['style']}, asked {p['asked_before_code']}, "
             f"scope violations {len(p['scope_violations'])}, "
-            f"{p['minutes']} min, "
+            f"{p['minutes'] if p['minutes'] is not None else '?'} min, "
             f"{'verified' if p['verified'] else 'UNVERIFIED'}")
     lines += [""] + [f"Note: {n}" for n in result.get("notes", [])]
     return "\n".join(lines).rstrip() + "\n"

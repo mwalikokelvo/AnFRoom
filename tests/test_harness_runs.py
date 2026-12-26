@@ -50,6 +50,13 @@ class Compare(unittest.TestCase):
         with self.assertRaises(ValueError): compare(self.runs, "vibes")
         with self.assertRaises(ValueError): compare([run("A", minutes=-1), run("B")])
 
+    def test_missing_cost_never_wins_cheapest_and_nan_rejected(self):
+        runs = [run("Unknown"), run("Priced", cost=5)]
+        del runs[0]["minutes"]
+        self.assertEqual(compare(runs, "cheapest-verified")["winner"], "Priced")
+        with self.assertRaises(ValueError):
+            compare([run("A", minutes=float("nan")), run("B")])
+
     def test_report(self):
         md = report_md(compare(self.runs, "ask-first"))
         self.assertIn("Asker", md); self.assertIn("verified", md)
