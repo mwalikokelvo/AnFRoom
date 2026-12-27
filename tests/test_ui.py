@@ -57,5 +57,35 @@ class UiGateTests(unittest.TestCase):
         self.assertIn("Root cause", ui)
 
 
+    def test_retention_preview_clears_on_forget(self):
+        import json, shutil, subprocess
+        app = (STATIC / 'app.js').read_text(encoding='utf-8')
+        start = app.index('function clearDashboard()')
+        clear = app[start:app.index('async function decide(',start)]
+        start = app.index('$("retention-run").addEventListener')
+        handler = app[start:app.index('function maybeNotify',start)]
+        self.assertIn('"retention-out"', clear)
+        self.assertIn('if (gen !== generation) return;', handler)
+        if not shutil.which('node'):
+            self.skipTest('Node unavailable; source guards checked')
+        script = 'const clear=' + json.dumps(clear) + ';const handler=' + json.dumps(handler) + ';\n' + r'''
+(async()=>{
+const a=require('node:assert/strict');let generation=0,paused,publicPaused,lastDashboard,activeView,askQuery,activeAsk;
+const nodes=new Map(),status=[];let resolve,reject;
+const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',children:[],value:'90',append(x){this.children.push(x)},replaceChildren(){this.children=[];this.textContent=''},remove(){},addEventListener(_,f){this.click=f}});return nodes.get(id)};
+const renderViews=()=>{},setStatus=x=>status.push(x),el=(_,x)=>x,api=()=>new Promise((r,j)=>{resolve=r;reject=j});
+const reset=eval('('+clear.trim()+')');eval(handler);
+const data={totals:{eligible:2,protected:3,in_notice_window:0,overdue:2},domains:{tasks:{eligible:2,protected:3}}};
+let run=$('retention-run');let p=run.click();resolve(data);await p;a.equal($('retention-out').children.length,2);
+reset();a.equal($('retention-out').children.length,0);
+p=run.click();reset();resolve(data);await p;a.equal($('retention-out').children.length,0);
+p=run.click();reset();reject(Error('fixture'));await p;a.equal(status.length,0);
+p=run.click();reject(Error('normal'));await p;a.deepEqual(status,['normal']);
+})().catch(e=>{console.error(e);process.exitCode=1;});
+'''
+        result = subprocess.run(['node','-e',script],capture_output=True,text=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
