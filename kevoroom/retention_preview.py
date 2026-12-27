@@ -20,8 +20,8 @@ Rules, per domain:
 (messages/audit), still active (tasks), or undecided (decisions).
 
 Each eligible row gets a leaves-at time: the later of (created + keep
-window) and an optional policy start floor, so turning a policy on can
-never make history vanish without the notice window first. Rows whose
+window) and an optional policy start floor. The notice window classifies
+preview rows; no mandatory grace period or enforcement is implied. Rows whose
 leaves-at is inside the notice window are flagged; rows already past it
 are flagged overdue. Sampling is bounded per domain and says so.
 """
@@ -65,8 +65,8 @@ def preview(room, actor, keep_days=90, notice_days=7, starts_at=None,
         "tasks": (
             "SELECT id, updated AS stamp FROM tasks WHERE updated<=? "
             "AND status IN ('Done','Rejected')",
-            "SELECT COUNT(*) FROM tasks WHERE updated<=? "
-            "AND status NOT IN ('Done','Rejected')"),
+            "SELECT COUNT(*) FROM tasks WHERE "
+            "status NOT IN ('Done','Rejected')"),
         "decisions": (
             "SELECT id, decided AS stamp FROM decisions "
             "WHERE decided IS NOT NULL AND decided<=?",

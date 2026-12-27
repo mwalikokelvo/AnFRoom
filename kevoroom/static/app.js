@@ -83,7 +83,7 @@ function fill(id, items, empty, total) {
 function clearDashboard() {
   generation += 1;
   $("update-dialog")?.remove();
-  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "offline-presence", "offline-queue", "key-backup", "replay-lanes", "replay-latest", "replay-notes"].forEach((id) => $(id).replaceChildren());
+  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup", "retention-out", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect"].forEach((id) => $(id).replaceChildren());
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
@@ -1729,10 +1729,12 @@ $("notifications-read").addEventListener("click", async () => {
   catch (e) { setStatus(e.message); }
 });
 $("retention-run").addEventListener("click", async () => {
+  const gen = generation;
   const out = $("retention-out"); out.textContent = "";
   try {
     const days = Number($("retention-days").value) || 90;
     const r = await api("retention_preview", {keep_days: days});
+    if (gen !== generation) return;
     out.append(el("p", "Dry run \u2014 deletes nothing. Eligible: " +
       r.totals.eligible + " \u00b7 protected: " + r.totals.protected +
       " \u00b7 in notice window (sample): " + r.totals.in_notice_window +
@@ -1742,7 +1744,7 @@ $("retention-run").addEventListener("click", async () => {
         d.protected + " protected" +
         (d.sample_truncated ? " (sample bounded)" : ""), "meta"));
     });
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 });
 function maybeNotify(d) {
   const needs = (d.counts.decisions || 0) + (d.counts.needs_tasks || 0);

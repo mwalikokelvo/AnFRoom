@@ -16,9 +16,9 @@ or text copied.
   (`scheduled` / `in_notice_window` / `overdue`) — never message
   bodies, task titles, or decision questions, so E2EE rooms preview
   without decrypting anything.
-- `starts_at` is a floor: leaves-at is never earlier than it, so
-  switching a policy on cannot make history vanish inside the notice
-  window.
+- `starts_at` is a floor: leaves-at is never earlier than it. The
+  notice window classifies preview rows; it does not guarantee a
+  grace period or enforce any retention policy.
 - Deletes nothing. There is no enforcement path in this slice; a real
   sweep needs its own decision, review, and proof.
 - UI: "Retention preview — dry run only" panel on the dashboard.
