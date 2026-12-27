@@ -68,6 +68,37 @@ class CronNextRunTest(unittest.TestCase):
         nxt = next_run("0 9 1 JAN *", "UTC", after=ts(2026, 12, 25))
         self.assertEqual(nxt["local"], "2027-01-01T09:00:00+00:00")
 
+    def test_wildcard_steps_keep_day_intersection(self):
+        after = ts(2026, 12, 25)
+        cases = (
+            ("0 9 */2 * MON", "2027-01-11T09:00:00Z"),
+            ("0 9 27 * */2", "2026-12-27T09:00:00Z"),
+            ("0 9 */2 * */2", "2026-12-27T09:00:00Z"),
+            ("0 9 */1 * MON", "2026-12-28T09:00:00Z"),
+            ("0 9 * * MON", "2026-12-28T09:00:00Z"),
+            ("0 9 27 * *", "2026-12-27T09:00:00Z"),
+            ("0 9 27 * MON", "2026-12-27T09:00:00Z"),
+            ("0 9 1-31 * MON", "2026-12-25T09:00:00Z"),
+        )
+        for expr, expected in cases:
+            with self.subTest(expr=expr):
+                self.assertEqual(next_run(expr, "UTC", after=after)["utc"],
+                                 expected)
+
+    def test_wildcard_day_flags_preserve_step_values(self):
+        cron = parse_cron("0 9 */2 * */2")
+        self.assertFalse(cron["day-of-month_restricted"])
+        self.assertFalse(cron["day-of-week_restricted"])
+        self.assertEqual(cron["day-of-month"], set(range(1, 32, 2)))
+        self.assertEqual(cron["day-of-week"], {0, 2, 4, 6})
+        cron = parse_cron("0 9 */2,8 * MON")
+        self.assertFalse(cron["day-of-month_restricted"])
+        self.assertTrue(cron["day-of-week_restricted"])
+        self.assertIn(8, cron["day-of-month"])
+        cron = parse_cron("0 9 1-31 * 0-6")
+        self.assertTrue(cron["day-of-month_restricted"])
+        self.assertTrue(cron["day-of-week_restricted"])
+
     def test_steps_lists_and_sunday_seven(self):
         nxt = next_run("*/15 * * * *", "UTC", after=ts(2026, 12, 25, 10, 7))
         self.assertEqual(nxt["local"], "2026-12-25T10:15:00+00:00")
