@@ -27,7 +27,8 @@ class BrainTest(unittest.TestCase):
         self.r.add_member(self.owner, "ops", v["agent_id"])
         self.n = 0
 
-    def job(self, surfaces=("parser",), title=None, harness=None):
+    def job(self, surfaces=("parser",), title=None, harness=None,
+            budget=None):
         self.n += 1
         t = self.r.create_task(self.owner, "ops",
                                title or f"Job {self.n}",
@@ -35,7 +36,7 @@ class BrainTest(unittest.TestCase):
         self.r.claim_task(self.builder, t["task_id"])
         out = self.r.factory_start(self.builder, t["task_id"],
                                    list(surfaces), [], CRIT,
-                                   harness=harness)
+                                   harness=harness, budget=budget)
         return t["task_id"], out
 
     def test_finding_becomes_next_jobs_head_start(self):
@@ -197,3 +198,26 @@ class BrainTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BudgetTest(unittest.TestCase):
+    setUp = BrainTest.setUp
+    job = BrainTest.job
+
+    def test_declared_budget_recorded_and_in_metrics(self):
+        _, out = self.job(budget={"ci_minutes": 20, "tokens": 50000,
+                                  "owner_minutes": 10})
+        self.assertEqual(out["budget"]["ci_minutes"], 20)
+        m = self.r.factory_metrics(self.owner)
+        self.assertEqual(m["budget"]["jobs_declared"], 1)
+        self.assertEqual(m["budget"]["tokens"], 50000)
+
+    def test_undeclared_and_invalid_budgets(self):
+        _, out = self.job()
+        self.assertEqual(out["budget"], "undeclared")
+        self.assertIn("not declared",
+                      self.r.factory_metrics(self.owner)["budget"])
+        for bad in ({"ci_minutes": 0}, {"tokens": -1},
+                    {"money": 5}, {"owner_minutes": "ten"}, {}):
+            with self.assertRaises(ValueError):
+                self.job(budget=bad)

@@ -94,6 +94,9 @@ def _ensure(room):
     if cols and "harness" not in cols:
         room.db.execute("ALTER TABLE factory_jobs ADD COLUMN "
                         "harness TEXT")
+    if cols and "budget" not in cols:
+        room.db.execute("ALTER TABLE factory_jobs ADD COLUMN "
+                        "budget TEXT")
     room.db.commit()
 
 
@@ -261,6 +264,32 @@ def validate_harness(harness):
             "done_checks": checks, "network": harness["network"]}
 
 
+BUDGET_FIELDS = {"ci_minutes": 600, "tokens": 100_000_000,
+                 "owner_minutes": 480}
+
+
+def validate_budget(budget):
+    """Declared scarce-unit budget before building (Factory v2).
+    Optional for old callers; once declared it is recorded and
+    metrics compare declared vs recorded CI. Never estimated."""
+    if budget is None:
+        return None
+    if not isinstance(budget, dict) or not budget or \
+            set(budget) - set(BUDGET_FIELDS):
+        raise ValueError("budget: any of "
+                         f"{sorted(BUDGET_FIELDS)}, numbers only")
+    out = {}
+    for k, cap in BUDGET_FIELDS.items():
+        if k not in budget:
+            continue
+        v = budget[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) \
+                or not 0 < v <= cap:
+            raise ValueError(f"budget.{k}: number 0-{cap}")
+        out[k] = v
+    return out
+
+
 def factory_failure(room, actor, task_id, what_failed, evidence,
                     _kind="failure"):
     """A real failure (red main, crash, drill) comes back as work:
@@ -425,6 +454,15 @@ def factory_metrics(room, actor):
         "GROUP BY status")}
     fed = sum(1 for j in jobs if j.get("head_start") and
               json.loads(j["head_start"]).get("lessons"))
+    declared = [json.loads(j["budget"]) for j in jobs
+                if j.get("budget")]
+    budget = ({"jobs_declared": len(declared),
+               **{k: sum(d.get(k, 0) for d in declared)
+                  for k in BUDGET_FIELDS},
+               "note": "declared at start; recorded CI above is "
+                       "the spend, declared is the plan"}
+              if declared else
+              "not declared on any job yet; never estimated")
 
     def _slice(rows):
         if not rows:
@@ -455,6 +493,7 @@ def factory_metrics(room, actor):
         "ci": ({"runs": ci["n"], "minutes": round(ci["m"], 1),
                 "failed_runs": ci["f"]} if ci["n"]
                else "not recorded (factory_ci_record); never estimated"),
+        "budget": budget,
         "review": review_pressure(room),
         "council": council_metrics(room),
         "note": "Real rows only. No simulated numbers, no savings "
