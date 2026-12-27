@@ -12,7 +12,8 @@ each venue's own pages. That identification is ours, labelled as such
 in the code — not attributed to the video. Microns and Flippa are
 included as adjacent venues so the set is complete, not trimmed.
 
-Adopted original slice: `listing_draft` (API/MCP) builds the whole
+Adopted original slice: `listing_draft` (API/MCP, and the web UI's
+More -> Project pack section since Dec 27) builds the whole
 pack locally — draft (showcase / co-founder / handover-note intents),
 readiness checklist naming gaps, valuation **method**, per-venue fit
 check + copy block for all five venues, source-labelled metrics
@@ -66,8 +67,9 @@ answer the fit check returns.
   post/publish fields — rejected, not ignored. Nothing here posts,
   signs up, spends, or sets a price. Posting and pricing stay human
   decisions outside this app, on the user's tap only.
-- A metric labelled `provider_verified` must name the provider and an
-  as-of date; `revenue_verified` without such a metric is rejected.
+- A metric labelled `provider_verified` must name the provider and a
+  real, non-future ISO as-of date, and renders as user-attributed
+  (no provider receipt is checked locally); `revenue_verified` without such a metric is rejected.
   Numbers are never invented or upgraded.
 - Secret-looking strings are rejected from every field.
 

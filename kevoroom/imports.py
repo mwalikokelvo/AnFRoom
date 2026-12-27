@@ -1,8 +1,8 @@
 """Bounded parsing for anything that arrives from outside.
 
-There is no file upload in Kevo Room: the HTTP surface is JSON only,
-backups are local CLI files, and imports are closed JSON/markdown
-forms (pinned by tests/test_import_security.py). This module is the
+The HTTP surface is JSON only: file intake (kevoroom/intake.py)
+rides it as base64 chunks, never multipart, and unknown routes
+stay refused (pinned by tests/test_import_security.py). This module is the
 one place outside bytes become objects, so the caps live here instead
 of being re-derived per endpoint:
 

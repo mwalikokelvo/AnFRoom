@@ -314,15 +314,21 @@ def verify(record, expected_public_key=None):
 
 def export_bundle(records):
     """Export records to a portable JSON bundle string (lossless)."""
+    if len(records) > MAX_RECORDS:
+        raise RecordError("bundle: more records than the import cap")
     seen = set()
     for record in records:
         validate(record)
         if record["id"] in seen:
             raise RecordError(f"id: duplicate record id {record['id']!r}")
         seen.add(record["id"])
-    return json.dumps(
+    text = json.dumps(
         {"bundle": "kevoroom.records/1", "records": records},
         sort_keys=True, ensure_ascii=False, indent=2, allow_nan=False)
+    if len(text.encode("utf-8")) > MAX_BUNDLE_BYTES:
+        raise RecordError("bundle: larger than the import size cap; "
+                          "export in smaller bundles")
+    return text
 
 
 def import_bundle(text):
@@ -356,6 +362,8 @@ def import_bundle(text):
     records = data.get("records")
     if not isinstance(records, list) or len(records) > MAX_RECORDS:
         raise RecordError("bundle.records: must be a list within the cap")
+    if len(records) > MAX_RECORDS:
+        raise RecordError("bundle: more records than the import cap")
     seen = set()
     for record in records:
         validate(record)

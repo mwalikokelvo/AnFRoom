@@ -199,7 +199,7 @@ def _lanes(events):
 
 
 def view(room, actor, recording_id, timeline="seq", start=None, end=None,
-         at=None, prefix=None, kinds=None):
+         at=None, prefix=None, kinds=None, states=None, depths=None):
     """Replay view: lanes + range events + latest-at snapshot + notes.
 
     Range (start/end) and cursor (at) are read on the chosen timeline:
@@ -218,10 +218,21 @@ def view(room, actor, recording_id, timeline="seq", start=None, end=None,
                                or (prefix not in KINDS
                                    and not _PATH.match(prefix))):
         raise ValueError("prefix must be an entity kind or entity path")
+    if states is not None and (not isinstance(states, list)
+                               or any(st not in STATES for st in states)):
+        raise ValueError(f"states must be a subset of {list(STATES)}")
+    if depths is not None and (not isinstance(depths, dict) or any(
+            k not in KINDS or isinstance(v, bool)
+            or not isinstance(v, int) or not 1 <= v <= 4
+            for k, v in depths.items())):
+        raise ValueError("depths must map entity kinds to depths 1-4")
     events = _events(room, recording_id)
     key = "seq" if timeline == "seq" else "wall_ms"
     scoped = [e for e in events
               if (not kinds or e["entity_path"].split("/")[0] in kinds)
+              and (not states or e["state"] in states)
+              and (not depths or e["entity_path"].count("/")
+                   <= depths.get(e["entity_path"].split("/")[0], 4))
               and (not prefix or e["entity_path"] == prefix
                    or e["entity_path"].startswith(prefix + "/"))]
     in_range = [e for e in scoped
@@ -285,13 +296,18 @@ def validate_blueprint(bp):
             f"blueprint carries non-shareable fields: {sorted(extra)}")
     if bp.get("timeline") not in TIMELINES:
         raise ValueError("blueprint timeline must be 'seq' or 'wall'")
-    for lane in bp.get("lanes") or []:
+    lanes = bp.get("lanes") or []
+    if not isinstance(lanes, list):
+        raise ValueError("blueprint lanes must be a list")
+    for lane in lanes:
         if not isinstance(lane, dict) or set(lane) != {"kind", "depth"} \
                 or lane["kind"] not in KINDS \
+                or isinstance(lane["depth"], bool) \
                 or not isinstance(lane["depth"], int) \
                 or not 1 <= lane["depth"] <= 4:
             raise ValueError("blueprint lanes are {kind, depth} only")
-    if any(s not in STATES for s in bp.get("states") or []):
+    if not isinstance(bp.get("states") or [], list) or \
+            any(s not in STATES for s in bp.get("states") or []):
         raise ValueError("blueprint states must be known states")
     if bp.get("window") is not None and (
             isinstance(bp["window"], bool)
@@ -304,9 +320,18 @@ def validate_blueprint(bp):
 
 
 def apply_blueprint(room, actor, recording_id, bp):
+    """Apply means apply: kinds, lane depths and states all filter.
+
+    (Window/preset only choose where an incident view centres; they
+    are not filters, and incident_view is where they act.)
+    """
     validate_blueprint(bp)
-    kinds = [lane["kind"] for lane in bp.get("lanes") or []] or None
-    return view(room, actor, recording_id, timeline=bp["timeline"], kinds=kinds)
+    lanes = bp.get("lanes") or []
+    kinds = [lane["kind"] for lane in lanes] or None
+    depths = {lane["kind"]: lane["depth"] for lane in lanes} or None
+    return view(room, actor, recording_id, timeline=bp["timeline"],
+                kinds=kinds, states=bp.get("states") or None,
+                depths=depths)
 
 
 def incident_view(room, actor, recording_id):
@@ -343,43 +368,70 @@ _TASK_STATE = {"Proposed": "queued", "Queued": "queued", "Claimed": "working",
                "Verified": "done", "Done": "done", "Rejected": "rejected"}
 
 
+def _safe_label(text):
+    """Capture never dies on one row: a secret-like or over-long title
+    is redacted/truncated in the recording, not leaked, not fatal."""
+    text = str(text or "")[:200].strip()
+    return "[redacted label]" if _SECRETISH.search(text) else text
+
+
 def capture(room, actor, title="Room snapshot"):
     """Record current non-public room state as a replayable run.
 
     Owner-only (dashboard scope). E2EE rooms contribute nothing: their
     content is ciphertext to this host and stays out of recordings.
+    Manual snapshot, honestly: room work is not auto-recorded by this
+    call; partner-run events (missions, edit approvals, sessions)
+    record themselves, and partners may feed replay_record directly.
     """
     if actor["role"] != "owner":
         raise PermissionError("capture is owner-only")
-    rec = start_recording(room, actor, title)
-    rid = rec["recording_id"]
+    _text(title, "title", 120)  # validate before anything is written
     now_ms = int(time.time() * 1000)
+    rows = []
     for r in room.db.execute(
-            "SELECT name, paused, revoked, last_heartbeat FROM agents "
+            "SELECT id, name, paused, revoked, last_heartbeat FROM agents "
             "WHERE role<>'owner' ORDER BY name LIMIT 100"):
         state = "blocked" if r["paused"] else "idle" if not r["revoked"] \
             else "done"
-        slug = re.sub(r"^[^A-Za-z0-9]+", "", re.sub(r"[^A-Za-z0-9._-]", "-", r["name"]))[:64] or "partner"
-        record_event(room, actor, rid, f"agent/{slug}", state,
-                     label="partner presence",
-                     wall_ms=(r["last_heartbeat"] or 0) * 1000 or now_ms)
+        slug = re.sub(r"^[^A-Za-z0-9]+", "",
+                      re.sub(r"[^A-Za-z0-9._-]", "-", r["name"]))[:48] \
+            or "partner"
+        # Same display slug, different partners: never merge their lanes.
+        rows.append((f"agent/{slug}-{str(r['id'])[:8]}", state,
+                     "partner presence",
+                     (r["last_heartbeat"] or 0) * 1000 or now_ms))
     for r in room.db.execute(
             "SELECT t.id, t.title, t.status, t.updated FROM tasks t "
             "JOIN rooms rm ON rm.id=t.room_id "
             "WHERE rm.visibility NOT LIKE 'public%' AND rm.e2ee=0 "
             "ORDER BY t.updated LIMIT 200"):
-        record_event(room, actor, rid, f"task/{r['id']}",
+        rows.append((f"task/{r['id']}",
                      _TASK_STATE.get(r["status"], "queued"),
-                     label=r["title"][:200],
-                     wall_ms=(r["updated"] or 0) * 1000 or now_ms)
+                     _safe_label(r["title"]),
+                     (r["updated"] or 0) * 1000 or now_ms))
     for r in room.db.execute(
             "SELECT d.id, d.question, d.created FROM decisions d "
             "JOIN rooms rm ON rm.id=d.room_id "
             "WHERE d.outcome IS NULL AND rm.visibility NOT LIKE 'public%' "
             "AND rm.e2ee=0 ORDER BY d.created LIMIT 100"):
-        record_event(room, actor, rid, f"approval/{r['id']}", "waiting",
-                     label=r["question"][:200],
-                     wall_ms=(r["created"] or 0) * 1000 or now_ms)
-    seal_recording(room, actor, rid)
+        rows.append((f"approval/{r['id']}", "waiting",
+                     _safe_label(r["question"]),
+                     (r["created"] or 0) * 1000 or now_ms))
+    rec = start_recording(room, actor, title)
+    rid = rec["recording_id"]
+    try:
+        for path, state, label, wall_ms in rows:
+            record_event(room, actor, rid, path, state, label=label,
+                         wall_ms=wall_ms)
+        seal_recording(room, actor, rid)
+    except Exception:
+        # No orphan half-capture: a failed snapshot leaves nothing.
+        room.db.execute(
+            "DELETE FROM replay_events WHERE recording_id=?", (rid,))
+        room.db.execute(
+            "DELETE FROM replay_recordings WHERE id=?", (rid,))
+        room.db.commit()
+        raise
     return {"recording_id": rid, "local_only": True, "sealed": True,
-            "events": len(_events(room, rid))}
+            "events": len(rows)}
