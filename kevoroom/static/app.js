@@ -503,6 +503,7 @@ async function load(quiet = false) {
       fill("needs", (att.items || []).map(attentionCard),
            "Nothing needs you.", att.total);
     } catch (e) {
+      if (gen !== generation) return;  // forgotten while attention was loading
       fill("needs", [...d.decisions.map(decisionCard), ...d.needs_tasks.map(taskCard)],
            "Nothing needs you.", d.counts.decisions + d.counts.needs_tasks);
     }
