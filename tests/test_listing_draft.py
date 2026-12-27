@@ -47,12 +47,22 @@ class ListingPackTests(unittest.TestCase):
             build_draft(bad)
         ok = {**FULL, "metrics": [{**bad["metrics"][0],
                                    "provider": "Stripe"}]}
-        self.assertIn("verified via Stripe", build_draft(ok)["markdown"])
+        md = build_draft(ok)["markdown"]
+        self.assertIn("provider-verified via Stripe", md)
+        self.assertIn("user-attributed; no provider receipt checked here", md)
 
     def test_revenue_verified_checkbox_alone_rejected(self):
         with self.assertRaises(ValueError):
             build_draft({**FULL, "revenue_verified": True,
                          "monthly_revenue": 100})
+
+    def test_verified_users_metric_does_not_verify_revenue(self):
+        spec = {**FULL, "monthly_revenue": 300, "revenue_verified": True,
+                "metrics": [{"label": "Users", "value": "12",
+                             "source": "provider_verified",
+                             "provider": "Stripe", "as_of": "2026-12-26"}]}
+        with self.assertRaises(ValueError):
+            build_draft(spec)
 
     def test_secret_and_bad_intent_rejected(self):
         secretish = "key " + "sk" + "-" + "abcdefghij"
@@ -142,6 +152,33 @@ class ListingPackTests(unittest.TestCase):
                             for m in metrics))
         with self.assertRaises(ValueError):
             repo_metrics(os.path.join(tmp, "nope"), "2026-12-26")
+
+    def test_metric_date_must_be_real_iso_not_future(self):
+        for bad_date in ("soon", "2026-02-30", "2999-01-01"):
+            bad = {**FULL, "metrics": [{"label": "Users", "value": "1",
+                    "source": "self_reported", "as_of": bad_date}]}
+            with self.assertRaises(ValueError):
+                build_draft(bad)
+        with self.assertRaises(ValueError):
+            repo_metrics(".", "not-a-date")
+
+    def test_ui_click_path_wired_to_listing_draft(self):
+        # Core journey, not an orphan module: More rail -> Project pack
+        # section -> Build button -> api("listing_draft") -> result +
+        # copyable Markdown. Static proof; device UNVERIFIED.
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(here, "kevoroom/static/index.html")) as fh:
+            page = fh.read()
+        with open(os.path.join(here, "kevoroom/static/app.js")) as fh:
+            js = fh.read()
+        for marker in ('id="listing-h"', 'id="lp-build"', 'id="lp-copy"',
+                       'id="lp-markdown"', "Nothing is"):
+            self.assertIn(marker.replace("\\n", "\n"), page)
+        self.assertIn('"listing-h"', js)  # in the More group list
+        self.assertIn('api("listing_draft",{spec})', js)
+        self.assertIn("buildListingPack", js)
+        snippet = js[js.index("buildListingPack"):]
+        self.assertNotIn("innerHTML", snippet)
 
 
 if __name__ == "__main__":

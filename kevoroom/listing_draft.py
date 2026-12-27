@@ -19,6 +19,7 @@ signed up for, or sold here. Price/public/for-sale fields are
 rejected, not ignored. Posting anywhere, and any price, stay human
 decisions made outside this app.
 """
+import datetime
 import html
 import os
 import re
@@ -132,6 +133,27 @@ def _lines(value, field):
     return [_text(v, field, 200) for v in value if v.strip()][:20]
 
 
+def _iso_date(value, field="as_of date"):
+    value = _text(value, field, 20)
+    try:
+        parsed = datetime.date.fromisoformat(value)
+    except ValueError:
+        raise ValueError(f"{field} must be a real ISO date (YYYY-MM-DD)")
+    if parsed > datetime.date.today():
+        raise ValueError(f"{field} cannot be in the future")
+    return parsed.isoformat()
+
+
+def _source_label(m):
+    # Local module: nothing here contacts a provider, so a
+    # provider_verified label is the user's attribution, not proof
+    # this app checked. Say so wherever the number is shown.
+    if m["source"] == "provider_verified":
+        return (f"provider-verified via {m['provider']} "
+                "(user-attributed; no provider receipt checked here)")
+    return m["source"].replace("_", " ")
+
+
 def _metric(m):
     if not isinstance(m, dict):
         raise ValueError("each metric must be an object")
@@ -141,7 +163,7 @@ def _metric(m):
     if source not in ("self_reported", "provider_verified", "local_count"):
         raise ValueError("metric source must be self_reported, "
                          "provider_verified or local_count")
-    as_of = _text(m.get("as_of"), "metric as_of date", 20)
+    as_of = _iso_date(m.get("as_of"), "metric as_of date")
     provider = _text(m.get("provider"), "metric provider", 60) \
         if source == "provider_verified" else ""
     return {"label": label, "value": value, "source": source,
@@ -197,8 +219,11 @@ def build_draft(spec):
             ("https://", "http://")):
         raise ValueError("demo_url must start with http:// or https://")
     if draft["revenue_verified"] and not any(
-            m["source"] == "provider_verified" for m in draft["metrics"]):
-        raise ValueError("revenue_verified needs a provider_verified "
+            m["source"] == "provider_verified" and any(
+                word in m["label"].lower()
+                for word in ("revenue", "mrr", "sales"))
+            for m in draft["metrics"]):
+        raise ValueError("revenue_verified needs a provider_verified revenue/MRR "
                          "metric naming the provider; numbers are never "
                          "upgraded on a checkbox")
     checks = {
@@ -328,9 +353,7 @@ def _copy_block(venue, draft):
     if draft["metrics"]:
         lines.append("Numbers (source-labelled):")
         for m in draft["metrics"]:
-            src = (f"verified via {m['provider']}"
-                   if m["source"] == "provider_verified"
-                   else m["source"].replace("_", " "))
+            src = _source_label(m)
             lines.append(f"- {m['label']}: {m['value']} ({src}, "
                          f"as of {m['as_of']})")
         lines.append("")
@@ -370,9 +393,7 @@ def metrics_receipt(draft):
     if not draft["metrics"]:
         lines.append("No metrics supplied. Nothing invented.")
     for m in draft["metrics"]:
-        src = (f"provider-verified via {m['provider']}"
-               if m["source"] == "provider_verified"
-               else m["source"].replace("_", " "))
+        src = _source_label(m)
         lines.append(f"- {m['label']}: {m['value']} [{src}, "
                      f"as of {m['as_of']}]")
     lines += ["", "Self-reported and local-count numbers are labelled "
@@ -383,7 +404,7 @@ def metrics_receipt(draft):
 
 def repo_metrics(path, as_of):
     """Real local counts from a repo folder, labelled local_count."""
-    _text(as_of, "as_of date", 20)
+    as_of = _iso_date(as_of)
     if not os.path.isdir(path):
         raise ValueError("repo path is not a folder")
     files = tests = lines = 0
@@ -453,9 +474,7 @@ def render_preview_html(draft):
             sections += f"<h2>{title}</h2><ul>{items}</ul>"
     metrics = ""
     for m in draft["metrics"]:
-        badge = (f"verified via {e(m['provider'])}"
-                 if m["source"] == "provider_verified"
-                 else e(m["source"].replace("_", " ")))
+        badge = e(_source_label(m))
         metrics += (f"<li>{e(m['label'])}: <strong>{e(m['value'])}</strong> "
                     f"<span class='badge'>{badge} · {e(m['as_of'])}</span></li>")
     if metrics:
