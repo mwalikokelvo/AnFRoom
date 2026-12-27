@@ -2177,6 +2177,22 @@ $("hr-compare").addEventListener("click", async () => {
   } catch (e) { setStatus(e.message); }
 });
 
+// Harness workbench: dispatch one task to the three harness styles.
+$("hw-dispatch").addEventListener("click", async () => {
+  try {
+    const r = await api("harness_dispatch", {task: $("hw-task").value,
+      start_commit: $("hw-commit").value,
+      token_budget: Number($("hw-budget").value) || 300000});
+    const box = $("hw-result"); box.replaceChildren();
+    box.append(el("p", r.lanes.length + " lanes, " + r.waves +
+      " wave(s), prompt " + r.prompt_hash + " — " + r.note));
+    r.lanes.forEach((l) => box.append(el("p",
+      "Wave " + l.wave + " · " + l.label + " · branch " + l.branch +
+      " · tools " + l.tools_allowed.join("/") + " · " +
+      l.token_budget + " tokens. " + l.instruction_pack[0], "meta")));
+  } catch (e) { setStatus(e.message); }
+});
+
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
