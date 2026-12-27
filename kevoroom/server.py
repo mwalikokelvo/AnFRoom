@@ -46,7 +46,7 @@ def _static(name):
     _STATIC_CACHE[name] = ((st.st_mtime_ns, st.st_size), out)
     return out
 
-TOOLS = ["whoami", "inbox", "needs_you", "request_review", "ack_review",
+TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "ack_review",
          "close_review", "list_reviews", "send_steer", "list_steer", "ack_steer", "post", "claim_task", "heartbeat_claim", "release_claim",
          "complete_task", "verify_task", "request_decision", "decide", "presence",
          "adapter_templates", "register_adapter", "checkin", "stale_agents", "digest", "dashboard",
@@ -202,6 +202,7 @@ def _dispatch(room, token, method, args):
         "inbox": lambda: room.inbox(actor),
         "needs_you": lambda: __import__("kevoroom.attention", fromlist=["needs_you"]).needs_you(room, actor),
         "request_review": lambda: __import__("kevoroom.review_steer", fromlist=["request_review"]).request_review(room, actor, args["room"], args["reviewer"], args["subject_ref"], args.get("title", ""), args.get("ack_timeout_seconds", 3600)),
+        "request_handoff": lambda: __import__("kevoroom.review_steer", fromlist=["request_handoff"]).request_handoff(room, actor, args["room"], args["receiver"], args["subject_ref"], args["lineage"], args.get("ack_timeout_seconds", 14400)),
         "ack_review": lambda: __import__("kevoroom.review_steer", fromlist=["ack_review"]).ack_review(room, actor, args["review_id"]),
         "close_review": lambda: __import__("kevoroom.review_steer", fromlist=["close_review"]).close_review(room, actor, args["review_id"], args["outcome"], args.get("note", "")),
         "list_reviews": lambda: __import__("kevoroom.review_steer", fromlist=["list_reviews"]).list_reviews(room, actor, args.get("pending_only", True)),
