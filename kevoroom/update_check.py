@@ -20,7 +20,7 @@ restarting a running Python server from inside itself is unsafe
 the release asset/page on the user's tap; updating the server and
 reloading the PWA stay manual, explicit steps.
 """
-import json, os, re, threading, time, urllib.request
+import json, os, re, threading, time, urllib.error, urllib.request
 
 from . import __version__ as CURRENT_VERSION
 
@@ -80,11 +80,16 @@ def _safe_url(value, prefix):
         value.startswith(prefix) and len(value) <= 500 else ""
 
 
-def _pick_asset(assets):
-    """First downloadable asset (checksum files are not the update);
-    name/size/url only, URL pinned to this repo's release downloads."""
+def _pick_assets(assets):
+    """All downloadable assets (checksum files are not the update);
+    name/size/url only, URLs pinned to this repo's release downloads.
+    A release ships per-platform builds (Android/Windows/Linux), so
+    the server must not guess: the client picks its own platform, or
+    the release page when none matches. Picking the first asset sent
+    desktop owners the Android APK (v0.2.0 asset order)."""
+    out = []
     if not isinstance(assets, list):
-        return None
+        return out
     for asset in assets[:50]:
         if not isinstance(asset, dict):
             continue
@@ -93,14 +98,15 @@ def _pick_asset(assets):
                         "https://github.com/mwalikokelvo/KevoRoom/"
                         "releases/download/")
         size = asset.get("size")
-        if not name or not url or name.lower().endswith(
+        low = name.lower()
+        if not name or not url or low.endswith(
                 (".sha256", ".sha512", ".sig", ".asc")) or \
-                "checksum" in name.lower():
+                "checksum" in low or "sha256sums" in low:
             continue
-        return {"name": name, "url": url,
-                "size": size if isinstance(size, int) and size >= 0
-                else None}
-    return None
+        out.append({"name": name, "url": url,
+                    "size": size if isinstance(size, int)
+                    and size >= 0 else None})
+    return out
 
 
 def _source_asset(tag, latest):
@@ -138,23 +144,60 @@ def release_info(payload, current=CURRENT_VERSION):
             payload.get("html_url"),
             "https://github.com/mwalikokelvo/KevoRoom/releases/")
             or RELEASE_PAGE,
-        "asset": _pick_asset(payload.get("assets"))
-            or _source_asset(tag.strip(), latest),
+        # asset only when unambiguous; assets lets the client choose
+        # its platform. No asset at all -> pinned source zip.
+        "asset": (lambda a: a[0] if len(a) == 1 else
+                  (None if a else _source_asset(tag.strip(), latest)))(
+                      _pick_assets(payload.get("assets"))),
+        "assets": _pick_assets(payload.get("assets")) or
+            ([_source_asset(tag.strip(), latest)]
+             if _source_asset(tag.strip(), latest) else []),
     }
 
 
 def _fetch(url, headers):
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=5) as resp:
-        return resp.status, resp.read(262_145)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status, resp.read(262_145)
+    except urllib.error.HTTPError as e:
+        # 403/429 rate-limit must read as rate_limited, not "offline":
+        # urlopen raises for non-2xx, so return the status honestly.
+        return e.code, b""
+
+
+def _fetch_latest_tag():
+    """Rate-limit fallback: github.com/releases/latest redirects to
+    the tag page and is not under the 60/hr unauthenticated API cap
+    (shared IPs exhaust it; verified live 403). Tag only, pinned
+    host/path; the owner then chooses a download on the release
+    page. Returns the tag string or None."""
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None
+    opener = urllib.request.build_opener(NoRedirect)
+    req = urllib.request.Request(
+        "https://github.com/mwalikokelvo/KevoRoom/releases/latest",
+        headers={"User-Agent": "KevoRoom/" + CURRENT_VERSION})
+    try:
+        opener.open(req, timeout=5)
+        return None
+    except urllib.error.HTTPError as e:
+        loc = e.headers.get("Location", "") if e.headers else ""
+        m = re.fullmatch(
+            r"https://github\.com/mwalikokelvo/KevoRoom/releases/tag/"
+            r"([0-9A-Za-z._+-]{1,64})", loc)
+        return m.group(1) if m else None
 
 
 class UpdateChecker:
     """Six-hour cached check. fetcher(url, headers) -> (status,
     bytes) is injectable so tests never touch the network."""
 
-    def __init__(self, fetcher=None, environ=None, current=None):
+    def __init__(self, fetcher=None, environ=None, current=None,
+                 tag_fetcher=None):
         self.fetcher = fetcher or _fetch
+        self.tag_fetcher = tag_fetcher or _fetch_latest_tag
         self.environ = os.environ if environ is None else environ
         self.current = current or CURRENT_VERSION
         self._lock = threading.Lock()
@@ -199,6 +242,19 @@ class UpdateChecker:
                          if k != "Authorization"}
                 status, raw = self.fetcher(RELEASES_API, plain)
             if status != 200:
+                if status in (403, 429):
+                    tag = self.tag_fetcher()
+                    if tag and parse_semver(tag) is not None:
+                        info = release_info(
+                            {"tag_name": tag, "draft": False,
+                             "html_url": RELEASE_PAGE + "/tag/" + tag,
+                             "assets": []}, self.current)
+                        if info.get("available"):
+                            # Assets unknown without the API: send the
+                            # owner to the release page to pick their
+                            # platform build, not a guessed download.
+                            info["asset"], info["assets"] = None, []
+                        return info
                 return unavailable(
                     "rate_limited" if status in (403, 429)
                     else "http_" + str(status))

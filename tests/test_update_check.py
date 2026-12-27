@@ -90,7 +90,7 @@ class ReleaseInfoTest(unittest.TestCase):
 class CheckerTest(unittest.TestCase):
     def checker(self, fetcher, env=None):
         return UpdateChecker(fetcher=fetcher, environ=env or {},
-                             current="0.1.0")
+                             current="0.1.0", tag_fetcher=lambda: None)
 
     def test_offline_404_ratelimit_malformed_silent(self):
         def boom(url, headers):
@@ -123,6 +123,20 @@ class CheckerTest(unittest.TestCase):
         self.assertIn("/repos/mwalikokelvo/KevoRoom/releases/latest",
                       calls[0][0])
         self.assertNotIn("sekrit", json.dumps(first))
+
+    def test_multi_platform_assets_never_guess(self):
+        # v0.2.0 order: APK first. A desktop must not be handed it.
+        names = ["KevoRoom-0.2.0-android.apk",
+                 "KevoRoom-0.2.0-windows-x64.exe",
+                 "KevoRoom-0.2.0-linux-x86_64.AppImage",
+                 "SHA256SUMS.txt"]
+        assets = [{"name": n, "size": 10, "browser_download_url":
+                   "https://github.com/mwalikokelvo/KevoRoom/releases/"
+                   "download/v0.2.0/" + n} for n in names]
+        info = release_info(payload("v0.2.0", assets=assets), "0.1.1")
+        self.assertTrue(info["available"])
+        self.assertIsNone(info["asset"])  # ambiguous: client chooses
+        self.assertEqual([a["name"] for a in info["assets"]], names[:3])
 
     def test_no_token_path_and_bad_token_fallback(self):
         seen = []
@@ -159,10 +173,29 @@ class CheckerTest(unittest.TestCase):
         out = self.checker(boom).check(now=1000)
         self.assertEqual((out["status"], out["reason"]),
                          ("unavailable", "offline"))
-        out = self.checker(lambda u, h: (429, b"slow")).check(now=1000)
+        out = UpdateChecker(fetcher=lambda u, h: (429, b"slow"), environ={}, current="0.1.0", tag_fetcher=lambda: None).check(now=1000)
         self.assertEqual((out["status"], out["reason"]),
                          ("unavailable", "rate_limited"))
         self.assertIn("checked_at", out)
+
+    def test_rate_limit_falls_back_to_tag_redirect(self):
+        # Live: unauthenticated API 403s on shared IPs. Detection
+        # must still prompt via the pinned releases/latest redirect.
+        out = UpdateChecker(
+            fetcher=lambda u, h: (403, b"rate limit"), environ={},
+            current="0.1.1", tag_fetcher=lambda: "v0.2.0").check(now=1)
+        self.assertTrue(out["available"])
+        self.assertEqual(out["latest"], "0.2.0")
+        self.assertIsNone(out["asset"])  # release page picks platform
+        same = UpdateChecker(
+            fetcher=lambda u, h: (429, b""), environ={},
+            current="0.2.0", tag_fetcher=lambda: "v0.2.0").check(now=1)
+        self.assertEqual(same["status"], "up_to_date")
+        dead = UpdateChecker(
+            fetcher=lambda u, h: (403, b""), environ={},
+            current="0.1.1", tag_fetcher=lambda: None).check(now=1)
+        self.assertEqual((dead["status"], dead["reason"]),
+                         ("unavailable", "rate_limited"))
 
     def test_failure_cache_is_short(self):
         calls = []
@@ -267,7 +300,8 @@ class HttpAndUiTest(unittest.TestCase):
         self.assertTrue(parse_semver(__version__))
         # Bump with every release tag, or installs prompt forever
         # for the version they already run (v0.1.1 shipped 0.1.0).
-        self.assertEqual(__version__, "0.1.1")
+        self.assertEqual(__version__, "0.2.0")  # = latest release tag
         self.assertIn("python -m kevoroom", app)
-        self.assertIn("Rollback is running the old folder", app)
+        self.assertIn("Rollback is the old app/folder", app)
+        self.assertIn("pickUpdateAsset", app)
         self.assertIn('"cancel"', app)  # Esc snoozes like Later

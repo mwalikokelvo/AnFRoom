@@ -25,6 +25,14 @@ Every install starts empty.**
   `/api/<method>`; stdlib-only Python + SQLite, zero dependencies
 
 
+## Download the apps
+
+Real downloadable apps are attached to each GitHub release:
+Android APK (on-device room host), Windows portable exe/zip, and
+Linux tar.gz/AppImage. Install steps, signing honesty, offline
+truth, and SHA-256 verification: `packaging/README-PACKAGING.md`.
+Source below remains the developer path.
+
 ## Run
 
 ```sh
@@ -60,11 +68,13 @@ release exists (checked after owner sign-in and every 6 hours; the
 server caches a successful GitHub lookup for 6 hours and a failed
 one for 15 minutes, so clients never hammer it). Later (or Esc)
 snoozes 24 hours, Skip hides that version only. Update now opens the
-release asset, or the pinned source zip when a release has no asset
--- nothing installs, replaces, or restarts itself. To update: unzip
-beside the old folder, keep your database and environment, stop the
-old server, run `python -m kevoroom` from the new folder, then reload
-the PWA. Rollback is running the old folder again. The repo is
+download for this device's platform (Android/Windows/Linux), the
+release page when none matches, or the pinned source zip when a
+release has no asset -- nothing installs, replaces, or restarts
+itself. To update: install the packaged app over the existing one,
+or unzip the source beside the old folder, keep your database and
+environment, stop the old server, run `python -m kevoroom` from the
+new folder, then reload the PWA. Rollback is the old app/folder again. The repo is
 public, so no token is needed; `KEVOROOM_GITHUB_TOKEN` (read-only,
 server environment only) is optional, and a rejected token retries
 once without it. Offline or rate-limited stays popup-silent, but the
