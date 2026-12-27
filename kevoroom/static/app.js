@@ -83,7 +83,7 @@ function fill(id, items, empty, total) {
 function clearDashboard() {
   generation += 1;
   $("update-dialog")?.remove();
-  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "offline-presence", "offline-queue", "key-backup"].forEach((id) => $(id).replaceChildren());
+  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup"].forEach((id) => $(id).replaceChildren());
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
@@ -100,6 +100,35 @@ async function decide(id, outcome) {
     setStatus("Decision recorded: " + outcome + ".");
     await load();
   } catch (e) { setStatus(e.message); }
+}
+
+function attentionCard(i) {
+  const c = el("article", "", "card attention-" + i.tier);
+  c.dataset.room = i.room || "";
+  c.dataset.search = [i.title, i.kind, i.action, i.room, i.detail].filter(Boolean).join(" ").toLowerCase();
+  const age = i.age_seconds >= 86400 ? Math.floor(i.age_seconds / 86400) + "d"
+    : i.age_seconds >= 3600 ? Math.floor(i.age_seconds / 3600) + "h"
+    : Math.max(1, Math.floor(i.age_seconds / 60)) + "m";
+  c.append(el("h3", i.title));
+  c.append(el("p", i.action + " \u00b7 " + i.kind.replaceAll("_", " ") + " \u00b7 waiting " + age +
+    " (" + i.tier + ") \u00b7 " + i.room + (i.detail ? " \u00b7 " + i.detail : ""), "meta"));
+  const row = el("div", "", "row");
+  if (i.kind === "decision" && i.actionable) {
+    const yes = el("button", "Approve"); yes.type = "button";
+    yes.addEventListener("click", () => decide(i.ref, "Approved"));
+    const no = el("button", "Reject", "secondary"); no.type = "button";
+    no.addEventListener("click", () => decide(i.ref, "Rejected"));
+    row.append(yes, no);
+  } else if (i.kind === "in_review" && i.actionable) {
+    const yes = el("button", "Verify"); yes.type = "button";
+    yes.addEventListener("click", async () => {
+      try { await api("verify_task", {task_id: i.ref, approve: true}); await load(); }
+      catch (e) { setStatus(e.message); }
+    });
+    row.append(yes);
+  }
+  if (row.children.length) c.append(row);
+  return c;
 }
 function decisionCard(d) {
   const c = el("article", "", "card");
@@ -133,7 +162,13 @@ function decisionCard(d) {
   return c;
 }
 function partnerState(p) {
-  return p.revoked ? "Revoked" : p.paused ? "Paused" : p.stale ? "Stale" : p.online ? "Online" : "Offline";
+  if (p.revoked) return "Revoked";
+  if (p.paused) return "Paused";
+  if (p.stale) return "Stale";
+  if (!p.online) return "Offline";
+  const activity = {attending:"Attending", waiting:"Waiting", blocked:"Blocked", idle:"Idle",
+                    no_visible_activity:"No visible activity"}[p.activity];
+  return activity ? "Online · " + activity : "Online";
 }
 function presenceCard(p) {
   const c = el("article", "", "partner-card");
@@ -462,8 +497,15 @@ async function load(quiet = false) {
     renderGate(d.gate); renderAssists(d.assists || []);
     maybeNotify(d);
     $("digest").textContent = d.summary;
-    fill("needs", [...d.decisions.map(decisionCard), ...d.needs_tasks.map(taskCard)],
-         "Nothing needs you.", d.counts.decisions + d.counts.needs_tasks);
+    try {
+      const att = await api("needs_you");
+      if (gen !== generation) return;
+      fill("needs", (att.items || []).map(attentionCard),
+           "Nothing needs you.", att.total);
+    } catch (e) {
+      fill("needs", [...d.decisions.map(decisionCard), ...d.needs_tasks.map(taskCard)],
+           "Nothing needs you.", d.counts.decisions + d.counts.needs_tasks);
+    }
     fill("flight", d.in_flight.map(taskCard), "Nothing in flight.", d.counts.in_flight);
     fill("blocked", d.blocked.map(taskCard), "Nothing blocked.", d.counts.blocked);
     fill("done", d.done_today.map(taskCard), "Nothing done today yet.", d.counts.done_today);
@@ -485,6 +527,7 @@ async function load(quiet = false) {
     await loadOptimizer(gen);
     await loadDesk(gen);
     await loadPill(gen);
+    await loadReplay(gen);
     await loadCatalogue(gen);
     if (!quiet) setStatus("Loaded " + new Date(d.generated_at * 1000).toLocaleTimeString() + ".");
     $("live-state").textContent = "Live \u00b7 updated " +
@@ -625,6 +668,110 @@ function recipeCard(r) {
   row.append(dry, toggleBtn); c.append(row);
   return c;
 }
+let replayId = null, replayView = null;
+function renderReplay(v) {
+  replayView = v;
+  const meta = $("replay-meta");
+  meta.textContent = v.title + " · " + v.events.length + " events shown · " +
+    (v.sealed ? "sealed" : "recording") + " · local-only, never exported";
+  const cursor = $("replay-cursor");
+  const bounds = v.bounds[v.timeline] || [];
+  if (bounds.length) {
+    cursor.min = bounds[0]; cursor.max = bounds[1];
+    cursor.step = v.timeline === "wall" ? Math.max(1, Math.floor((bounds[1]-bounds[0])/100) || 1) : 1;
+    if (v.latest_at.cursor == null) cursor.value = bounds[1];
+  }
+  $("replay-cursor-label").textContent = v.timeline === "wall"
+    ? new Date(Number(cursor.value)).toLocaleTimeString()
+    : "seq " + cursor.value;
+  const cards = v.lanes.map((lane) => {
+    const section = el("article", "", "lane");
+    const head = el("div", "", "lane-head");
+    head.append(el("h3", lane.entity_path),
+      el("span", "now: " + lane.current_state, "meta"));
+    section.append(head);
+    const row = el("div", "", "row");
+    lane.segments.forEach((seg) => {
+      const chip = el("span", seg.state + " · #" + seg.from_seq +
+        (seg.to_seq ? "–" + seg.to_seq : "–") +
+        (seg.label ? " · " + seg.label : ""),
+        "state-chip state-" + seg.state);
+      row.append(chip);
+    });
+    section.append(row);
+    return section;
+  });
+  fill("replay-lanes", cards, "No recording yet. Capture a room snapshot to replay it.");
+  const latest = Object.entries(v.latest_at.entities).map(([path, e]) => {
+    const c = el("article", "", "card");
+    c.append(el("h3", path + " — " + e.state),
+      el("p", "latest at cursor · seq " + e.seq + " · " +
+        new Date(e.wall_ms).toLocaleTimeString() +
+        (e.label ? " · " + e.label : ""), "meta"));
+    return c;
+  });
+  fill("replay-latest", latest, "");
+  const notes = v.notes.map((n) => {
+    const c = el("article", "", "card");
+    c.append(el("h3", "Reviewer " + n.verdict + " · seq " + n.seq),
+      el("p", n.author + ": " + n.text, "meta"));
+    return c;
+  });
+  fill("replay-notes", notes, "No reviewer notes yet.");
+}
+async function loadReplay(gen, at, incident) {
+  try {
+    if (!replayId) {
+      const list = await api("replay_list", {});
+      if (!list.length) { fill("replay-lanes", [], "No recording yet. Capture a room snapshot to replay it."); return; }
+      replayId = list[0].recording_id;
+    }
+    // Polls must not wipe the scrub position: keep the cursor as `at`.
+    if (at == null && replayView && !incident)
+      at = Number($("replay-cursor").value);
+    const v = incident
+      ? (await api("replay_incident", {recording_id: replayId})).view
+      : await api("replay_view", {recording_id: replayId,
+          timeline: $("replay-timeline").value,
+          at: at == null ? null : Number(at)});
+    if (gen != null && gen !== generation) return;
+    renderReplay(v);
+  } catch (e) { if (gen == null) setStatus(e.message); }
+}
+$("replay-capture").addEventListener("click", async () => {
+  try {
+    const out = await api("replay_capture", {title: "Room snapshot"});
+    replayId = out.recording_id; replayView = null;
+    setStatus("Captured local-only recording: " + out.events + " events.");
+    await loadReplay(null);
+  } catch (e) { setStatus(e.message); }
+});
+$("replay-incident").addEventListener("click", () => loadReplay(null, null, true));
+$("replay-timeline").addEventListener("change", () => { replayView = null; loadReplay(null); });
+$("replay-cursor").addEventListener("change", (e) => loadReplay(null, e.target.value));
+$("replay-note-add").addEventListener("click", async () => {
+  const text = $("replay-note-text").value.trim();
+  if (!replayId || !text) { setStatus("Write a reviewer note first."); return; }
+  try {
+    const seq = replayView && replayView.timeline === "seq"
+      ? Number($("replay-cursor").value)
+      : Math.max(0, ...Object.values(replayView ? replayView.latest_at.entities : {}).map((e) => e.seq));
+    await api("replay_note", {recording_id: replayId, seq,
+      verdict: $("replay-note-verdict").value, text});
+    $("replay-note-text").value = "";
+    await loadReplay(null);
+  } catch (e) { setStatus(e.message); }
+});
+$("replay-blueprint").addEventListener("click", async () => {
+  try {
+    const bp = await api("replay_blueprint", {recording_id: replayId,
+      timeline: $("replay-timeline").value});
+    const out = $("replay-blueprint-out");
+    out.hidden = false;
+    out.textContent = "Shareable blueprint (layout only, no ids or labels):\n" +
+      JSON.stringify(bp, null, 2);
+  } catch (e) { setStatus(e.message); }
+});
 async function loadRecipes(gen) {
   const recipes = await api("automation_list");
   if (gen !== undefined && gen !== generation) return;
@@ -1630,7 +1777,7 @@ $("hr-compare").addEventListener("click", async () => {
 
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
-  const groups={overview:["hero-h","views-h","signin-h","activity-h","needs-h","flight-h","blocked-h","done-h"],
+  const groups={overview:["hero-h","views-h","signin-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
     work:["work-h","board-h","routines-h","notifications-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
