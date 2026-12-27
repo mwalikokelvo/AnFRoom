@@ -19,6 +19,7 @@ STATIC_FILES = {
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
     "/intake.js": ("intake.js", "text/javascript; charset=utf-8"),
+    "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/motion.css": ("motion.css", "text/css; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -164,7 +165,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "file_intake_begin", "file_intake_chunk", "file_intake_preview",
          "file_intake_commit", "file_intake_cancel", "file_intake_list",
          "file_intake_get", "file_intake_delete",
-         "file_intake_download", "file_intake_page"]
+         "file_intake_download", "file_intake_page",
+         "toolbox_catalog", "toolbox_run"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -208,6 +210,8 @@ def _dispatch(room, token, method, args):
         return room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
     actor = room.auth(token)
     fn = {
+        "toolbox_catalog": lambda: __import__("kevoroom.toolbox", fromlist=["catalog"]).catalog(),
+        "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},
         "heartbeat": lambda: room.heartbeat(actor),
