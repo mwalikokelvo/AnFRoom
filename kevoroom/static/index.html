@@ -94,6 +94,66 @@
     </div>
   </section>
 
+
+  <section id="account-sync" aria-labelledby="as-h">
+    <h2 id="as-h">Account sync</h2>
+    <p>Same account on many devices, opt-in. Synced data is encrypted on
+    this device before it leaves; the server stores ciphertext only and
+    never sees your password. Lost password + lost recovery key = synced
+    data unrecoverable, by design.</p>
+    <div id="as-signed-out">
+      <label for="as-email">Email</label>
+      <input id="as-email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="as-password">Password</label>
+      <input id="as-password" type="password" autocomplete="current-password">
+      <label for="as-device">Device name</label>
+      <input id="as-device" type="text" autocomplete="off" placeholder="this device">
+      <div class="row">
+        <button id="as-login" type="button">Sign in</button>
+        <button id="as-register" type="button" class="secondary">Create account</button>
+        <button id="as-passkey-login" type="button" class="secondary">Sign in with passkey</button>
+      </div>
+      <p class="meta">A passkey signs you in; decrypting synced data still
+      needs your password or recovery key.</p>
+      <div id="as-recovery" hidden>
+        <p><strong>Recovery key — shown once, save it now:</strong></p>
+        <p id="as-recovery-key" class="as-recovery-key"></p>
+      </div>
+      <h3>Forgot password?</h3>
+      <label for="as-reset-recovery">Recovery key</label>
+      <input id="as-reset-recovery" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <label for="as-reset-password">New password</label>
+      <input id="as-reset-password" type="password" autocomplete="new-password">
+      <div class="row"><button id="as-reset" type="button" class="secondary">Reset with recovery key</button></div>
+    </div>
+    <div id="as-signed-in" hidden>
+      <p id="as-who"></p>
+      <label for="as-unlock-password">Password (unlock synced data on this device)</label>
+      <input id="as-unlock-password" type="password" autocomplete="current-password">
+      <div class="row"><button id="as-unlock" type="button" class="secondary">Unlock</button></div>
+      <h3>Devices</h3>
+      <div id="as-devices"></div>
+      <h3>Synced identity &amp; rooms</h3>
+      <label for="as-display-name">Display name</label>
+      <input id="as-display-name" type="text" autocomplete="off">
+      <label for="as-rooms">Rooms membership (one per line)</label>
+      <textarea id="as-rooms" rows="4"></textarea>
+      <div class="row">
+        <button id="as-save-synced" type="button">Save &amp; sync</button>
+        <button id="as-sync-now" type="button" class="secondary">Sync now</button>
+        <button id="as-passkey-add" type="button" class="secondary">Add passkey</button>
+      </div>
+      <p id="as-receipts" class="meta"></p>
+      <div class="row">
+        <button id="as-export" type="button" class="secondary">Export account (ciphertext)</button>
+        <button id="as-signout" type="button" class="secondary">Sign out</button>
+        <button id="as-signout-everywhere" type="button" class="secondary">Sign out everywhere</button>
+        <button id="as-delete" type="button" class="secondary">Delete account</button>
+      </div>
+    </div>
+    <p id="as-status" role="status" aria-live="polite"></p>
+  </section>
+
   <p id="status" role="status" aria-live="polite"></p>
 
   <section aria-labelledby="work-h" class="work-panel">
@@ -628,5 +688,6 @@
 </dialog>
 <script src="/motion.js" defer></script>
 <script src="/app.js" defer></script>
+<script src="/account-sync.js" defer></script>
 </body>
 </html>

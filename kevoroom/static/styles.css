@@ -509,3 +509,11 @@ button.ghost,.rail button,.view-chip,.view-delete{min-height:3rem;min-width:3rem
 }
 .brand{display:inline-flex;align-items:center;min-height:3rem}
 #pill button{min-height:3rem;min-width:3rem}
+
+/* Account sync */
+#account-sync label{display:block;margin:.7rem 0 .25rem}
+#account-sync textarea{width:100%;padding:.65rem;border:1px solid var(--line);
+  border-radius:.85rem;background:rgba(0,0,0,.28);color:var(--ink);font:inherit}
+.as-recovery-key{font-family:ui-monospace,monospace;word-break:break-all;
+  border:1px solid var(--line);border-radius:.85rem;padding:.8rem}
+#as-devices .row{align-items:center;justify-content:space-between}

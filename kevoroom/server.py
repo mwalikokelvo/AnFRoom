@@ -2,6 +2,7 @@
 import gzip, hashlib, json, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from .account_sync import default_store, is_account_path
 from .core import Room
 from .hardening import RateLimiter, WebPolicy, verify_github_signature
 from .imports import loads_bounded
@@ -12,6 +13,7 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/account-sync.js": ("account-sync.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/motion.css": ("motion.css", "text/css; charset=utf-8"),
@@ -821,10 +823,12 @@ def _optimizer_overnight(room, owner, environ=None):
     with room.lock:
         return optimizer_tick(room, owner, sources, safe_keys=safe)
 
-def make_handler(room, limiter=None, policy=None, update_checker=None):
+def make_handler(room, limiter=None, policy=None, update_checker=None,
+                 account_store=None):
     update_checker = update_checker or UpdateChecker()
     limiter = limiter or RateLimiter()
     policy = policy or WebPolicy()  # bad allowlist config fails at startup
+    accounts = account_store or default_store()
     class H(BaseHTTPRequestHandler):
         # HTTP/1.1 keep-alive (every response carries Content-Length):
         # the default HTTP/1.0 paid a fresh connection per asset and
@@ -878,6 +882,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 and bool(self.headers.get("Authorization", "")[7:].strip())
             bootstrap = path == "/api/register_agent" and not room.db.execute(
                 "SELECT 1 FROM agents WHERE role='owner'").fetchone()
+            bootstrap = bootstrap or is_account_path(path)
             self._cors_origin = policy.check(
                 method, path, self.headers, has_bearer=bearer,
                 bootstrap_open=bootstrap)
@@ -895,7 +900,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                     raise PermissionError("origin not allowed")
                 self.send_response(204)
                 self.send_header("Access-Control-Allow-Origin", self._cors_origin)
-                self.send_header("Access-Control-Allow-Methods", "GET, POST")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
                 self.send_header("Access-Control-Allow-Headers",
                                  "Authorization, Content-Type")
                 self.send_header("Access-Control-Max-Age", "600")
@@ -913,7 +918,10 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 self._check("GET", path)
             except PermissionError as e:
                 self._send(403, {"error": str(e)}); return
-            if path == "/health": self._send(*health(room))
+            if is_account_path(path):
+                status, obj = accounts.handle("GET", path, self.headers)
+                self._send(status, obj)
+            elif path == "/health": self._send(*health(room))
             elif path == "/update-check":
                 # The notice belongs to the owner-only room dashboard,
                 # not to public room visitors or unauthenticated clients.
@@ -952,7 +960,47 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
             # would be parsed as the next request, so close.
             self.close_connection = True
             self._send(405, {"error": "method not allowed"})
-        do_PUT = do_PATCH = do_DELETE = _reject_method
+        do_PATCH = _reject_method
+        def _write_account(self, method):
+            # PUT /api/sync/<ns> and DELETE /api/account only; every
+            # other PUT/DELETE stays refused. Same body guards as POST.
+            path = self.path.split("?", 1)[0]
+            if not is_account_path(path):
+                self._reject_method(); return
+            body_read = False
+            try:
+                self._check(method, path)
+                if self.headers.get("Transfer-Encoding"):
+                    raise ValueError("chunked requests not supported")
+                if len(self.headers.get_all("Content-Length") or []) > 1:
+                    raise ValueError("duplicate Content-Length")
+                try:
+                    n = int(self.headers.get("Content-Length", 0))
+                except ValueError:
+                    raise ValueError("bad Content-Length")
+                if n < 0 or n > 1_000_000: raise ValueError("request too large")
+                raw = self._read_body(n); body_read = True
+                client = self.client_address[0] if self.client_address else "local"
+                limiter.check(client, "body")
+                body = loads_bounded(raw or b"{}")
+                if not isinstance(body, dict): raise ValueError("body must be an object")
+                if is_account_path(self.path):
+                    status, obj = accounts.handle("POST", self.path,
+                                                  self.headers, body)
+                    self._send(status, obj); return
+                status, obj = accounts.handle(method, path, self.headers, body)
+                self._send(status, obj)
+            except PermissionError as e:
+                if not body_read:
+                    self.close_connection = True
+                code = 429 if "rate limit" in str(e) else 403
+                self._send(code, {"error": str(e)})
+            except (ValueError, KeyError, TypeError) as e:
+                if not body_read:
+                    self.close_connection = True
+                self._send(400, {"error": str(e) or "bad request"})
+        def do_PUT(self): self._write_account("PUT")
+        def do_DELETE(self): self._write_account("DELETE")
         def _read_body(self, n):
             end = time.monotonic() + self.body_deadline
             chunks, got = [], 0
@@ -1017,7 +1065,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 bootstrap = self.path == "/api/register_agent" and not \
                     room.db.execute(
                         "SELECT 1 FROM agents WHERE role='owner'").fetchone()
-                if bearer and not bootstrap:
+                if bearer and not bootstrap and not is_account_path(self.path):
                     try:
                         room.auth(bearer)
                     except PermissionError as e:

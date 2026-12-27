@@ -1,0 +1,421 @@
+"""Account sync: synthetic two-device proof, ciphertext-only store.
+
+Mirrors the client crypto (PBKDF2 600k, authProof, AES-256-GCM with
+AAD namespace/recordId) so a wrong password demonstrably cannot
+decrypt. AES-GCM checks need the `cryptography` package (CI installs
+requirements-e2ee.txt); the rest is stdlib.
+"""
+import base64, hashlib, json, os, secrets, unittest
+
+from kevoroom.account_sync import AccountSync, merge_records
+
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.exceptions import InvalidTag
+except ImportError:  # pragma: no cover
+    AESGCM = None
+
+EMAIL = "user@example.com"
+PASSWORD = "correct horse battery staple"
+MARKER = "PLAINTEXT-MARKER-identity-profile"
+
+
+def b64(raw):
+    return base64.b64encode(raw).decode()
+
+
+def master_key(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt,
+                               600_000, 32)
+
+
+def auth_proof(key):
+    return hashlib.sha256(key + b"anf-auth-v1").hexdigest()
+
+
+def recovery_proof(recovery):
+    return hashlib.sha256(recovery + b"anf-recovery-v1").hexdigest()
+
+
+def wrap(key_bytes, wrapping_key):
+    iv = secrets.token_bytes(12)
+    if AESGCM:
+        ct = AESGCM(wrapping_key).encrypt(iv, key_bytes, b"anf-wrap-v1")
+    else:  # shape-only stand-in when cryptography is absent
+        ct = bytes(a ^ b for a, b in zip(key_bytes, wrapping_key * 2))
+    return {"iv": b64(iv), "ciphertext": b64(ct)}
+
+
+def encrypt_record(key, ns, rid, plaintext, vv, updated, tombstone=False):
+    iv = secrets.token_bytes(12)
+    if AESGCM:
+        ct = AESGCM(key).encrypt(iv, plaintext.encode(),
+                                 f"{ns}/{rid}".encode())
+    else:
+        ct = hashlib.sha256(plaintext.encode()).digest()
+    return {"id": rid, "vv": vv, "updatedAt": updated,
+            "tombstone": tombstone, "iv": b64(iv), "ciphertext": b64(ct)}
+
+
+class AccountSyncTests(unittest.TestCase):
+    def setUp(self):
+        self.srv = AccountSync()
+        self.salt = secrets.token_bytes(16)
+        self.key = master_key(PASSWORD, self.salt)
+        self.recovery = secrets.token_bytes(32)
+        self.wrap_key = hashlib.pbkdf2_hmac(
+            "sha256", self.recovery, self.salt, 600_000, 32)
+        status, out = self.srv.handle("POST", "/api/account/register", {}, {
+            "email": EMAIL, "salt": b64(self.salt),
+            "authProof": auth_proof(self.key),
+            "recoveryProof": recovery_proof(self.recovery),
+            "wrappedKey": wrap(self.key, self.wrap_key),
+            "deviceName": "device A"})
+        self.assertEqual(status, 201, out)
+        self.token_a, self.dev_a = out["token"], out["deviceId"]
+
+    def auth(self, token):
+        return {"Authorization": f"Bearer {token}"}
+
+    def login_b(self, password=PASSWORD):
+        _, salt_out = self.srv.handle("POST", "/api/account/salt", {},
+                                      {"email": EMAIL})
+        key = master_key(password, base64.b64decode(salt_out["salt"]))
+        return self.srv.handle("POST", "/api/account/login", {}, {
+            "email": EMAIL, "authProof": auth_proof(key),
+            "deviceName": "device B"})
+
+    def test_register_login_wrong_proof(self):
+        status, out = self.login_b()
+        self.assertEqual(status, 200, out)
+        self.assertIn("wrappedKey", out)
+        status, _ = self.login_b("wrong password")
+        self.assertEqual(status, 401)
+        status, _ = self.srv.handle("POST", "/api/account/register", {}, {
+            "email": EMAIL, "salt": b64(self.salt),
+            "authProof": auth_proof(self.key),
+            "recoveryProof": recovery_proof(self.recovery),
+            "wrappedKey": wrap(self.key, self.wrap_key)})
+        self.assertEqual(status, 409)
+
+    def test_salt_no_enumeration(self):
+        _, known = self.srv.handle("POST", "/api/account/salt", {},
+                                   {"email": EMAIL})
+        _, fake1 = self.srv.handle("POST", "/api/account/salt", {},
+                                   {"email": "nobody@example.com"})
+        _, fake2 = self.srv.handle("POST", "/api/account/salt", {},
+                                   {"email": "nobody@example.com"})
+        self.assertEqual(known["salt"], b64(self.salt))
+        self.assertEqual(fake1["salt"], fake2["salt"])  # deterministic
+        self.assertEqual(len(base64.b64decode(fake1["salt"])), 16)
+        self.assertNotEqual(fake1["salt"], known["salt"])
+
+    def test_two_device_sync_and_tombstone(self):
+        _, b = self.login_b()
+        rec = encrypt_record(self.key, "kevoroom", "identity", MARKER,
+                             {self.dev_a: 1}, 1000)
+        status, out = self.srv.handle(
+            "PUT", "/api/sync/kevoroom", self.auth(self.token_a),
+            {"records": [rec]})
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["receipts"], [])
+        status, out = self.srv.handle(
+            "GET", "/api/sync/kevoroom", self.auth(b["token"]))
+        self.assertEqual([r["id"] for r in out["records"]], ["identity"])
+        if AESGCM:
+            got = out["records"][0]
+            plain = AESGCM(self.key).decrypt(
+                base64.b64decode(got["iv"]),
+                base64.b64decode(got["ciphertext"]), b"kevoroom/identity")
+            self.assertEqual(plain.decode(), MARKER)
+            wrong = master_key("wrong password", self.salt)
+            with self.assertRaises(InvalidTag):
+                AESGCM(wrong).decrypt(base64.b64decode(got["iv"]),
+                                      base64.b64decode(got["ciphertext"]),
+                                      b"kevoroom/identity")
+        tomb = encrypt_record(self.key, "kevoroom", "identity", "",
+                              {self.dev_a: 2}, 2000, tombstone=True)
+        self.srv.handle("PUT", "/api/sync/kevoroom",
+                        self.auth(self.token_a), {"records": [tomb]})
+        _, out = self.srv.handle("GET", "/api/sync/kevoroom",
+                                 self.auth(b["token"]))
+        self.assertTrue(out["records"][0]["tombstone"])
+
+    def test_merge_dominance_concurrent_receipt(self):
+        base = {"id": "r", "vv": {"dev-a": 1}, "updatedAt": 100,
+                "tombstone": False, "iv": b64(b"0" * 12),
+                "ciphertext": b64(b"a")}
+        newer = dict(base, vv={"dev-a": 2}, updatedAt=50,
+                     ciphertext=b64(b"b"))
+        winner, receipt = merge_records(base, newer)
+        self.assertIs(winner, newer)          # dominance beats clock
+        self.assertIsNone(receipt)
+        winner, receipt = merge_records(newer, base)
+        self.assertIs(winner, newer)
+        self.assertEqual(receipt["reason"], "dominated")
+        left = dict(base, vv={"dev-a": 2}, updatedAt=300,
+                    ciphertext=b64(b"L"))
+        right = dict(base, vv={"dev-b": 1}, updatedAt=200,
+                     ciphertext=b64(b"R"))
+        winner, receipt = merge_records(left, right)
+        self.assertIs(winner, left)           # concurrent -> LWW
+        self.assertEqual(receipt["reason"], "concurrent")
+        self.assertEqual(receipt["loserVv"], {"dev-b": 1})
+        # Concurrent through the API surfaces the receipt, no silent loss.
+        self.srv.handle("PUT", "/api/sync/books", self.auth(self.token_a),
+                        {"records": [dict(left, id="note")]})
+        _, out = self.srv.handle("PUT", "/api/sync/books",
+                                 self.auth(self.token_a),
+                                 {"records": [dict(right, id="note")]})
+        self.assertEqual(len(out["receipts"]), 1)
+        self.assertEqual(out["receipts"][0]["id"], "note")
+
+    def test_revoke_and_signout_everywhere(self):
+        _, b = self.login_b()
+        status, out = self.srv.handle("GET", "/api/account/devices",
+                                      self.auth(self.token_a))
+        self.assertEqual(status, 200)
+        self.assertEqual(len(out["devices"]), 2)
+        self.srv.handle("POST",
+                        f"/api/account/devices/{b['deviceId']}/revoke",
+                        self.auth(self.token_a))
+        status, _ = self.srv.handle("GET", "/api/sync/kevoroom",
+                                    self.auth(b["token"]))
+        self.assertEqual(status, 401)
+        self.srv.handle("POST", "/api/account/signout-everywhere",
+                        self.auth(self.token_a))
+        status, _ = self.srv.handle("GET", "/api/account/devices",
+                                    self.auth(self.token_a))
+        self.assertEqual(status, 401)
+
+    def test_export_and_delete_wipes(self):
+        rec = encrypt_record(self.key, "spanish", "progress", MARKER,
+                             {self.dev_a: 1}, 1000)
+        self.srv.handle("PUT", "/api/sync/spanish", self.auth(self.token_a),
+                        {"records": [rec]})
+        status, out = self.srv.handle("GET", "/api/account/export",
+                                      self.auth(self.token_a))
+        self.assertEqual(status, 200)
+        self.assertEqual(len(out["records"]["spanish"]), 1)
+        self.assertNotIn(MARKER, json.dumps(out))
+        status, _ = self.srv.handle(
+            "DELETE", "/api/account", self.auth(self.token_a),
+            {"authProof": auth_proof(master_key("nope", self.salt))})
+        self.assertEqual(status, 401)
+        status, _ = self.srv.handle(
+            "DELETE", "/api/account", self.auth(self.token_a),
+            {"authProof": auth_proof(self.key)})
+        self.assertEqual(status, 200)
+        for statement in (
+                "SELECT COUNT(*) c FROM accounts",
+                "SELECT COUNT(*) c FROM devices",
+                "SELECT COUNT(*) c FROM sessions",
+                "SELECT COUNT(*) c FROM records",
+                "SELECT COUNT(*) c FROM passkeys"):
+            count = self.srv.db.execute(statement).fetchone()["c"]
+            self.assertEqual(count, 0, statement)
+        status, _ = self.login_b()
+        self.assertEqual(status, 401)
+
+    def test_server_store_ciphertext_only(self):
+        rec = encrypt_record(self.key, "anf", "note-1", MARKER,
+                             {self.dev_a: 1}, 1000)
+        self.srv.handle("PUT", "/api/sync/anf", self.auth(self.token_a),
+                        {"records": [rec]})
+        dump = "\n".join(self.srv.db.iterdump())
+        for secret in (MARKER, PASSWORD, auth_proof(self.key),
+                       self.token_a, self.recovery.hex()):
+            self.assertNotIn(secret, dump)
+
+    def test_recovery_reset_rewrap(self):
+        new_salt = secrets.token_bytes(16)
+        new_key = master_key("a brand new password", new_salt)
+        status, out = self.srv.handle("POST", "/api/account/reset", {}, {
+            "email": EMAIL,
+            "recoveryProof": recovery_proof(secrets.token_bytes(32)),
+            "newSalt": b64(new_salt), "newAuthProof": auth_proof(new_key),
+            "newRecoveryProof": recovery_proof(self.recovery),
+            "wrappedKey": wrap(new_key, self.wrap_key)})
+        self.assertEqual(status, 401)  # wrong recovery key
+        status, out = self.srv.handle("POST", "/api/account/reset", {}, {
+            "email": EMAIL, "recoveryProof": recovery_proof(self.recovery),
+            "newSalt": b64(new_salt), "newAuthProof": auth_proof(new_key),
+            "newRecoveryProof": recovery_proof(self.recovery),
+            "wrappedKey": wrap(new_key, self.wrap_key),
+            "deviceName": "device A"})
+        self.assertEqual(status, 200, out)
+        status, _ = self.srv.handle("GET", "/api/account/devices",
+                                    self.auth(self.token_a))
+        self.assertEqual(status, 401)  # old sessions revoked
+        status, _ = self.login_b()     # old password dead
+        self.assertEqual(status, 401)
+        status, _ = self.login_b("a brand new password")
+        self.assertEqual(status, 200)
+
+    def test_reset_prepare_hands_back_ciphertext_only(self):
+        rec = encrypt_record(self.key, "books", "progress", MARKER,
+                             {self.dev_a: 1}, 1000)
+        self.srv.handle("PUT", "/api/sync/books", self.auth(self.token_a),
+                        {"records": [rec]})
+        status, _ = self.srv.handle(
+            "POST", "/api/account/reset/prepare", {},
+            {"email": EMAIL,
+             "recoveryProof": recovery_proof(secrets.token_bytes(32))})
+        self.assertEqual(status, 401)
+        status, out = self.srv.handle(
+            "POST", "/api/account/reset/prepare", {},
+            {"email": EMAIL,
+             "recoveryProof": recovery_proof(self.recovery)})
+        self.assertEqual(status, 200)
+        self.assertEqual(len(out["records"]["books"]), 1)
+        self.assertNotIn(MARKER, json.dumps(out))
+
+    def test_namespace_and_shape_validation(self):
+        status, _ = self.srv.handle("GET", "/api/sync/nope",
+                                    self.auth(self.token_a))
+        self.assertEqual(status, 404)
+        status, _ = self.srv.handle(
+            "PUT", "/api/sync/anf", self.auth(self.token_a),
+            {"records": [{"id": "x", "vv": {}, "updatedAt": 1,
+                          "tombstone": False, "iv": b64(b"0" * 12),
+                          "ciphertext": b64(b"c")}]})
+        self.assertEqual(status, 400)
+        status, _ = self.srv.handle("GET", "/api/sync/anf", {})
+        self.assertEqual(status, 401)
+
+
+# --- passkey ceremony, signed in pure Python -------------------------------
+def _cbor_head(major, arg):
+    if arg < 24:
+        return bytes([(major << 5) | arg])
+    if arg < 256:
+        return bytes([(major << 5) | 24, arg])
+    return bytes([(major << 5) | 25]) + arg.to_bytes(2, "big")
+
+
+def _cbor_bytes(raw):
+    return _cbor_head(2, len(raw)) + raw
+
+
+def _cbor_text(text):
+    return _cbor_head(3, len(text)) + text.encode()
+
+
+def _cbor_int(value):
+    return _cbor_head(0, value) if value >= 0 else _cbor_head(1, -1 - value)
+
+
+def _cbor_map(pairs):
+    out = _cbor_head(5, len(pairs))
+    for key, value in pairs:
+        out += key + value
+    return out
+
+
+class PasskeyTests(unittest.TestCase):
+    def setUp(self):
+        from kevoroom.account_sync import _ec_mul, _G, _N
+        self._ec_mul, self._N = _ec_mul, _N
+        self.srv = AccountSync(rp_id="localhost")
+        salt = secrets.token_bytes(16)
+        key = master_key(PASSWORD, salt)
+        recovery = secrets.token_bytes(32)
+        _, out = self.srv.handle("POST", "/api/account/register", {}, {
+            "email": EMAIL, "salt": b64(salt),
+            "authProof": auth_proof(key),
+            "recoveryProof": recovery_proof(recovery),
+            "wrappedKey": wrap(key, key), "deviceName": "device A"})
+        self.token = out["token"]
+        self.priv = secrets.randbelow(_N - 1) + 1
+        self.pub = _ec_mul(self.priv, _G)
+        self.cred_id = secrets.token_bytes(16)
+
+    def b64url(self, raw):
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    def sign(self, message):
+        digest = int.from_bytes(hashlib.sha256(message).digest(), "big")
+        while True:
+            k = secrets.randbelow(self._N - 1) + 1
+            r = self._ec_mul(k, __import__(
+                "kevoroom.account_sync", fromlist=["_G"])._G)[0] % self._N
+            if not r:
+                continue
+            s = pow(k, -1, self._N) * (digest + r * self.priv) % self._N
+            if s:
+                break
+        def der_int(v):
+            raw = v.to_bytes((v.bit_length() + 8) // 8, "big")
+            return b"\x02" + bytes([len(raw)]) + raw
+        body = der_int(r) + der_int(s)
+        return b"\x30" + bytes([len(body)]) + body
+
+    def client_data(self, ceremony, challenge):
+        return json.dumps({"type": ceremony, "challenge": challenge,
+                           "origin": "http://localhost:8765"}).encode()
+
+    def register_passkey(self):
+        _, opts = self.srv.handle(
+            "POST", "/api/account/passkey/register/options",
+            {"Authorization": f"Bearer {self.token}"})
+        cose = _cbor_map([
+            (_cbor_int(1), _cbor_int(2)), (_cbor_int(3), _cbor_int(-7)),
+            (_cbor_int(-1), _cbor_int(1)),
+            (_cbor_int(-2), _cbor_bytes(self.pub[0].to_bytes(32, "big"))),
+            (_cbor_int(-3), _cbor_bytes(self.pub[1].to_bytes(32, "big")))])
+        auth_data = (hashlib.sha256(b"localhost").digest() + b"\x45"
+                     + (0).to_bytes(4, "big") + bytes(16)
+                     + len(self.cred_id).to_bytes(2, "big")
+                     + self.cred_id + cose)
+        attestation = _cbor_map([
+            (_cbor_text("fmt"), _cbor_text("none")),
+            (_cbor_text("attStmt"), _cbor_map([])),
+            (_cbor_text("authData"), _cbor_bytes(auth_data))])
+        return self.srv.handle(
+            "POST", "/api/account/passkey/register/verify",
+            {"Authorization": f"Bearer {self.token}"},
+            {"challengeId": opts["challengeId"],
+             "clientDataJSON": self.b64url(
+                 self.client_data("webauthn.create", opts["challenge"])),
+             "attestationObject": self.b64url(attestation)})
+
+    def test_passkey_register_login_and_tamper_fails_closed(self):
+        status, out = self.register_passkey()
+        self.assertEqual(status, 201, out)
+        _, opts = self.srv.handle(
+            "POST", "/api/account/passkey/login/options", {},
+            {"email": EMAIL})
+        self.assertEqual(len(opts["allowCredentials"]), 1)
+        client = self.client_data("webauthn.get", opts["challenge"])
+        auth_data = (hashlib.sha256(b"localhost").digest() + b"\x05"
+                     + (1).to_bytes(4, "big"))
+        signature = self.sign(auth_data + hashlib.sha256(client).digest())
+        body = {"email": EMAIL, "challengeId": opts["challengeId"],
+                "credentialId": self.b64url(self.cred_id),
+                "clientDataJSON": self.b64url(client),
+                "authenticatorData": self.b64url(auth_data),
+                "signature": self.b64url(signature),
+                "deviceName": "passkey device"}
+        status, out = self.srv.handle(
+            "POST", "/api/account/passkey/login/verify", {}, body)
+        self.assertEqual(status, 200, out)
+        self.assertIn("token", out)
+        # Tampered signature on a fresh challenge: refused, no session.
+        _, opts = self.srv.handle(
+            "POST", "/api/account/passkey/login/options", {},
+            {"email": EMAIL})
+        client = self.client_data("webauthn.get", opts["challenge"])
+        bad = bytearray(self.sign(auth_data
+                                  + hashlib.sha256(client).digest()))
+        bad[-1] ^= 1
+        status, out = self.srv.handle(
+            "POST", "/api/account/passkey/login/verify", {},
+            dict(body, challengeId=opts["challengeId"],
+                 clientDataJSON=self.b64url(client),
+                 signature=self.b64url(bytes(bad))))
+        self.assertEqual(status, 401)
+        self.assertNotIn("token", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
