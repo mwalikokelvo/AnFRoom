@@ -1626,13 +1626,31 @@ $("tb-check").addEventListener("click", async () => {
   } catch (e) { setStatus(e.message); }
 });
 
+
+// Harness runs: same-task comparison, unfair/unverified never wins.
+$("hr-compare").addEventListener("click", async () => {
+  try {
+    const runs = JSON.parse($("hr-runs").value || "[]");
+    const r = await api("harness_compare", {runs, need: $("hr-need").value});
+    const box = $("hr-result"); box.replaceChildren();
+    box.append(el("p", r.verdict));
+    (r.profiles || []).forEach((p) => box.append(el("p",
+      p.tool + " (" + (p.model || "model unstated") + "): " + p.style +
+      ", asked " + p.asked_before_code + ", scope violations " +
+      p.scope_violations.length + ", " + p.minutes + " min, " +
+      (p.verified ? "verified" : "UNVERIFIED"), "meta")));
+    (r.mismatches || []).forEach((m) => box.append(el("p", "Unfair: " + m, "meta")));
+    (r.notes || []).forEach((n) => box.append(el("p", "Note: " + n, "meta")));
+  } catch (e) { setStatus(e.message); }
+});
+
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","activity-h","needs-h","flight-h","blocked-h","done-h"],
     work:["work-h","board-h","routines-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["teachback-h","automation-h","bots-h","catalogue-h","moderation-h","optimizer-h","desk-h","stop-h"]};
+    more:["harness-h","teachback-h","automation-h","bots-h","catalogue-h","moderation-h","optimizer-h","desk-h","stop-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   function show(group){
     document.querySelectorAll("main section").forEach(s=>{
