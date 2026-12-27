@@ -56,15 +56,24 @@ HTTP on a network: install/offline needs a secure context and the owner
 token must never cross in cleartext.
 
 Updates: the PWA pops a glass update dialog when a newer GitHub
-release exists (checked on load and every 6 hours; the server caches
-the GitHub lookup for 6 hours, so clients never hammer it). Later
+release exists (checked after owner sign-in and every 6 hours; the
+server caches a successful GitHub lookup for 6 hours and a failed
+one for 15 minutes, so clients never hammer it). Later (or Esc)
 snoozes 24 hours, Skip hides that version only. Update now opens the
-release asset/page -- nothing installs or restarts itself; update the
-server, then reload the PWA. The repo is private, so set
-`KEVOROOM_GITHUB_TOKEN` (read-only, server environment only) to enable
-the check; without it, offline, or with no release, it stays silent.
+release asset, or the pinned source zip when a release has no asset
+-- nothing installs, replaces, or restarts itself. To update: unzip
+beside the old folder, keep your database and environment, stop the
+old server, run `python -m kevoroom` from the new folder, then reload
+the PWA. Rollback is running the old folder again. The repo is
+public, so no token is needed; `KEVOROOM_GITHUB_TOKEN` (read-only,
+server environment only) is optional, and a rejected token retries
+once without it. Offline or rate-limited stays popup-silent, but the
+owner-only `/update-check` reports `status: unavailable` with a
+reason instead of pretending to be up to date.
 `KEVOROOM_UPDATE_CHECK=off` disables it. Current version is
-`kevoroom/__init__.py` `__version__`.
+`kevoroom/__init__.py` `__version__`; bump it to the release version
+before tagging (`v` + `__version__`), or installed copies will keep
+prompting for the release they already run.
 
 ## E2EE private rooms
 

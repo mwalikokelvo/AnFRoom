@@ -2454,8 +2454,10 @@ function showUpdate(info) {
   const skip = el("button", "Skip this version", "secondary"); skip.type = "button";
   row.append(now, later, skip);
   const after = el("div", "", "update-after"); after.hidden = true;
-  after.append(el("p", "Opened the download/release page. After the room " +
-    "server is updated, reload this app to pick up the new shell.", "meta"));
+  after.append(el("p", "Opened the download. Unzip it beside the old " +
+    "folder (keep your database and environment), stop the old server, " +
+    "run python -m kevoroom from the new folder, then reload this app. " +
+    "Rollback is running the old folder again; nothing was replaced.", "meta"));
   const reload = el("button", "Reload app", "secondary"); reload.type = "button";
   reload.addEventListener("click", () => window.location.reload());
   after.append(reload);
@@ -2472,6 +2474,9 @@ function showUpdate(info) {
   skip.addEventListener("click", () => {
     localStorage.setItem(updateSkipKey, info.latest);
     dlg.close();
+  });
+  dlg.addEventListener("cancel", () => {
+    localStorage.setItem(updateSnoozeKey, String(Date.now() + 86400000));
   });
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);

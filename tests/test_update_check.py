@@ -5,7 +5,9 @@ from unittest.mock import Mock
 from kevoroom import __version__
 from kevoroom.core import Room
 from kevoroom.server import STATIC, make_handler
-from kevoroom.update_check import (CACHE_SECONDS, UpdateChecker,
+from kevoroom.update_check import (CACHE_SECONDS,
+                                    FAILURE_CACHE_SECONDS,
+                                    UpdateChecker,
                                    is_newer, parse_semver, release_info,
                                    should_prompt)
 
@@ -78,7 +80,11 @@ class ReleaseInfoTest(unittest.TestCase):
             "0.1.0")
         self.assertTrue(info["available"])  # popup still shows
         self.assertNotIn("evil.example", info["release_url"])
-        self.assertIsNone(info["asset"])  # falls back to release page
+        # Hostile asset dropped; pinned source zip is the download.
+        self.assertNotIn("evil.example", info["asset"]["url"])
+        self.assertEqual(info["asset"]["url"],
+            "https://github.com/mwalikokelvo/KevoRoom/archive/"
+            "refs/tags/v0.2.0.zip")
 
 
 class CheckerTest(unittest.TestCase):
@@ -118,11 +124,65 @@ class CheckerTest(unittest.TestCase):
                       calls[0][0])
         self.assertNotIn("sekrit", json.dumps(first))
 
+    def test_no_token_path_and_bad_token_fallback(self):
+        seen = []
+        def fetch(url, headers):
+            seen.append(dict(headers))
+            if "Authorization" in headers:
+                return 401, b'{"message":"Bad credentials"}'
+            return 200, json.dumps(payload("v0.1.1")).encode()
+        # Public repo: no token at all still detects 0.1.0 -> 0.1.1.
+        out = self.checker(fetch).check(now=1000)
+        self.assertTrue(out["available"])
+        self.assertEqual(out["latest"], "0.1.1")
+        self.assertEqual(out["status"], "update_available")
+        self.assertNotIn("Authorization", seen[0])
+        # Expired token retries once unauthenticated, never leaks.
+        seen.clear()
+        out = self.checker(
+            fetch, {"KEVOROOM_GITHUB_TOKEN": "expired"}).check(now=1000)
+        self.assertTrue(out["available"])
+        self.assertEqual(len(seen), 2)
+        self.assertNotIn("Authorization", seen[1])
+        self.assertNotIn("expired", json.dumps(out))
+
+    def test_same_version_silent_and_honest_status(self):
+        def fetch(url, headers):
+            return 200, json.dumps(payload("v0.1.1")).encode()
+        same = UpdateChecker(fetcher=fetch, environ={},
+                             current="0.1.1").check(now=1000)
+        self.assertFalse(same["available"])  # no prompt loop
+        self.assertEqual(same["status"], "up_to_date")
+        self.assertEqual(same["latest"], "0.1.1")
+        def boom(url, headers):
+            raise OSError("offline")
+        out = self.checker(boom).check(now=1000)
+        self.assertEqual((out["status"], out["reason"]),
+                         ("unavailable", "offline"))
+        out = self.checker(lambda u, h: (429, b"slow")).check(now=1000)
+        self.assertEqual((out["status"], out["reason"]),
+                         ("unavailable", "rate_limited"))
+        self.assertIn("checked_at", out)
+
+    def test_failure_cache_is_short(self):
+        calls = []
+        def boom(url, headers):
+            calls.append(1)
+            raise OSError("offline")
+        checker = self.checker(boom)
+        checker.check(now=1000)
+        checker.check(now=1000 + FAILURE_CACHE_SECONDS - 1)
+        self.assertEqual(len(calls), 1)
+        checker.check(now=1000 + FAILURE_CACHE_SECONDS)
+        self.assertEqual(len(calls), 2)  # recovers, not stuck 6h
+
     def test_disabled_never_fetches(self):
         def fetch(url, headers):
             raise AssertionError("must not fetch")
         out = self.checker(fetch, {"KEVOROOM_UPDATE_CHECK": "off"})
-        self.assertFalse(out.check(now=1)["available"])
+        result = out.check(now=1)
+        self.assertFalse(result["available"])
+        self.assertEqual(result["status"], "disabled")
 
 
 class PromptRuleTest(unittest.TestCase):
@@ -205,3 +265,9 @@ class HttpAndUiTest(unittest.TestCase):
         self.assertIn("backdrop-filter", css)
         self.assertIn("prefers-reduced-transparency", css)
         self.assertTrue(parse_semver(__version__))
+        # Bump with every release tag, or installs prompt forever
+        # for the version they already run (v0.1.1 shipped 0.1.0).
+        self.assertEqual(__version__, "0.1.1")
+        self.assertIn("python -m kevoroom", app)
+        self.assertIn("Rollback is running the old folder", app)
+        self.assertIn('"cancel"', app)  # Esc snoozes like Later
