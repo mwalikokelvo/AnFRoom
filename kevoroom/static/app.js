@@ -119,6 +119,8 @@ function attentionCard(i) {
     const no = el("button", "Reject", "secondary"); no.type = "button";
     no.addEventListener("click", () => decide(i.ref, "Rejected"));
     row.append(yes, no);
+  } else if (i.lineage && i.actionable) {
+    row.append(modButton("Acknowledge", "ack_review", {review_id: i.ref}));
   } else if (i.kind === "in_review" && i.actionable) {
     const yes = el("button", "Verify"); yes.type = "button";
     yes.addEventListener("click", async () => {
@@ -996,8 +998,9 @@ $("catalogue-search").addEventListener("click", async () => {
 
 function modButton(label, method, args, confirmText, secondary) {
   const b = el("button", label, secondary ? "secondary" : "");
-  b.type = "button";
+  const gen = generation; b.type = "button";
   b.addEventListener("click", async () => {
+    if (method === "ack_review" && (gen !== generation || !b.isConnected)) return;
     if (confirmText && !confirm(confirmText)) return;
     try {
       await api(method, args);
