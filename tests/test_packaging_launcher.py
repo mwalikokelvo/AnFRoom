@@ -33,3 +33,38 @@ class LauncherTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VerifyApkTest(unittest.TestCase):
+    def _apk(self, nested_names):
+        import io, tempfile, zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as nested:
+            for name in nested_names:
+                nested.writestr(name, b"x")
+        tmp = tempfile.NamedTemporaryFile(suffix=".apk", delete=False)
+        with zipfile.ZipFile(tmp, "w") as outer:
+            outer.writestr("assets/chaquopy/app.imy", buf.getvalue())
+            outer.writestr("classes.dex", b"x")
+        tmp.close()
+        self.addCleanup(lambda: Path(tmp.name).unlink(missing_ok=True))
+        return tmp.name
+
+    def _verify(self):
+        spec = importlib.util.spec_from_file_location(
+            "kr_verify_apk", ROOT / "packaging" / "verify_apk.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_nested_chaquopy_contents_accepted(self):
+        apk = self._apk(["roomhost.pyc", "kevoroom/server.pyc",
+                         "kevoroom/static/index.html",
+                         "kevoroom/static/app.js"])
+        self.assertEqual(self._verify().missing(apk), [])
+
+    def test_missing_static_named(self):
+        apk = self._apk(["roomhost.pyc", "kevoroom/server.pyc"])
+        self.assertEqual(self._verify().missing(apk),
+                         ["kevoroom/static/index.html",
+                          "kevoroom/static/app.js"])
