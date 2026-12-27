@@ -37,7 +37,7 @@ def session_names(project):
     }
 
 
-def audit_session(started_from="unknown", in_tmux=False, host_always_on=False):
+def audit_session(started_from="unknown", in_tmux=False, host_always_on=None):
     """Sleep/timeout risk verdict for how a session was started.
 
     A session started in a desktop app keeps pieces tied to that app
@@ -47,6 +47,8 @@ def audit_session(started_from="unknown", in_tmux=False, host_always_on=False):
     """
     if started_from not in STARTED_FROM:
         raise ValueError("started_from must be one of %r" % (STARTED_FROM,))
+    if host_always_on is not None and type(host_always_on) is not bool:
+        raise ValueError("host_always_on must be True, False, or None")
     risks = []
     if started_from == "desktop-app":
         risks.append("desktop-started: parts stay tied to the desktop "
@@ -55,9 +57,11 @@ def audit_session(started_from="unknown", in_tmux=False, host_always_on=False):
         risks.append("mobile-started: no persistent host session behind it")
     if not in_tmux:
         risks.append("not in tmux: closing the terminal ends the session")
-    if not host_always_on:
+    if host_always_on is None:
+        risks.append("host uptime unknown: verify sleep/offline risk before relying on remote access")
+    elif not host_always_on:
         risks.append("host not always-on: sleep/offline ends remote access")
-    persistent = started_from == "tmux-cli" and in_tmux and host_always_on
+    persistent = started_from == "tmux-cli" and in_tmux and host_always_on is True
     return {
         "persistent": persistent,
         "verdict": "persistent" if persistent else "at-risk",
@@ -66,7 +70,7 @@ def audit_session(started_from="unknown", in_tmux=False, host_always_on=False):
 
 
 def plan_session(project, workspace, repos, host="localhost",
-                 agent="claude", present_repos=None):
+                 agent="claude", present_repos=None, host_always_on=None):
     """Build the full start/attach/steer plan for one project.
 
     workspace: universal root containing every repo. Starting inside
@@ -75,10 +79,11 @@ def plan_session(project, workspace, repos, host="localhost",
     repos: repo names the workspace should contain.
     present_repos: names actually present, if known; missing ones are
     named in warnings and in the pull-first checklist.
+    host_always_on: caller-confirmed uptime status, or None if unknown.
     """
     if agent not in AGENTS:
         raise ValueError("agent must be one of %r" % (AGENTS,))
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", str(host)):
+    if not isinstance(host, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", host):
         raise ValueError("host must be a plain hostname/alias, no options")
     names = session_names(project)
     workspace = str(workspace).rstrip("/") or "/"
@@ -98,11 +103,13 @@ def plan_session(project, workspace, repos, host="localhost",
 
     launch = {"claude": ["claude"], "codex": ["codex"],
               "generic": ["<agent-cli>"]}[agent]
-    inner = "cd %s && %s" % (shlex.quote(workspace),
+    # A relative path beginning with a dash is a path, not a cd option.
+    cd_path = "./" + workspace if workspace.startswith("-") else workspace
+    inner = "cd %s && %s" % (shlex.quote(cd_path),
                              " ".join(map(shlex.quote, launch)))
     start = ["tmux", "new-session", "-A", "-s", names["tmux"], inner]
     if host != "localhost":
-        start = ["ssh", host, " ".join(map(shlex.quote, start))]
+        start = ["ssh", "-t", host, " ".join(map(shlex.quote, start))]
     attach = ["tmux", "attach-session", "-t", names["tmux"]]
     if host != "localhost":
         attach = ["ssh", "-t", host, " ".join(map(shlex.quote, attach))]
@@ -118,7 +125,7 @@ def plan_session(project, workspace, repos, host="localhost",
                           "if it has one")
 
     pull_first = [
-        "git -C %s/%s pull --ff-only" % (workspace, r)
+        "git -C %s pull --ff-only" % shlex.quote(workspace.rstrip("/") + "/" + r)
         for r in repos if r not in missing
     ]
     return {
@@ -136,7 +143,7 @@ def plan_session(project, workspace, repos, host="localhost",
         "steer_from": ["terminal", "desktop app", "mobile app",
                        "another computer"],
         "audit": audit_session("tmux-cli", in_tmux=True,
-                               host_always_on=host != "localhost"),
+                               host_always_on=host_always_on),
         "orchestrator_rule": "one orchestrator session per project; "
                              "subagents/skills run under it",
     }
@@ -148,13 +155,14 @@ def register_orchestrator(existing, plan):
     existing: list of plan dicts (or dicts with project/names).
     Returns (ok, reason). Re-registering the same session is a
     resume, not a conflict; a second live orchestrator for the same
-    project is refused by name.
+    project is refused unless both host and session match.
     """
     for entry in existing:
         if slugify(entry.get("project", "")) != slugify(plan["project"]):
             continue
         entry_tmux = (entry.get("names") or {}).get("tmux")
-        if entry_tmux == plan["names"]["tmux"]:
+        if (entry_tmux == plan["names"]["tmux"] and entry.get("host")
+                and entry.get("host") == plan.get("host")):
             return True, "resume existing session %s" % entry_tmux
         return False, ("project %r already has orchestrator %s; "
                        "resume it instead of starting %s"
@@ -176,7 +184,7 @@ def recents(existing):
             "title": (entry.get("names") or {}).get(
                 "recents_title", entry.get("project", slug)),
             "tmux": (entry.get("names") or {}).get("tmux", ""),
-            "host": entry.get("host", "localhost"),
+            "host": entry.get("host") or "unknown",
             "agent": entry.get("agent", "generic"),
         })
     return rows
