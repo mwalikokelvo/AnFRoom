@@ -175,3 +175,129 @@ class RepliesAndSafety(unittest.TestCase):
         pack2 = batch_pack(desk)
         self.assertEqual(pack2["counts"]["held"], 1)
         self.assertIn("HELD", pack2["markdown"])   # whole batch shown
+
+
+from kevoroom.outreach_desk import (Campaign, campaign_html, campaign_pack,
+                                    experiment_verdict, funnel,
+                                    meeting_handoff, people_stages,
+                                    sequence_for, sequence_status)
+
+
+def campaign(**kw):
+    base = dict(what_you_sell="Online booking for local trades",
+                ideal_customer="plumbers in one city",
+                offer="Online booking could fill gaps.",
+                sender="Always&Forever",
+                postal_address="PO Box 1, Example Town",
+                own_domains=("example.test",))
+    base.update(kw)
+    return Campaign(**base)
+
+
+def cited(addr="ana@ruiz.example.test", verified=True):
+    return Prospect("Ana Ruiz", "Ruiz Plumbing", addr,
+                    {"phone_only_booking": (True, "their site, read today", 0.9)},
+                    verified)
+
+
+class CampaignTests(unittest.TestCase):
+    def test_readiness_honest_no_mailbox(self):
+        rows = {r["check"]: r for r in campaign().readiness()}
+        self.assertTrue(rows["what you sell named"]["ok"])
+        self.assertFalse(rows["mailbox connected"]["ok"])
+        self.assertIn("not connected", rows["mailbox connected"]["note"])
+        self.assertTrue(campaign().ready_to_draft())
+        self.assertFalse(campaign(offer="").ready_to_draft())
+
+    def test_sequence_three_grounded_gated_steps(self):
+        steps = sequence_for(cited(), campaign())
+        self.assertEqual([s["kind"] for s in steps],
+                         ["observation", "new_angle", "breakup"])
+        self.assertEqual([s["day"] for s in steps], [0, 3, 7])
+        for s in steps:
+            self.assertEqual(s["holds"], [])
+            self.assertIn("phone only booking", s["draft"].body)
+            self.assertIn("opt out", s["draft"].body.lower())
+
+    def test_sequence_refuses_blind_or_incomplete(self):
+        with self.assertRaises(ValueError):
+            sequence_for(Prospect("X", "Y", "x@y.example.test"), campaign())
+        with self.assertRaises(ValueError):
+            sequence_for(cited(), campaign(what_you_sell=""))
+        with self.assertRaises(ValueError):
+            sequence_for(cited(), campaign(), spacing=(7, 3, 0))
+
+    def test_unverified_step_held_not_sent(self):
+        steps = sequence_for(cited(verified=False), campaign())
+        self.assertTrue(all("address not verified" in s["holds"] for s in steps))
+
+    def test_reply_or_optout_cancels_sequence(self):
+        steps = sequence_for(cited(), campaign())
+        self.assertEqual(sequence_status(steps)["state"], "active")
+        self.assertEqual(sequence_status(steps, "BAJA")["reason"], "opted out")
+        r = sequence_status(steps, "sounds good, tell me more")
+        self.assertEqual((r["state"], r["remaining"]), ("cancelled", 0))
+
+    def test_funnel_honest_zero(self):
+        rows = funnel(found=18, people=6, drafted=4, waiting=4)
+        self.assertEqual(rows[0]["pct_of_previous"], None)
+        self.assertEqual(rows[1]["pct_of_previous"], 33.3)
+        self.assertEqual(rows[-1]["count"], 0)
+        self.assertIsNone(funnel()[1]["pct_of_previous"])
+
+    def test_verdict_evidence_rules(self):
+        self.assertEqual(experiment_verdict(sent=0, days=7)["verdict"],
+                         "inconclusive")
+        self.assertEqual(experiment_verdict(sent=4, days=1)["verdict"],
+                         "inconclusive")
+        self.assertEqual(experiment_verdict(sent=30, replies=3, interested=2,
+                                            days=3)["verdict"], "yay")
+        self.assertEqual(experiment_verdict(sent=60, replies=0, days=7)["verdict"],
+                         "nay")
+        self.assertEqual(experiment_verdict(sent=60, replies=0, days=3)["verdict"],
+                         "inconclusive")
+
+    def test_meeting_handoff_never_auto_books(self):
+        h = meeting_handoff(cited(), "interested, call me", campaign())
+        self.assertIn("nothing auto-booked", h["next_step"])
+        self.assertIn("phone only booking", h["why_picked"])
+        with self.assertRaises(ValueError):
+            meeting_handoff(cited(), "not interested", campaign())
+        with self.assertRaises(ValueError):
+            meeting_handoff(cited(), "STOP", campaign())
+
+    def test_people_stages_and_pack_and_html_escape(self):
+        desk = Desk(own_domains=("example.test",))
+        evil = cited("a@x.example.test")
+        evil.company = "<script>alert(1)</script>"
+        desk.add(sequence_for(evil, campaign())[0]["draft"])
+        desk.add(sequence_for(cited("b@x.example.test", verified=False),
+                              campaign())[0]["draft"])
+        desk.opt_out("gone@x.example.test")
+        stages = {s["stage"] for s in people_stages(desk)}
+        self.assertIn("waiting for your OK", stages)
+        self.assertTrue(any(s.startswith("held") for s in stages))
+        self.assertTrue(any("suppressed" in s for s in stages))
+        rows = funnel(found=18, people=6, drafted=4, waiting=4)
+        verdict = experiment_verdict(sent=0, days=0)
+        md = campaign_pack(campaign(), desk, rows, verdict)
+        self.assertIn("INCONCLUSIVE", md)
+        self.assertIn("mailbox connected", md)
+        page = campaign_html(campaign(), desk, rows, verdict)
+        self.assertNotIn("<script>alert", page)
+        self.assertIn("&lt;script&gt;", page)
+        self.assertIn("width=device-width", page)
+
+
+from kevoroom.outreach_desk import demo_campaign
+
+
+class DemoCampaign(unittest.TestCase):
+    def test_end_to_end_synthetic_zero_send(self):
+        demo = demo_campaign()
+        self.assertEqual(demo["desk"].counts(),
+                         {"waiting": 1, "approved": 0, "rejected": 0, "held": 1})
+        self.assertEqual(demo["verdict"]["verdict"], "inconclusive")
+        self.assertIn("No send path", demo["html"])
+        self.assertIn("INCONCLUSIVE", demo["markdown"])
+        self.assertEqual(len(demo["sequences"]["Ruiz Plumbing"]), 3)
