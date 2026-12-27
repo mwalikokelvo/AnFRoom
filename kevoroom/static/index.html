@@ -290,6 +290,19 @@
     <textarea id="hr-runs" rows="7" spellcheck="false" placeholder='[{"tool":"Tool A","model":"m1","task_id":"page","prompt_hash":"p1","start_commit":"abc","asked_before_code":3,"minutes":4,"verified":{"tests_pass":3,"tests_total":3,"build":true,"typecheck":true}}]'></textarea>
     <div class="row"><button id="hr-compare" type="button">Compare runs</button></div>
     <div id="hr-result" aria-live="polite"></div>
+    <h3>Dispatch one task to all three harnesses</h3>
+    <p>Same task, same prompt, same start commit — each lane gets its
+    own branch, tool allowlist and token budget, and runs in parallel
+    waves. Ask-first asks before code; decide-and-prove extracts and
+    proves; decide-and-learn decides, notes, and leaves a skill.</p>
+    <label for="hw-task">Task</label>
+    <input id="hw-task" type="text" placeholder="Build the resources page">
+    <label for="hw-commit">Start commit (same for every lane)</label>
+    <input id="hw-commit" type="text" spellcheck="false" placeholder="abc123">
+    <label for="hw-budget">Total token budget</label>
+    <input id="hw-budget" type="number" min="1" value="300000">
+    <div class="row"><button id="hw-dispatch" type="button">Plan parallel dispatch</button></div>
+    <div id="hw-result" aria-live="polite"></div>
   </section>
 
   <section aria-labelledby="teachback-h">

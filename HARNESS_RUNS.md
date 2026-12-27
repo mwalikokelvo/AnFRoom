@@ -24,3 +24,33 @@ starting commit — `kevoroom/harness_runs.py` refuses anything else.
 Wired: `harness_compare` / `harness_one_line` / `harness_selection`
 dispatch tools and the "Harness runs" panel (More group) in the web UI.
 Original implementation; no third-party code or text copied.
+
+## Workbench (dispatch → parallel → review → winner)
+
+`kevoroom/harness_workbench.py` builds the rest of the harness loop,
+original equivalents of the three styles in the study:
+
+- `plan_dispatch(task, start_commit, ...)` — one task to ask-first /
+  decide-and-prove / decide-and-learn lanes in parallel waves, fair by
+  construction (same task_id/prompt_hash/start_commit, own branch,
+  tool allowlist, equal token/cost budget, stop conditions, report-back
+  fields). High risk drops shell; merge/spend/send/release are never
+  lane tools.
+- `context_pack(items, token_budget)` — memory/context handling:
+  pinned rules first, best priority-per-token next, dropped items as
+  named stubs, secret-looking paths refused outright.
+- `record_tool_calls(lane_plan, calls)` — tool-use ledger: allowlist
+  violations are scope violations; the call that crosses token/cost
+  budget is named.
+- `usage_summary(runs)` — token/cost tracking with cost per verified
+  run; unverified runs counted and named, never averaged away.
+- `review_loop(author, reviewer, rounds)` — independent review loop:
+  author never reviews own lane, fixed-but-unverified stays open, a
+  repeated finding or exhausted rounds escalates instead of merging.
+- `run_board(lanes)` — parallel board: running/blocked/review/done
+  counts and the next action; a blocked lane never stalls the others.
+
+Wired: `harness_dispatch` / `harness_context` / `harness_tool_calls` /
+`harness_usage` / `harness_review` / `harness_board` dispatch tools and
+the dispatch planner in the Harness runs panel. Winner selection stays
+`compare()` above. UNVERIFIED: device, live partner runs.
