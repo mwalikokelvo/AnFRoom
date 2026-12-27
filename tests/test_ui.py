@@ -72,12 +72,14 @@ class UiGateTests(unittest.TestCase):
 (async()=>{
 const a=require('node:assert/strict');let generation=0,paused,publicPaused,lastDashboard,activeView,askQuery,activeAsk;
 const nodes=new Map(),status=[];let resolve,reject;
-const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',children:[],value:'90',append(x){this.children.push(x)},replaceChildren(){this.children=[];this.textContent=''},remove(){},addEventListener(_,f){this.click=f}});return nodes.get(id)};
+const $=id=>{if(!nodes.has(id))nodes.set(id,{id,textContent:'',children:[],value:'90',append(x){this.children.push(x)},replaceChildren(){this.children=[];this.textContent=''},remove(){},addEventListener(_,f){this.click=f}});return nodes.get(id)};
+const document={querySelectorAll:sel=>{a.equal(sel,'[id^=lp-]');return['lp-intent','lp-metric-source','lp-name','lp-markdown'].map($)}};
 const renderViews=()=>{},setStatus=x=>status.push(x),el=(_,x)=>x,api=()=>new Promise((r,j)=>{resolve=r;reject=j});
 const reset=eval('('+clear.trim()+')');eval(handler);
 const data={totals:{eligible:2,protected:3,in_notice_window:0,overdue:2},domains:{tasks:{eligible:2,protected:3}}};
 let run=$('retention-run');let p=run.click();resolve(data);await p;a.equal($('retention-out').children.length,2);
 reset();a.equal($('retention-out').children.length,0);
+a.equal($('lp-intent').value,'showcase');a.equal($('lp-metric-source').value,'self_reported');a.equal($('lp-name').value,'');a.equal($('lp-markdown').value,'');
 p=run.click();reset();resolve(data);await p;a.equal($('retention-out').children.length,0);
 p=run.click();reset();reject(Error('fixture'));await p;a.equal(status.length,0);
 p=run.click();reject(Error('normal'));await p;a.deepEqual(status,['normal']);

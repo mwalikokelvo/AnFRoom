@@ -2,8 +2,8 @@
 // Offline shell only. API responses and tokens are never cached.
 // Network-first so shell security fixes reach installed PWAs immediately;
 // cache is only the offline fallback.
-const CACHE = "kevo-room-shell-v5";
-const SHELL = ["/", "/index.html", "/app.js", "/styles.css", "/motion.js", "/motion.css", "/manifest.webmanifest",
+const CACHE = "kevo-room-shell-v6";
+const SHELL = ["/", "/index.html", "/app.js", "/styles.css", "/motion.js", "/motion.css", "/listing-pack.js", "/manifest.webmanifest",
                "/icon.svg", "/icon-192.png", "/icon-512.png", "/intake.js"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
