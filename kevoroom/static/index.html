@@ -120,10 +120,76 @@
     <div class="row"><button id="routine-create" type="button">Create routine</button></div>
   </section>
 
+  <section aria-labelledby="ack-tracker-h">
+    <h2 id="ack-tracker-h">Brief ACKs &amp; routine proof</h2>
+    <p>Who acknowledged their role brief, and when each cron routine next
+    fires in its own time zone. Proof ledger only: nothing here sends or
+    runs work. Empty until you add rows or load the synthetic seed.</p>
+    <p id="ack-counts" class="meta">Sign in to load the tracker.</p>
+    <h3>Bot briefs</h3>
+    <div id="ack-briefs" class="ack-scroll"></div>
+    <h3>Routines (cron + zone &rarr; next run)</h3>
+    <div id="ack-routines" class="ack-scroll"></div>
+    <h3>Lesson-quality gate</h3>
+    <p>Verified only with RAE/Cervantes check + retrieval drill +
+    yesterday recall; else needs-source-verification, gaps named.</p>
+    <div id="ack-lessons" class="ack-scroll"></div>
+    <h3>Completion receipts (receipt or fail)</h3>
+    <p>Promise-only (&ldquo;I&rsquo;ll execute&rdquo;) = failed receipt.
+    Receipted only with evidence, unchecked named (or &ldquo;none&rdquo;),
+    tool calls in budget. Routine model must verify as auto:mausbot.</p>
+    <div id="ack-completions" class="ack-scroll"></div>
+    <h3>Scholar duty proof</h3>
+    <p>Greeting alone is not duty done. Requires daily lesson + trusted
+    source, what changed, tokens in budget, brief ACK.</p>
+    <div id="ack-scholar" class="ack-scroll"></div>
+    <h3>Intake health</h3>
+    <p>Auth-failure run, stale Grok path, or empty roundup = flagged.
+    Healthy requires Windows private log path, real sources named,
+    synthetic routed proof, auto:mausbot.</p>
+    <div id="ack-intake" class="ack-scroll"></div>
+    <h3>Builder health</h3>
+    <p>Stale brief, wandering, commands not executing, or empty MCP
+    filesystem = flagged. Healthy requires corrected brief in
+    soul/memory, worktrees verified, synthetic PR proof, command receipt.</p>
+    <div id="ack-builder" class="ack-scroll"></div>
+    <h3>HR health</h3>
+    <p>Unfinished auth, wandering, or no notes = flagged. Healthy requires
+    auto:mausbot, batched gh (max 4), notes receipt or nothing-merged.</p>
+    <div id="ack-hr" class="ack-scroll"></div>
+    <h3>Room service health</h3>
+    <p>Unfinished auth or no audit = flagged. Healthy requires
+    auto:mausbot, receipt evidence, read-only audit, nothing deleted.</p>
+    <div id="ack-room" class="ack-scroll"></div>
+    <h3>Team prefect roster proof</h3>
+    <p>Claiming to monitor without roster proof = flagged. Duty requires
+    13-bot roster complete (brief ACK + routine model), last receipt,
+    tokens in budget.</p>
+    <div id="ack-prefect" class="ack-scroll"></div>
+    <div class="row">
+      <button id="ack-seed" type="button" class="secondary">Load synthetic seed (13 bots)</button>
+      <button id="ack-clear-seed" type="button" class="secondary">Clear synthetic seed</button>
+      <button id="ack-receipt" type="button">Export proof receipt (JSON)</button>
+    </div>
+    <p id="ack-receipt-meta" class="meta"></p>
+    <div id="ack-forms"></div>
+  </section>
+
   <section aria-labelledby="notifications-h">
     <h2 id="notifications-h">Notifications</h2>
     <div id="notifications"></div>
     <div class="row"><button id="notifications-read" type="button" class="secondary">Mark all read</button></div>
+  </section>
+
+  <section aria-labelledby="retention-h">
+    <h2 id="retention-h">Retention preview — dry run only</h2>
+    <p>See what a cleanup policy <em>would</em> remove before anything
+    is deleted. This preview deletes nothing: active tasks and undecided
+    decisions are protected, and every row gets a notice window first.</p>
+    <label for="retention-days">Keep days</label>
+    <input id="retention-days" type="number" min="1" max="3650" value="90">
+    <div class="row"><button id="retention-run" type="button" class="secondary">Preview cleanup</button></div>
+    <div id="retention-out" aria-live="polite"></div>
   </section>
 
   <section aria-labelledby="activity-h" class="activity-panel">
@@ -135,6 +201,39 @@
       <p id="live-state" class="live-state" aria-live="polite">Live updates off until sign-in.</p>
     </div>
     <div id="activity" class="repo-lanes"></div>
+  </section>
+
+  <section aria-labelledby="replay-h" class="activity-panel">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">local-only recording &#183; shareable blueprint</p>
+        <h2 id="replay-h">Run replay</h2>
+      </div>
+      <p id="replay-meta" class="live-state" aria-live="polite">Sign in to replay a run.</p>
+    </div>
+    <div class="row">
+      <button id="replay-capture" type="button" class="secondary">Capture room snapshot</button>
+      <button id="replay-incident" type="button" class="secondary">Incident preset</button>
+      <label for="replay-timeline">Timeline</label>
+      <select id="replay-timeline">
+        <option value="seq">Event sequence</option>
+        <option value="wall">Wall clock</option>
+      </select>
+    </div>
+    <label for="replay-cursor">Replay cursor <span id="replay-cursor-label" class="meta"></span></label>
+    <input id="replay-cursor" type="range" min="0" max="0" value="0" step="1">
+    <div id="replay-lanes" class="repo-lanes"></div>
+    <div id="replay-latest"></div>
+    <div id="replay-notes"></div>
+    <div class="row">
+      <input id="replay-note-text" type="text" autocomplete="off" placeholder="Reviewer note at cursor">
+      <select id="replay-note-verdict" aria-label="Reviewer verdict">
+        <option value="note">note</option><option value="pass">pass</option><option value="flag">flag</option>
+      </select>
+      <button id="replay-note-add" type="button" class="secondary">Add reviewer note</button>
+      <button id="replay-blueprint" type="button" class="secondary">Shareable blueprint</button>
+    </div>
+    <pre id="replay-blueprint-out" class="meta" hidden></pre>
   </section>
 
   <div class="panel-grid">
@@ -290,6 +389,19 @@
     <textarea id="hr-runs" rows="7" spellcheck="false" placeholder='[{"tool":"Tool A","model":"m1","task_id":"page","prompt_hash":"p1","start_commit":"abc","asked_before_code":3,"minutes":4,"verified":{"tests_pass":3,"tests_total":3,"build":true,"typecheck":true}}]'></textarea>
     <div class="row"><button id="hr-compare" type="button">Compare runs</button></div>
     <div id="hr-result" aria-live="polite"></div>
+    <h3>Dispatch one task to all three harnesses</h3>
+    <p>Same task, same prompt, same start commit — each lane gets its
+    own branch, tool allowlist and token budget, and runs in parallel
+    waves. Ask-first asks before code; decide-and-prove extracts and
+    proves; decide-and-learn decides, notes, and leaves a skill.</p>
+    <label for="hw-task">Task</label>
+    <input id="hw-task" type="text" placeholder="Build the resources page">
+    <label for="hw-commit">Start commit (same for every lane)</label>
+    <input id="hw-commit" type="text" spellcheck="false" placeholder="abc123">
+    <label for="hw-budget">Total token budget</label>
+    <input id="hw-budget" type="number" min="1" value="300000">
+    <div class="row"><button id="hw-dispatch" type="button">Plan parallel dispatch</button></div>
+    <div id="hw-result" aria-live="polite"></div>
   </section>
 
   <section aria-labelledby="teachback-h">
@@ -444,6 +556,16 @@
     <div id="optimizer"></div>
   </section>
 
+  <section aria-labelledby="doctor-h">
+    <h2 id="doctor-h">Room Doctor — agent setup health</h2>
+    <p>One read-only check: skills, unused tools eating context,
+    saved memories vs chats, your own export, and agent roles.
+    Unknown is reported unknown, never healthy. Nothing here
+    deletes, hides, or edits; every fix is reviewed and reversible.</p>
+    <div class="row"><button id="doctor-run" type="button">Run Room Doctor</button></div>
+    <div id="doctor"></div>
+  </section>
+
   <section aria-labelledby="desk-h">
     <h2 id="desk-h">Desk — what leaves this computer</h2>
     <p>Local first, no account needed. Cloud is a per-task choice; the
@@ -459,6 +581,20 @@
     <p id="pause-state">Pause state unknown until loaded.</p>
     <button id="stop" class="danger" type="button">Pause all agents</button>
   </section>
+  <section aria-labelledby="reel-h" class="reel-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Video pipeline</p><h2 id="reel-h">Reel Studio — render receipt</h2></div>
+    </div>
+    <p class="meta">Folder contract: <strong>raw/</strong> · <strong>style-reference/</strong> · <strong>export/</strong>.
+    An original <strong>style.md</strong> always-on rule (cuts · motion · sound) applies to every render; preview is approved before rendering.</p>
+    <ul class="meta">
+      <li>Long video first — Shorts are cut from the long, never standalone.</li>
+      <li>Sound always: dialogue scenes talk; other scenes ambient/foley, mouth closed, no invented narration. Silent = reject.</li>
+      <li>EN + ES tracks · neither the owner's face nor voice · nothing uploads without the owner's tap.</li>
+      <li>Local lane only: Piper voice, Whisper captions, FFmpeg cuts. Edge-TTS refused (cloud, rights unclear); HyperFrames only local with telemetry off.</li>
+    </ul>
+    <p class="meta">Receipt gate: <code>render_receipt()</code> in <code>kevoroom/reel_studio.py</code> — plan only, nothing executes or uploads here. Device/render UNVERIFIED.</p>
+  </section>
 </main>
 <div id="pill" data-state="idle" role="region" aria-label="Kevo listening pill">
   <span id="pill-dot" aria-hidden="true"></span>
@@ -470,7 +606,7 @@
       <button id="pill-talk" type="button" aria-pressed="false">Talk</button>
       <label class="sr-only" for="pill-input">Type a command</label>
       <input id="pill-input" type="text" autocomplete="off"
-             placeholder="Talk or type \u2014 try: build the app, then play music">
+             placeholder="Talk or type — try: build the app, then play music">
       <button id="pill-go" type="button" class="secondary">Go</button>
       <button id="pill-confirm" type="button" hidden>Confirm</button>
       <button id="pill-reject" type="button" class="secondary" hidden>Reject</button>

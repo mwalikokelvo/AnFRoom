@@ -45,7 +45,8 @@ def _static(name):
     _STATIC_CACHE[name] = ((st.st_mtime_ns, st.st_size), out)
     return out
 
-TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_claim",
+TOOLS = ["whoami", "inbox", "needs_you", "request_review", "ack_review",
+         "close_review", "list_reviews", "send_steer", "list_steer", "ack_steer", "post", "claim_task", "heartbeat_claim", "release_claim",
          "complete_task", "verify_task", "request_decision", "decide", "presence",
          "adapter_templates", "register_adapter", "checkin", "stale_agents", "digest", "dashboard",
          "ask", "list_views", "save_view", "delete_view", "set_view_flags",
@@ -53,7 +54,20 @@ TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_cl
          "post_conversation", "mark_conversation_read", "archive_conversation",
          "start_run", "update_run", "create_routine", "list_routines",
          "set_routine_enabled", "delete_routine", "run_routine",
-         "routines_tick", "list_notifications", "mark_notification_read",
+         "routines_tick",
+         "tracker_snapshot", "brief_add", "brief_ack", "brief_resend",
+         "brief_delete", "ack_routine_add", "ack_routine_set_enabled",
+         "ack_routine_delete", "lesson_check_add", "lesson_check_delete",
+         "completion_check_add", "completion_check_delete",
+         "scholar_check_add", "scholar_check_delete",
+         "intake_check_add", "intake_check_delete",
+         "builder_check_add", "builder_check_delete",
+         "hr_check_add", "hr_check_delete",
+         "room_service_check_add", "room_service_check_delete",
+         "prefect_check_add", "prefect_check_delete",
+         "tracker_seed_synthetic",
+         "tracker_clear_synthetic", "tracker_receipt",
+         "list_notifications", "mark_notification_read",
          "ask_command", "git_register_repo", "git_list_repos", "git_overview",
          "git_commit", "git_diff_between", "git_file_history", "git_blame",
          "git_pr_issue_lanes", "board", "board_mark", "seats",
@@ -80,7 +94,7 @@ TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_cl
          "runner_revoke", "runner_attest_transport", "runner_claim", "runner_acquire_locks",
          "runner_release_locks", "runner_start_run", "runner_run_heartbeat",
          "runner_finish_run", "registry_add", "registry_list", "registry_update",
-         "harvest_check", "registry_audit", "add_rule", "list_rules",
+         "harvest_check", "registry_audit", "room_doctor", "add_rule", "list_rules",
          "optimizer_run", "optimizer_proposals", "optimizer_decide",
          "optimizer_audit",
          "pill_snapshot", "pill_listen", "pill_stop_listening", "pill_submit",
@@ -103,7 +117,9 @@ TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_cl
          "desk_update_approve_restart",
          "attach_prompt_gate", "validate_prompt_gate", "compile_prompt",
          "teachback_start", "teachback_check", "harness_compare",
-         "harness_one_line", "harness_selection",
+         "harness_one_line", "harness_selection", "harness_dispatch",
+         "harness_context", "harness_tool_calls", "harness_usage",
+         "harness_review", "harness_board", "harness_dispatch_tasks",
          "offline_enqueue", "offline_queue", "offline_flush",
          "offline_ack", "offline_receipts",
          "key_backup_create", "key_backup_list", "key_backup_update",
@@ -123,9 +139,16 @@ TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_cl
          "bots_rollback", "bots_diff", "bots_export", "bots_import",
          "bots_memory_propose", "bots_memory_promote", "bots_memory",
          "bots_trust_check", "bots_trust_confirm", "bots_missed_call", "bots_optout",
-         "bots_preapprove"]
+         "bots_preapprove", "retention_preview",
+         "replay_start", "replay_record", "replay_seal", "replay_list",
+         "replay_view", "replay_note", "replay_blueprint",
+         "replay_apply_blueprint", "replay_incident", "replay_capture",
+         "decision_ask", "decision_answer",
+         "decision_withdraw", "decision_asks", "review_record",
+         "review_status", "review_resolve_escalation"]
 
-E2EE_READ_METHODS = {"messages", "inbox", "list_devices", "room_key_wraps",
+E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
+                     "list_steer", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
@@ -173,6 +196,14 @@ def _dispatch(room, token, method, args):
         "post": lambda: room.post_message(actor, args["room"], args.get("body", ""), args.get("kind", "note"), args.get("envelope")),
         "messages": lambda: room.list_messages(actor, args["room"], args.get("limit", 50)),
         "inbox": lambda: room.inbox(actor),
+        "needs_you": lambda: __import__("kevoroom.attention", fromlist=["needs_you"]).needs_you(room, actor),
+        "request_review": lambda: __import__("kevoroom.review_steer", fromlist=["request_review"]).request_review(room, actor, args["room"], args["reviewer"], args["subject_ref"], args.get("title", ""), args.get("ack_timeout_seconds", 3600)),
+        "ack_review": lambda: __import__("kevoroom.review_steer", fromlist=["ack_review"]).ack_review(room, actor, args["review_id"]),
+        "close_review": lambda: __import__("kevoroom.review_steer", fromlist=["close_review"]).close_review(room, actor, args["review_id"], args["outcome"], args.get("note", "")),
+        "list_reviews": lambda: __import__("kevoroom.review_steer", fromlist=["list_reviews"]).list_reviews(room, actor, args.get("pending_only", True)),
+        "send_steer": lambda: __import__("kevoroom.review_steer", fromlist=["send_steer"]).send_steer(room, actor, args["room"], args["target"], args["session_ref"], args["mode"], args.get("body", "")),
+        "list_steer": lambda: __import__("kevoroom.review_steer", fromlist=["list_steer"]).list_steer(room, actor, args.get("pending_only", True)),
+        "ack_steer": lambda: __import__("kevoroom.review_steer", fromlist=["ack_steer"]).ack_steer(room, actor, args["steer_id"]),
         "create_task": lambda: room.create_task(actor, args["room"], args["title"], args.get("repo", ""), args.get("status", "Queued"), args.get("gate")),
         "attach_prompt_gate": lambda: room.attach_prompt_gate(actor, args["task_id"], args.get("gate")),
         "validate_prompt_gate": lambda: room.validate_prompt_gate(actor, args.get("gate")),
@@ -182,6 +213,13 @@ def _dispatch(room, token, method, args):
         "harness_compare": lambda: __import__("kevoroom.harness_runs", fromlist=["compare"]).compare(args.get("runs") or [], args.get("need", "decide-and-prove")),
         "harness_one_line": lambda: __import__("kevoroom.harness_runs", fromlist=["one_line_change"]).one_line_change(args.get("before") or {}, args.get("after") or {}),
         "harness_selection": lambda: __import__("kevoroom.harness_runs", fromlist=["selection_gate"]).selection_gate(args.get("parent") or {}, args.get("candidate") or {}),
+        "harness_dispatch": lambda: __import__("kevoroom.harness_workbench", fromlist=["plan_dispatch"]).plan_dispatch(args.get("task", ""), args.get("start_commit", ""), args.get("profiles"), args.get("parallel_limit", 3), args.get("token_budget", 200000), args.get("cost_budget"), args.get("risk", "normal")),
+        "harness_dispatch_tasks": lambda: __import__("kevoroom.harness_workbench", fromlist=["dispatch_tasks"]).dispatch_tasks(room, actor, args["room"], args.get("task", ""), args.get("start_commit", ""), profiles=args.get("profiles"), parallel_limit=args.get("parallel_limit", 3), token_budget=args.get("token_budget", 200000), cost_budget=args.get("cost_budget"), risk=args.get("risk", "normal")),
+        "harness_context": lambda: __import__("kevoroom.harness_workbench", fromlist=["context_pack"]).context_pack(args.get("items") or [], args.get("token_budget", 20000)),
+        "harness_tool_calls": lambda: __import__("kevoroom.harness_workbench", fromlist=["record_tool_calls"]).record_tool_calls(args.get("lane_plan") or {}, args.get("calls") or []),
+        "harness_usage": lambda: __import__("kevoroom.harness_workbench", fromlist=["usage_summary"]).usage_summary(args.get("runs") or []),
+        "harness_review": lambda: __import__("kevoroom.harness_workbench", fromlist=["review_loop"]).review_loop(args.get("author", ""), args.get("reviewer", ""), args.get("rounds") or [], args.get("max_rounds", 3)),
+        "harness_board": lambda: __import__("kevoroom.harness_workbench", fromlist=["run_board"]).run_board(args.get("lanes") or []),
         "offline_enqueue": lambda: __import__("kevoroom.store_forward", fromlist=["enqueue"]).enqueue(room, actor, args["recipient"], args.get("body", ""), args.get("client_id", ""), args.get("priority", "normal"), args.get("ttl_hours", 72), args.get("hop_limit", 3)),
         "offline_queue": lambda: __import__("kevoroom.store_forward", fromlist=["queue"]).queue(room, actor, limit=args.get("limit", 100), offset=args.get("offset", 0)),
         "offline_flush": lambda: __import__("kevoroom.store_forward", fromlist=["flush"]).flush(room, actor),
@@ -198,6 +236,13 @@ def _dispatch(room, token, method, args):
         "verify_task": lambda: room.verify_task(actor, args["task_id"], args.get("approve", True)),
         "request_decision": lambda: room.request_decision(actor, args["room"], args["question"], args.get("recommendation", ""), args.get("options"), args.get("approver_id")),
         "decide": lambda: room.decide(actor, args["decision_id"], args["outcome"]),
+        "decision_ask": lambda: __import__("kevoroom.human_gate", fromlist=["ask"]).ask(room, actor, args["room"], args["workstream"], args["question"], args.get("recommendation", ""), args.get("options")),
+        "decision_answer": lambda: __import__("kevoroom.human_gate", fromlist=["answer"]).answer(room, actor, args["ask_id"], args["answer"]),
+        "decision_withdraw": lambda: __import__("kevoroom.human_gate", fromlist=["withdraw"]).withdraw(room, actor, args["ask_id"]),
+        "decision_asks": lambda: __import__("kevoroom.human_gate", fromlist=["list_asks"]).list_asks(room, actor, args["room"], args.get("state")),
+        "review_record": lambda: __import__("kevoroom.human_gate", fromlist=["record_review"]).record_review(room, actor, args["room"], args["workstream"], args["head_sha"], args["verdict"]),
+        "review_status": lambda: __import__("kevoroom.human_gate", fromlist=["review_status"]).review_status(room, actor, args["room"], args["workstream"], args["current_head_sha"]),
+        "review_resolve_escalation": lambda: __import__("kevoroom.human_gate", fromlist=["resolve_escalation"]).resolve_escalation(room, actor, args["room"], args["workstream"], args.get("note", "")),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
@@ -242,7 +287,18 @@ def _dispatch(room, token, method, args):
         "stale_agents": lambda: room.stale_agents(actor),
         "digest": lambda: room.digest(actor),
         "dashboard": lambda: room.dashboard(actor, args.get("day_start")),
+        "retention_preview": lambda: __import__("kevoroom.retention_preview", fromlist=["preview"]).preview(room, actor, args.get("keep_days", 90), args.get("notice_days", 7), args.get("starts_at"), args.get("batch", 100)),
         "ask": lambda: room.ask(actor, args.get("query", "")),
+        "replay_start": lambda: __import__("kevoroom.replay", fromlist=["x"]).start_recording(room, actor, args["title"]),
+        "replay_record": lambda: __import__("kevoroom.replay", fromlist=["x"]).record_event(room, actor, args["recording_id"], args["entity_path"], args["state"], args.get("label", ""), args.get("detail", ""), args.get("wall_ms")),
+        "replay_seal": lambda: __import__("kevoroom.replay", fromlist=["x"]).seal_recording(room, actor, args["recording_id"]),
+        "replay_list": lambda: __import__("kevoroom.replay", fromlist=["x"]).list_recordings(room, actor),
+        "replay_view": lambda: __import__("kevoroom.replay", fromlist=["x"]).view(room, actor, args["recording_id"], args.get("timeline", "seq"), args.get("start"), args.get("end"), args.get("at"), args.get("prefix"), args.get("kinds")),
+        "replay_note": lambda: __import__("kevoroom.replay", fromlist=["x"]).add_note(room, actor, args["recording_id"], args["seq"], args["verdict"], args["text"]),
+        "replay_blueprint": lambda: __import__("kevoroom.replay", fromlist=["x"]).blueprint(room, actor, args.get("recording_id"), args.get("timeline", "seq"), args.get("preset")),
+        "replay_apply_blueprint": lambda: __import__("kevoroom.replay", fromlist=["x"]).apply_blueprint(room, actor, args["recording_id"], args["blueprint"]),
+        "replay_incident": lambda: __import__("kevoroom.replay", fromlist=["x"]).incident_view(room, actor, args["recording_id"]),
+        "replay_capture": lambda: __import__("kevoroom.replay", fromlist=["x"]).capture(room, actor, args.get("title", "Room snapshot")),
         "list_views": lambda: room.list_views(actor),
         "save_view": lambda: room.save_view(actor, args["name"], args.get("query", "")),
         "delete_view": lambda: room.delete_view(actor, args["view_id"]),
@@ -274,6 +330,84 @@ def _dispatch(room, token, method, args):
         "delete_routine": lambda: room.delete_routine(actor, args["routine_id"]),
         "run_routine": lambda: room.run_routine(actor, args["routine_id"]),
         "routines_tick": lambda: room.routines_tick(actor),
+        "tracker_snapshot": lambda: room.tracker_snapshot(actor),
+        "brief_add": lambda: room.brief_add(
+            actor, args["bot"], args["title"], args.get("version", "v1"),
+            args.get("stale_after_hours", 48)),
+        "brief_ack": lambda: room.brief_ack(
+            actor, args["brief_id"], args.get("note", "")),
+        "brief_resend": lambda: room.brief_resend(actor, args["brief_id"]),
+        "brief_delete": lambda: room.brief_delete(actor, args["brief_id"]),
+        "ack_routine_add": lambda: room.ack_routine_add(
+            actor, args["name"], args["cron"],
+            args.get("tz", "America/Chicago"), args.get("model", "")),
+        "ack_routine_set_enabled": lambda: room.ack_routine_set_enabled(
+            actor, args["routine_id"], args.get("enabled", True)),
+        "ack_routine_delete": lambda: room.ack_routine_delete(
+            actor, args["routine_id"]),
+        "lesson_check_add": lambda: room.lesson_check_add(
+            actor, args["bot"], args["lesson"], args.get("source", "none"),
+            args.get("retrieval_drill", False),
+            args.get("yesterday_recall", False), args.get("note", "")),
+        "lesson_check_delete": lambda: room.lesson_check_delete(
+            actor, args["check_id"]),
+        "completion_check_add": lambda: room.completion_check_add(
+            actor, args["bot"], args["task"], args.get("claim", ""),
+            args.get("evidence", ""), args.get("tool_calls", 0),
+            args.get("max_tool_calls", 25), args.get("unchecked", "")),
+        "completion_check_delete": lambda: room.completion_check_delete(
+            actor, args["check_id"]),
+        "scholar_check_add": lambda: room.scholar_check_add(
+            actor, args["bot"], args.get("day", ""),
+            args.get("activity", ""), args.get("lesson", ""),
+            args.get("source", "none"), args.get("what_changed", ""),
+            args.get("tokens_used", 0), args.get("token_budget", 0),
+            args.get("brief_acked", False)),
+        "scholar_check_delete": lambda: room.scholar_check_delete(
+            actor, args["check_id"]),
+        "intake_check_add": lambda: room.intake_check_add(
+            actor, args["bot"], args.get("run_label", ""),
+            args.get("attempts", 0), args.get("auth_failures", 0),
+            args.get("provider_path", ""), args.get("roundup_items", 0),
+            args.get("log_path", ""), args.get("inbox_sources", ""),
+            args.get("synthetic_routed", False), args.get("model", "")),
+        "intake_check_delete": lambda: room.intake_check_delete(
+            actor, args["check_id"]),
+        "builder_check_add": lambda: room.builder_check_add(
+            actor, args["bot"], args.get("brief_ref", ""),
+            args.get("brief_corrected_in", "none"),
+            args.get("worktrees", ""),
+            args.get("synthetic_pr_proof", ""),
+            args.get("command_receipt", ""), args.get("wandered", False),
+            args.get("commands_executing", False),
+            args.get("mcp_filesystem_empty", False)),
+        "builder_check_delete": lambda: room.builder_check_delete(
+            actor, args["check_id"]),
+        "hr_check_add": lambda: room.hr_check_add(
+            actor, args["bot"], args.get("auth_finished", False),
+            args.get("wandered", False), args.get("notes_receipt", ""),
+            args.get("model", ""), args.get("gh_batch_max", 0)),
+        "hr_check_delete": lambda: room.hr_check_delete(
+            actor, args["check_id"]),
+        "room_service_check_add": lambda: room.room_service_check_add(
+            actor, args["bot"], args.get("attempts", 0),
+            args.get("auth_failures", 0), args.get("audit_done", False),
+            args.get("audit_readonly", False), args.get("deletions", 0),
+            args.get("evidence", ""), args.get("model", "")),
+        "room_service_check_delete":
+            lambda: room.room_service_check_delete(
+                actor, args["check_id"]),
+        "prefect_check_add": lambda: room.prefect_check_add(
+            actor, args["bot"], args.get("claims_monitoring", False),
+            args.get("bots_expected", 13), args.get("bots_acked", 0),
+            args.get("bots_model_verified", 0),
+            args.get("last_receipt", ""), args.get("tokens_used", 0),
+            args.get("token_budget", 0)),
+        "prefect_check_delete": lambda: room.prefect_check_delete(
+            actor, args["check_id"]),
+        "tracker_seed_synthetic": lambda: room.tracker_seed_synthetic(actor),
+        "tracker_clear_synthetic": lambda: room.tracker_clear_synthetic(actor),
+        "tracker_receipt": lambda: room.tracker_receipt(actor),
         "list_notifications": lambda: room.list_notifications(
             actor, args.get("unread_only", False)),
         "mark_notification_read": lambda: room.mark_notification_read(
@@ -417,6 +551,11 @@ def _dispatch(room, token, method, args):
             actor, args.get("source", ""), args.get("candidates", [])),
         "registry_audit": lambda: room.registry_audit(
             actor, args.get("stale_days", 7)),
+        "room_doctor": lambda: room.room_doctor(
+            actor, args.get("skills"), args.get("tools_available"),
+            args.get("tools_used"), args.get("memory_items", 0),
+            args.get("chat_items", 0), args.get("last_export_days"),
+            args.get("roles")),
         "add_rule": lambda: room.add_rule(
             actor, args["rule"], args.get("source", "")),
         "list_rules": lambda: room.list_rules(actor),
