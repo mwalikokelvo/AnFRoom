@@ -509,3 +509,10 @@ button.ghost,.rail button,.view-chip,.view-delete{min-height:3rem;min-width:3rem
 }
 .brand{display:inline-flex;align-items:center;min-height:3rem}
 #pill button{min-height:3rem;min-width:3rem}
+
+.intake-drop{border:2px dashed var(--line,#8a9a8e);border-radius:14px;padding:1.2rem;text-align:center;cursor:pointer}
+.intake-drop:focus-visible{outline:3px solid var(--gold,#c9a227);outline-offset:2px}
+.intake-over{border-style:solid;background:rgba(201,162,39,.12)}
+.intake-item{border:1px solid var(--line,#8a9a8e);border-radius:12px;padding:.7rem;margin:.5rem 0}
+.intake-item progress{width:100%}
+.intake-reader{white-space:pre-wrap;max-height:16rem;overflow:auto;font:inherit}

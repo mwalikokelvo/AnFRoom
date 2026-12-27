@@ -93,3 +93,15 @@ splitting adds requests to save almost nothing).
 UNVERIFIED: phone/tunnel feel, laptop install, dashboard end-to-end
 timing under the user's real data (bench data is synthetic and far
 larger than the live room).
+
+## Deferred intake accounting (Dec 27, 2026)
+
+`intake.js` (drag-and-drop file intake, incl. originals playback/
+viewing) loads deferred on every cold start and is service-worker
+cached, so it is real cold-load cost even though it sits outside
+the budget shell. Measured at landing: 20,768 raw / 6,541 gzipped.
+It now carries its own explicit budget in `tests/test_speed.py`
+(24,000 raw / 8,000 gzipped, `DEFERRED` next to `SHELL`); the shell
+budget itself (205,000 / 55,000) was not raised for it. Any future
+deferred script joins that accounting instead of hiding outside
+the shell.
