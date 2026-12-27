@@ -1,4 +1,4 @@
-"""Kevo Room desktop launcher: real app entry for Windows/Linux builds.
+"""Kevo Room desktop launcher: real app entry for desktop builds.
 
 Starts the room server on loopback only, stores the database in the
 user's own data folder (every install starts empty), waits for its own

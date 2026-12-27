@@ -8,7 +8,7 @@ empty: no account, no bundled memory, no telemetry.
 
 ## What each app is (honest model)
 
-- **Windows / Linux app**: the full room server on your computer,
+- **Windows / Linux / macOS app**: the full room server on your computer,
   loopback only (`127.0.0.1`), opening in your browser. This is the
   host partners connect to through an HTTPS tunnel/relay you set up.
 - **Android app**: the same room server running on the phone itself
@@ -20,8 +20,11 @@ empty: no account, no bundled memory, no telemetry.
   Partner agents and other devices need network reachability to the
   host (tunnel/relay); there is no cloud fallback and no sync magic.
 - **E2EE**: private-room crypto is client-side. The desktop apps
-  bundle the `cryptography` library; the Android APK does not, so
-  E2EE-on-Android is UNVERIFIED/not included in this release.
+  (Windows/Linux/macOS) bundle the `cryptography` library and the
+  build smoke test runs `--self-check`, which imports it; that
+  proves the library is inside, not that E2EE was exercised on a
+  real Mac (UNVERIFIED until a device test). The Android APK does
+  not bundle it, so E2EE-on-Android is UNVERIFIED/not included.
 
 ## Windows
 
@@ -54,6 +57,41 @@ empty: no account, no bundled memory, no telemetry.
 - Data lives in `~/.local/share/kevoroom/kevoroom.db`
   (or `$XDG_DATA_HOME/kevoroom/`).
 
+## macOS (Apple Silicon only)
+
+1. Download `KevoRoom-<version>-macos-arm64.dmg`. This build is
+   arm64 only: it will not run on an Intel Mac (no Intel build is
+   included; Intel owners can run from source,
+   `python3 -m kevoroom`). Verify the SHA-256 first:
+   `shasum -a 256 KevoRoom-<version>-macos-arm64.dmg` and compare
+   with `SHA256SUMS.txt` from the release.
+2. Open the .dmg and drag `KevoRoom.app` onto `Applications`.
+3. Gatekeeper honesty: the app is ad-hoc signed only. There is no
+   Apple Developer account, no Developer ID signature, and no
+   notarization, so macOS will warn or refuse on first launch.
+   That warning is expected for this free build; only continue if
+   the SHA-256 matched. First try opening the app once, then go
+   to System Settings > Privacy & Security, scroll to the
+   KevoRoom message, and choose "Open Anyway" (on older macOS,
+   Control-click the app and choose "Open", then "Open" again).
+   If macOS instead says the app is "damaged", that is the
+   download-quarantine flag on an un-notarized app; only when the
+   SHA-256 matched and you trust the source, you can clear it in
+   Terminal: `xattr -dr com.apple.quarantine /Applications/KevoRoom.app`
+   (this removes that check for this app, so never do it for a
+   file whose hash you have not verified).
+4. The browser opens the room; first run: register the owner and
+   keep the token safe. There is no console window when launched
+   by double-click: stop it from the Dock (Quit) or Activity
+   Monitor, or launch it in Terminal for a console you can stop
+   with Ctrl+C:
+   `/Applications/KevoRoom.app/Contents/MacOS/KevoRoom`
+   (double-click stop behaviour is UNVERIFIED on a real Mac).
+5. Data lives in
+   `~/Library/Application Support/KevoRoom/kevoroom.db`.
+   Updating means replacing the app in Applications; your data
+   folder is untouched.
+
 ## Android
 
 1. Download `KevoRoom-<version>-android.apk`.
@@ -71,7 +109,8 @@ empty: no account, no bundled memory, no telemetry.
 
 `SHA256SUMS.txt` in each release lists every asset. On Linux:
 `sha256sum -c SHA256SUMS.txt`. On Windows:
-`Get-FileHash <file> -Algorithm SHA256`. On Android, compare with
+`Get-FileHash <file> -Algorithm SHA256`. On macOS:
+`shasum -a 256 <file>`. On Android, compare with
 any hash checker app before installing.
 
 ## Build it yourself
@@ -79,6 +118,10 @@ any hash checker app before installing.
 - Desktop: `pip install pyinstaller==6.11.1 pillow==11.0.0
   cryptography==44.0.0`, `python packaging/make_icons.py icons`,
   then PyInstaller on `packaging/launcher.py` (see workflow).
+  macOS uses `--windowed` (a real `KevoRoom.app`), an `.icns`
+  built by `iconutil` from the generated PNGs, ad-hoc
+  `codesign --sign -`, and an `hdiutil` .dmg; no Apple
+  Developer account or signing secret is involved.
 - Android: JDK 17 + Android SDK 34 + Gradle 8.7 + Python 3.12,
   `gradle -p packaging/android assembleRelease`. Release signing
   env: `KEVOROOM_KEYSTORE_PATH` (PKCS12 keystore),

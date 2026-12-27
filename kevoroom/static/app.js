@@ -2471,6 +2471,7 @@ function pickUpdateAsset(info) {
   if (/android/.test(ua)) return find(/\.apk$/i);
   if (/windows/.test(ua)) return find(/windows.*\.exe$/i) ||
     find(/windows.*\.zip$/i);
+  if (/macintosh/.test(ua)) return find(/macos.*\.dmg$/i);
   if (/linux|x11/.test(ua)) return find(/\.appimage$/i) ||
     find(/linux.*\.tar\.gz$/i);
   return assets.length === 1 ? assets[0] : null; // release page chooses

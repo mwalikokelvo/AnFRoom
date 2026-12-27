@@ -215,3 +215,88 @@ jobs:
           path: |
             KevoRoom-*-android*.apk
             SHA256SUMS.txt
+  macos:
+    # Unsigned/ad-hoc only: no Apple Developer account, no
+    # notarization, no secrets. Gatekeeper will warn on first
+    # launch; packaging/README-PACKAGING.md gives honest steps.
+    # macos-latest is Apple Silicon: the artifact is arm64-only
+    # and the job fails rather than mislabel another arch.
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Version must match + arm64 runner (artifact label)
+        run: |
+          grep -q "__version__ = \"$APP_VERSION\"" kevoroom/__init__.py
+          test "$(uname -m)" = "arm64"
+      - run: pip install pyinstaller==6.11.1 pillow==11.0.0
+          cryptography==44.0.0
+      - run: python packaging/make_icons.py icons
+      - name: Build .icns from generated PNGs (iconutil, built in)
+        run: |
+          mkdir -p KevoRoom.iconset
+          cp icons/icon-16.png KevoRoom.iconset/icon_16x16.png
+          cp icons/icon-32.png KevoRoom.iconset/icon_16x16@2x.png
+          cp icons/icon-32.png KevoRoom.iconset/icon_32x32.png
+          cp icons/icon-64.png KevoRoom.iconset/icon_32x32@2x.png
+          cp icons/icon-128.png KevoRoom.iconset/icon_128x128.png
+          cp icons/icon-256.png KevoRoom.iconset/icon_128x128@2x.png
+          cp icons/icon-256.png KevoRoom.iconset/icon_256x256.png
+          cp icons/icon-512.png KevoRoom.iconset/icon_256x256@2x.png
+          cp icons/icon-512.png KevoRoom.iconset/icon_512x512.png
+          cp icons/icon-1024.png KevoRoom.iconset/icon_512x512@2x.png
+          iconutil -c icns KevoRoom.iconset -o icons/kevoroom.icns
+      - name: Build KevoRoom.app (PyInstaller windowed bundle)
+        run: >
+          python -m PyInstaller --windowed --name KevoRoom
+          --icon icons/kevoroom.icns
+          --osx-bundle-identifier app.kevoroom
+          --add-data "kevoroom/static:kevoroom/static"
+          --collect-submodules kevoroom
+          packaging/launcher.py
+      - name: Ad-hoc sign + verify (not notarized, no Developer ID)
+        run: |
+          codesign --force --deep --sign - dist/KevoRoom.app
+          codesign --verify --deep --strict dist/KevoRoom.app
+          codesign -dv dist/KevoRoom.app 2>&1 | grep -i adhoc
+          lipo -archs dist/KevoRoom.app/Contents/MacOS/KevoRoom
+          # Gatekeeper assessment is expected to reject an
+          # un-notarized app; record it, never claim it passes.
+          spctl --assess --type execute dist/KevoRoom.app || \
+            echo "spctl: rejected as expected (unsigned/not notarized)"
+      - name: Smoke test the built app
+        run: |
+          dist/KevoRoom.app/Contents/MacOS/KevoRoom --version
+          dist/KevoRoom.app/Contents/MacOS/KevoRoom --self-check
+          dist/KevoRoom.app/Contents/MacOS/KevoRoom --no-browser \
+            --port 18765 --data-dir "$RUNNER_TEMP/kr-data" &
+          echo $! > "$RUNNER_TEMP/kr.pid"
+          for i in $(seq 1 40); do
+            curl -fs http://127.0.0.1:18765/health && break
+            sleep 0.5
+          done
+          curl -fs http://127.0.0.1:18765/health
+          curl -fs http://127.0.0.1:18765/ | head -c 200
+          echo
+          kill "$(cat "$RUNNER_TEMP/kr.pid")"
+      - name: Package .dmg + SHA-256
+        run: |
+          mkdir -p dmg-staging
+          cp -R dist/KevoRoom.app dmg-staging/
+          cp packaging/README-PACKAGING.md dmg-staging/README.md
+          ln -s /Applications dmg-staging/Applications
+          hdiutil create -volname "Kevo Room $APP_VERSION" \
+            -srcfolder dmg-staging -ov -format UDZO \
+            "KevoRoom-$APP_VERSION-macos-arm64.dmg"
+          shasum -a 256 "KevoRoom-$APP_VERSION-macos-arm64.dmg" \
+            > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -la KevoRoom-*-macos-arm64.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: |
+            KevoRoom-*-macos-arm64.dmg
+            SHA256SUMS.txt
