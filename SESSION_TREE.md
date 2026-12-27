@@ -50,18 +50,20 @@ not care which provider answered.
 
 ## Boundaries (Version 1 vs later)
 
-- Version 1: in-memory tree + strict JSON export/import
-  (`to_dict`/`from_dict`; duplicate ids, orphan parents, cycles,
-  unknown kinds/fields rejected whole). No server route, no UI, no
-  persistence layer — deliberately, so this lands without colliding
-  with the open attention/replay/human-gate lanes.
-- Later, on the user's word: wiring into the room server and UI
-  (branch picker, compaction button, steer box), storage beside the
-  existing room database, and extension hooks around `run_session`
-  events. Device/live-provider behaviour is UNVERIFIED until then.
+- Wired Dec 27, 2026 (functioning-honesty round): sessions persist
+  per private room through dispatch (`session_create/list/get/append/
+  compact/queue/run_faux/receipt` in `partner_runs.py`) with a
+  Partner runs UI panel (start, append, steer/follow-up queue,
+  scripted dry run, compaction, receipt). Nodes are frozen after
+  construction; a kept reference cannot rewrite history.
+- Honest boundary: no live provider is connected. Scripted replies
+  run as a labelled dry run and exhaustion stops instead of
+  inventing; real partner replies append as nodes. The receipt is
+  tamper-evident against the stored SHA-256, not a signature.
+  Device/live-provider behaviour is UNVERIFIED.
 
 ## Check
 
-`python -m unittest tests.test_session_tree -v` — branching,
+`python -m unittest tests.test_session_tree tests.test_partner_runs -v` — branching,
 compaction, queue order, faux determinism/exhaustion, event order,
 receipt stability/tamper-evidence, and invalid-import rejection.
