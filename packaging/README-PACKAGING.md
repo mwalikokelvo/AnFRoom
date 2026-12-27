@@ -25,10 +25,14 @@ empty: no account, no bundled memory, no telemetry.
 
 ## Windows
 
-1. Download `KevoRoom-<version>-windows-x64.exe` (or the `.zip`).
-2. Run it. It is unsigned, so SmartScreen may warn: choose
+1. Download `KevoRoom-<version>-windows-x64.exe` (installer) or
+   the `.zip` (portable: extract, run `KevoRoom.bat`).
+2. Run the exe. It is unsigned, so SmartScreen may warn: choose
    "More info" then "Run anyway" only if the SHA-256 matches
-   `SHA256SUMS.txt` from the release.
+   `SHA256SUMS.txt` from the release. It installs to
+   `%LOCALAPPDATA%\KevoRoomApp\<version>`, adds a desktop
+   shortcut, and starts the room. It bundles its own Python;
+   nothing else to install.
 3. A console window opens and your browser opens the room.
    Keep the window open while using the room; close it to stop.
 4. First run: register the owner in the page and keep the token
