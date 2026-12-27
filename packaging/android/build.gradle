@@ -1,0 +1,7 @@
+// Kevo Room Android: on-device room host (Chaquopy Python) + WebView.
+// Versions pinned; see packaging/README-PACKAGING.md for the honest
+// signing and on-device/offline story.
+plugins {
+    id "com.android.application" version "8.5.2" apply false
+    id "com.chaquo.python" version "15.0.1" apply false
+}
