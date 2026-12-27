@@ -1,4 +1,5 @@
 import os
+import shlex
 import sys
 import unittest
 
@@ -30,9 +31,10 @@ class Plan(unittest.TestCase):
     def test_full_plan_remote_host(self):
         p = plan_session("NSN", "/home/u/studio", REPOS,
                          host="church", agent="claude",
-                         present_repos=REPOS)
+                         present_repos=REPOS, host_always_on=True)
         self.assertEqual(p["warnings"], [])
-        self.assertEqual(p["start_argv"][:2], ["ssh", "church"])
+        self.assertEqual(p["start_argv"][:3], ["ssh", "-t", "church"])
+        self.assertEqual(p["attach_argv"][:3], ["ssh", "-t", "church"])
         joined = " ".join(p["start_argv"])
         self.assertIn("tmux", joined)
         self.assertIn("proj-nsn", joined)
@@ -41,6 +43,44 @@ class Plan(unittest.TestCase):
         self.assertEqual(len(p["pull_first"]), 4)
         self.assertTrue(p["audit"]["persistent"])
         self.assertIn("mobile app", p["steer_from"])
+
+    def test_remote_start_allocates_terminal_without_optional_arguments(self):
+        p = plan_session("X", "/w", [], host="church")
+        self.assertEqual(p["start_argv"][:3], ["ssh", "-t", "church"])
+        self.assertEqual(p["attach_argv"][:3], ["ssh", "-t", "church"])
+
+    def test_host_names_are_not_uptime_evidence(self):
+        for host in ("localhost", "127.0.0.1", "church"):
+            p = plan_session("X", "/w", [], host=host)
+            self.assertFalse(p["audit"]["persistent"])
+            with self.subTest(host=host):
+                self.assertTrue(any("uptime unknown" in r for r in p["audit"]["risks"]))
+        p = plan_session("X", "/w", [], host="church", host_always_on=False)
+        self.assertFalse(p["audit"]["persistent"])
+        self.assertTrue(any("not always-on" in r for r in p["audit"]["risks"]))
+        with self.assertRaises(ValueError):
+            plan_session("X", "/w", [], host_always_on="yes")
+
+    def test_pull_paths_are_single_argument(self):
+        p = plan_session("X", "/home/u/My Projects", ["repo ;name", "x'y"])
+        for command, repo in zip(p["pull_first"], ["repo ;name", "x'y"]):
+            self.assertEqual(shlex.split(command), ["git", "-C", "/home/u/My Projects/" + repo, "pull", "--ff-only"])
+        p = plan_session("X", "/", ["repo"])
+        self.assertEqual(shlex.split(p["pull_first"][0])[2], "/repo")
+
+    def test_host_must_be_string(self):
+        for host in (42, True, None, ["church"], "-oProxyCommand"):
+            with self.subTest(host=host):
+                with self.assertRaises(ValueError):
+                    plan_session("X", "/w", [], host=host)
+
+    def test_relative_workspace_start_is_path_not_option(self):
+        p = plan_session("X", "-workspace", [])
+        self.assertEqual(shlex.split(p["start_argv"][-1])[:2],
+                         ["cd", "./-workspace"])
+        p = plan_session("X", "normal workspace", [])
+        self.assertEqual(shlex.split(p["start_argv"][-1])[:2],
+                         ["cd", "normal workspace"])
 
     def test_repo_root_start_flagged_not_blocked(self):
         p = plan_session("AnF", "/home/u/studio/AnF", REPOS)
@@ -85,6 +125,21 @@ class Registry(unittest.TestCase):
         ok, why = register_orchestrator([p1], other)
         self.assertFalse(ok)
         self.assertIn("already has orchestrator", why)
+
+    def test_same_project_different_or_unknown_host_is_not_resume(self):
+        p1 = plan_session("X", "/w", [], host="host-a")
+        p2 = plan_session("X", "/w", [], host="host-b")
+        self.assertFalse(register_orchestrator([p1], p2)[0])
+        legacy = dict(p1)
+        del legacy["host"]
+        self.assertFalse(register_orchestrator([legacy], p1)[0])
+
+    def test_recents_legacy_missing_host_is_unknown(self):
+        p1 = plan_session("NSN", "/w", REPOS, host="church")
+        self.assertEqual(recents([p1])[0]["host"], "church")
+        legacy = dict(p1)
+        del legacy["host"]
+        self.assertEqual(recents([legacy])[0]["host"], "unknown")
 
     def test_recents_dedupes_by_project(self):
         p1 = plan_session("NSN", "/w", REPOS, host="church")
