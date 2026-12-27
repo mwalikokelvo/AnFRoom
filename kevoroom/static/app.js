@@ -82,6 +82,7 @@ function fill(id, items, empty, total) {
     box.append(el("p", "Showing " + items.length + " of " + total + ".", "meta"));
 }
 function clearDashboard() {
+  if (typeof window !== "undefined") window.kevoIntakeOwnerChanged?.();
   generation += 1;
   $("update-dialog")?.remove();
   "needs flight blocked done presence recipes catalogue moderation activity partner-table counts work-view routines notifications git-repos lanes board seats integrations gate assists optimizer replay-lanes replay-latest replay-notes offline-presence offline-queue key-backup bots desk-first-run desk-what-leaves ack-counts commit-detail replay-meta replay-blueprint-out ack-briefs ack-routines ack-lessons ack-completions ack-scholar ack-intake ack-builder ack-hr ack-room ack-prefect".split(" ").forEach((id) => $(id).replaceChildren());

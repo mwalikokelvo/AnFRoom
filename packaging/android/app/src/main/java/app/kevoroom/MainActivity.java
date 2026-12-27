@@ -91,6 +91,24 @@ public class MainActivity extends Activity {
         if (web == null || pendingShared.isEmpty()) return;
         final ArrayList<Uri> uris = new ArrayList<>(pendingShared);
         pendingShared.clear();
+        final WebView target = web;
+        final String page = target.getUrl();
+        // Get a document/owner-bound receipt before reading any URI.
+        // The JSON-quoted receipt contains no token or file data.
+        target.evaluateJavascript(
+            "window.kevoIntakeShareBegin ? window.kevoIntakeShareBegin() : null",
+            receipt -> {
+                if (web != target || page == null || !page.equals(target.getUrl())
+                        || receipt == null || !receipt.matches("\"[a-f0-9]{32}\"")) {
+                    toast("Sign in, then share the file again.");
+                    return;
+                }
+                readShared(uris, target, page, receipt);
+            });
+    }
+
+    private void readShared(ArrayList<Uri> uris, WebView target,
+                            String page, String receipt) {
         new Thread(() -> {
             for (Uri uri : uris) {
                 try {
@@ -99,7 +117,7 @@ public class MainActivity extends Activity {
                     try (InputStream in =
                              getContentResolver().openInputStream(uri)) {
                         if (in == null) {
-                            toast("Shared file could not be read: " + name);
+                            toast("Shared file could not be read.");
                             continue;
                         }
                         byte[] chunk = new byte[65536];
@@ -110,31 +128,41 @@ public class MainActivity extends Activity {
                         }
                     }
                     if (buf.size() > 25 * 1024 * 1024) {
-                        toast("Shared file over the 25 MB intake "
-                              + "limit: " + name);
+                        toast("Shared file over the 25 MB intake limit.");
                         continue;
                     }
                     if (buf.size() == 0) {
-                        toast("Shared file was empty: " + name);
+                        toast("Shared file was empty.");
                         continue;
                     }
                     String b64 = Base64.encodeToString(
                         buf.toByteArray(), Base64.NO_WRAP);
                     final String quoted = JSONObject.quote(name);
                     runOnUiThread(() -> {
-                        web.evaluateJavascript(
-                            "window.kevoIntakeShared&&window.kevoIntakeShared("
-                            + quoted + ",'',false)", null);
-                        for (int i = 0; i < b64.length(); i += 200000) {
-                            String part = b64.substring(
-                                i, Math.min(b64.length(), i + 200000));
-                            web.evaluateJavascript(
-                                "window.kevoIntakeShared&&window.kevoIntakeShared("
-                                + "'','" + part + "',false)", null);
-                        }
-                        web.evaluateJavascript(
-                            "window.kevoIntakeShared&&window.kevoIntakeShared("
-                            + "'','',true)", null);
+                        if (web != target || !page.equals(target.getUrl())) return;
+                        // Recheck after background I/O before sending bytes.
+                        target.evaluateJavascript(
+                            "!!(window.kevoIntakeShareCurrent&&"
+                            + "window.kevoIntakeShareCurrent(" + receipt + "))",
+                            current -> {
+                                if (web != target || !page.equals(target.getUrl())
+                                        || !"true".equals(current)) {
+                                    toast("Share context changed; share the file again.");
+                                    return;
+                                }
+                                final String call = "window.kevoIntakeShared&&"
+                                    + "window.kevoIntakeShared(" + receipt + ",";
+                                target.evaluateJavascript(
+                                    call + quoted + ",'',false)", null);
+                                for (int i = 0; i < b64.length(); i += 200000) {
+                                    String part = b64.substring(
+                                        i, Math.min(b64.length(), i + 200000));
+                                    target.evaluateJavascript(
+                                        call + "'','" + part + "',false)", null);
+                                }
+                                target.evaluateJavascript(
+                                    call + "'','',true)", null);
+                            });
                     });
                 } catch (Exception e) {
                     toast("Shared file could not be read; "
