@@ -13,8 +13,11 @@ const asStore = {
   set(k, v) { try { localStorage.setItem("as." + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem("as." + k); } catch {} },
 };
-const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
-const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+  .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const unb64 = (s) => Uint8Array.from(
+  atob(s.replaceAll("-", "+").replaceAll("_", "/")
+       + "=".repeat((4 - s.length % 4) % 4)), (c) => c.charCodeAt(0));
 const b64url = (buf) => b64(buf).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 const unb64url = (s) => unb64(s.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - s.length % 4) % 4));
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -40,13 +43,13 @@ async function asWrap(masterKey, wrappingKey) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const raw = await crypto.subtle.exportKey("raw", masterKey);
   const ct = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: enc.encode("anf-wrap-v1") },
+    { name: "AES-GCM", iv, additionalData: enc.encode("anf-recovery-v1") },
     wrappingKey, raw);
   return { iv: b64(iv), ciphertext: b64(ct) };
 }
 async function asUnwrap(wrapped, wrappingKey) {
   const raw = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: unb64(wrapped.iv), additionalData: enc.encode("anf-wrap-v1") },
+    { name: "AES-GCM", iv: unb64(wrapped.iv), additionalData: enc.encode("anf-recovery-v1") },
     wrappingKey, unb64(wrapped.ciphertext));
   return crypto.subtle.importKey("raw", raw, "AES-GCM", true, ["encrypt", "decrypt"]);
 }
@@ -70,9 +73,17 @@ function asRecoveryBytes(text) {
   }
   return new Uint8Array(out.slice(0, 32));
 }
+function asBase() {
+  const entered = ($as("as-server")?.value || "").trim().replace(/\/+$/, "");
+  const base = entered || asStore.get("server", "");
+  if (base && !/^https:\/\//.test(base)
+      && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base))
+    throw new Error("Sync server address must start with https:// (http only for localhost).");
+  return base;
+}
 async function asApi(method, path, body) {
   const token = asStore.get("token", null);
-  const res = await fetch(path, {
+  const res = await fetch(asBase() + path, {
     method, headers: { "Content-Type": "application/json",
       ...(token ? { Authorization: "Bearer " + token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -102,9 +113,10 @@ function asMerge(existing, incoming) {
   const receipt = (w, l, reason) => ({ id: w.id, reason, winnerVv: w.vv, loserVv: l.vv });
   if (!sameVv && asDominates(existing.vv, incoming.vv))
     return [existing, receipt(existing, incoming, "dominated")];
-  const key = (r) => [r.updatedAt, Object.keys(r.vv).sort().pop() || ""];
+  const key = (r) => [r.updatedAt, Object.keys(r.vv).sort().pop() || "", r.ciphertext];
   const [ke, ki] = [key(existing), key(incoming)];
-  const incomingWins = ki[0] > ke[0] || (ki[0] === ke[0] && ki[1] > ke[1]);
+  const incomingWins = ki[0] > ke[0] || (ki[0] === ke[0]
+    && (ki[1] > ke[1] || (ki[1] === ke[1] && ki[2] > ke[2])));
   return incomingWins ? [incoming, receipt(incoming, existing, "concurrent")]
                       : [existing, receipt(existing, incoming, "concurrent")];
 }
@@ -245,7 +257,7 @@ async function asRegister() {
   });
   asState.key = key; asState.email = email;
   asStore.set("token", out.token); asStore.set("deviceId", out.deviceId);
-  asStore.set("email", email);
+  asStore.set("email", email); asStore.set("server", asBase());
   $as("as-recovery").hidden = false;
   $as("as-recovery-key").textContent = asRecoveryText(recovery);
   asStatus("Account created. Save the recovery key now — it is shown once. "
@@ -262,6 +274,7 @@ async function asLogin() {
   asState.key = key; asState.email = email;
   asStore.set("token", out.token); asStore.set("deviceId", out.deviceId);
   asStore.set("email", email); asStore.set("wrappedKey", out.wrappedKey);
+  asStore.set("server", asBase());
   asStatus("Signed in.");
 }
 async function asUnlock() {
@@ -328,7 +341,7 @@ async function asReset() {
   const newKey = await asDeriveKey(enc.encode(newPassword), newSalt);
   const deviceId = asStore.get("deviceId", "device");
   const queueAll = {};
-  for (const ns of AS_ALL_NS) {
+  for (const ns of [AS_NS]) {
     queueAll[ns] = [];
     for (const rec of prep.records[ns] || []) {
       const vv = { ...rec.vv }; vv[deviceId] = (vv[deviceId] || 0) + 1;
@@ -358,9 +371,10 @@ async function asReset() {
   asStore.set("queueAll", queueAll); // ciphertext only; flushed by sync
   asStore.set("records", {});
   await asSync();
-  asStatus("Password reset with recovery key; every namespace was "
-    + "re-encrypted under the new password. Other devices sign in with "
-    + "the new password.");
+  asStatus("Password reset with recovery key; KevoRoom records were "
+    + "re-encrypted under the new password. Other apps' records stay "
+    + "under the old key until you reset there too — do that in each "
+    + "app, and sign in on other devices with the new password.");
 }
 async function asSaveSynced() {
   if (!asState.key) throw new Error("Unlock with your password first.");

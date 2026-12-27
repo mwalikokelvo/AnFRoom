@@ -22,25 +22,33 @@ NAMESPACES = ("anf", "books", "spanish", "kevoroom")
 SESSION_TTL = 30 * 24 * 3600
 CHALLENGE_TTL = 300
 TOMBSTONE_TTL = 90 * 24 * 3600
-MAX_RECORDS_PER_PUT = 200
-MAX_CIPHERTEXT_B64 = 90_000          # ~64 KiB plaintext per record
+MAX_RECORDS_PER_PUT = 500
+MAX_CIPHERTEXT_B64 = 2_900_000       # ~2 MiB plaintext per record
 MAX_WRAPPED_B64 = 4_096
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
-_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _b64d(value, cap):
+    """Decode base64 or base64url, padded or not (clients emit
+    base64url; older shapes are accepted and canonicalised)."""
     if not isinstance(value, str) or len(value) > cap:
         raise ValueError("bad base64 field")
+    text = value.replace("-", "+").replace("_", "/")
+    text += "=" * (-len(text) % 4)
     try:
-        return base64.b64decode(value, validate=True)
+        return base64.b64decode(text, validate=True)
     except Exception:
         raise ValueError("bad base64 field") from None
 
 
 def _b64e(raw):
-    return base64.b64encode(raw).decode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _canon(value, cap):
+    return _b64e(_b64d(value, cap))
 
 
 def _b64url_d(value):
@@ -58,7 +66,8 @@ def _scrypt_hash(proof_hex):
     digest = hashlib.scrypt(proof_hex.encode(), salt=salt,
                             n=16384, r=8, p=1, dklen=32,
                             maxmem=64 * 1024 * 1024)
-    return _b64e(salt) + ":" + _b64e(digest)
+    return (base64.b64encode(salt).decode() + ":"
+            + base64.b64encode(digest).decode())
 
 
 def _scrypt_ok(proof_hex, stored):
@@ -105,7 +114,8 @@ def merge_records(existing, incoming):
         return existing, _receipt(existing, incoming, "dominated")
     # Concurrent.
     def key(rec):
-        return (rec["updatedAt"], max(rec["vv"], default=""))
+        return (rec["updatedAt"], max(rec["vv"], default=""),
+                rec["ciphertext"])
     if key(incoming) > key(existing):
         winner, loser = incoming, existing
     else:
@@ -118,7 +128,7 @@ def _receipt(winner, loser, reason):
             "winnerVv": winner["vv"], "loserVv": loser["vv"],
             "winnerUpdatedAt": winner["updatedAt"],
             "loserUpdatedAt": loser["updatedAt"],
-            "loserTombstone": loser["tombstone"]}
+            "loserTombstone": loser["tombstone"], "loser": loser}
 
 
 def _validate_record(rec):
@@ -144,8 +154,8 @@ def _validate_record(rec):
         raise ValueError("iv must be 12 bytes")
     _b64d(rec.get("ciphertext"), MAX_CIPHERTEXT_B64)
     return {"id": rid, "vv": dict(vv), "updatedAt": updated,
-            "tombstone": rec["tombstone"], "iv": rec["iv"],
-            "ciphertext": rec["ciphertext"]}
+            "tombstone": rec["tombstone"], "iv": _canon(rec["iv"], 64),
+            "ciphertext": _canon(rec["ciphertext"], MAX_CIPHERTEXT_B64)}
 
 
 def _validate_wrapped(value):
@@ -153,8 +163,8 @@ def _validate_wrapped(value):
         raise ValueError("wrappedKey must be an object")
     if len(_b64d(value.get("iv"), 64)) != 12:
         raise ValueError("wrappedKey iv must be 12 bytes")
-    _b64d(value.get("ciphertext"), MAX_WRAPPED_B64)
-    return {"iv": value["iv"], "ciphertext": value["ciphertext"]}
+    return {"iv": _canon(value["iv"], 64),
+            "ciphertext": _canon(value["ciphertext"], MAX_WRAPPED_B64)}
 
 
 def _email(value):
@@ -409,8 +419,9 @@ class AccountSync:
         # Unknown account still pays one scrypt: no timing enumeration.
         if AccountSync._DUMMY_HASH is None:
             AccountSync._DUMMY_HASH = _scrypt_hash("0" * 64)
-        return _scrypt_ok(proof, row[field] if row
-                          else AccountSync._DUMMY_HASH) and bool(row)
+        stored = row[field] if row else None
+        return _scrypt_ok(proof, stored or AccountSync._DUMMY_HASH) \
+            and bool(stored)
 
     def _account(self, email):
         return self.db.execute(
@@ -423,15 +434,18 @@ class AccountSync:
         if len(salt) != 16:
             raise ValueError("salt must be 16 bytes")
         proof = _proof(body.get("authProof"))
-        recovery = _proof(body.get("recoveryProof"), "recoveryProof")
+        recovery = body.get("recoveryProof")
+        if recovery is not None:
+            recovery = _proof(recovery, "recoveryProof")
         wrapped = _validate_wrapped(body.get("wrappedKey"))
         if self._account(email):
             return 409, {"error": "account already exists; sign in instead"}
         with self.db:
             self.db.execute(
                 "INSERT INTO accounts VALUES(?,?,?,?,?,?)",
-                (email, body["salt"], _scrypt_hash(proof),
-                 _scrypt_hash(recovery), json.dumps(wrapped),
+                (email, _canon(body["salt"], 64), _scrypt_hash(proof),
+                 _scrypt_hash(recovery) if recovery else None,
+                 json.dumps(wrapped),
                  int(self._now())))
             token, device_id = self._new_session(
                 email, _device_name(body.get("deviceName")))
@@ -471,7 +485,28 @@ class AccountSync:
                      "records": {ns: self._records(email, ns)
                                  for ns in NAMESPACES}}
 
+    def _reset_begin(self, body):
+        """POST /api/account/reset {email} -> {salt, wrappedKey}. The
+        wrapped blob is useless without the 32-byte recovery key;
+        unknown emails get deterministic fakes of the same shape."""
+        email = _email(body.get("email"))
+        row = self._account(email)
+        if row:
+            return 200, {"salt": row["salt"],
+                         "wrappedKey": json.loads(row["wrapped_key"])}
+        fake = hmac.new(bytes.fromhex(self.db.execute(
+            "SELECT v FROM meta WHERE k='fake_salt_secret'"
+        ).fetchone()["v"]), ("anf-fake-wrap-v1:" + email).encode(),
+            hashlib.sha256).digest()
+        return 200, {"salt": self._fake_salt(email),
+                     "wrappedKey": {"iv": _b64e(fake[:12]),
+                                    "ciphertext": _b64e(fake + fake[:16])}}
+
     def _reset(self, body):
+        if set(body) <= {"email"}:
+            return self._reset_begin(body)
+        if "oldAuthProof" in body:
+            return self._reset_with_old_proof(body)
         """Recovery-key re-wrap: proof of recovery key, new password
         proof/salt, master key re-wrapped under the (same or new)
         recovery key. Records stay encrypted under the OLD master key;
@@ -492,8 +527,34 @@ class AccountSync:
             self.db.execute(
                 "UPDATE accounts SET salt=?, proof_hash=?, "
                 "recovery_hash=?, wrapped_key=? WHERE email=?",
-                (body["newSalt"], _scrypt_hash(new_proof),
+                (_canon(body["newSalt"], 64), _scrypt_hash(new_proof),
                  _scrypt_hash(new_recovery), json.dumps(wrapped), email))
+            self.db.execute("DELETE FROM sessions WHERE email = ?", (email,))
+            self.db.execute(
+                "UPDATE devices SET revoked=1 WHERE email = ?", (email,))
+            token, device_id = self._new_session(
+                email, _device_name(body.get("deviceName")))
+        return 200, {"token": token, "deviceId": device_id}
+
+    def _reset_with_old_proof(self, body):
+        """Recovery unwrap yields the old master key, hence the old
+        authProof: that proof authorises swapping in new credentials
+        {salt, authProof, wrappedKey}. Sessions/devices revoked."""
+        email = _email(body.get("email"))
+        old_proof = _proof(body.get("oldAuthProof"), "oldAuthProof")
+        new_proof = _proof(body.get("authProof"))
+        if len(_b64d(body.get("salt"), 64)) != 16:
+            raise ValueError("salt must be 16 bytes")
+        wrapped = _validate_wrapped(body.get("wrappedKey"))
+        row = self._account(email)
+        if not self._proof_ok(old_proof, row, "proof_hash"):
+            return 401, {"error": "email or recovery key not recognised"}
+        with self.db:
+            self.db.execute(
+                "UPDATE accounts SET salt=?, proof_hash=?, wrapped_key=? "
+                "WHERE email=?",
+                (_canon(body["salt"], 64), _scrypt_hash(new_proof),
+                 json.dumps(wrapped), email))
             self.db.execute("DELETE FROM sessions WHERE email = ?", (email,))
             self.db.execute(
                 "UPDATE devices SET revoked=1 WHERE email = ?", (email,))
@@ -626,8 +687,14 @@ class AccountSync:
         return cid, _b64url_e(challenge)
 
     def _take_challenge(self, cid, email, kind):
-        row = self.db.execute(
-            "SELECT * FROM challenges WHERE id = ?", (cid,)).fetchone()
+        if cid:
+            row = self.db.execute(
+                "SELECT * FROM challenges WHERE id = ?", (cid,)).fetchone()
+        else:  # clients that do not echo challengeId: latest for kind
+            row = self.db.execute(
+                "SELECT * FROM challenges WHERE email=? AND kind=? "
+                "ORDER BY expires DESC LIMIT 1", (email, kind)).fetchone()
+            cid = row["id"] if row else ""
         with self.db:
             self.db.execute("DELETE FROM challenges WHERE id = ?", (cid,))
         if (not row or row["email"] != email or row["kind"] != kind
@@ -668,11 +735,12 @@ class AccountSync:
 
     def _passkey_register_verify(self, headers, body):
         email, _ = self._auth(headers)
+        resp = (body.get("credential") or {}).get("response") or body
         challenge = self._take_challenge(
             str(body.get("challengeId", "")), email, "register")
-        client_raw = self._client_data(body.get("clientDataJSON"),
+        client_raw = self._client_data(resp.get("clientDataJSON"),
                                        "webauthn.create", challenge)
-        attestation, _ = _cbor(_b64url_d(body.get("attestationObject")))
+        attestation, _ = _cbor(_b64url_d(resp.get("attestationObject")))
         if not isinstance(attestation, dict):
             raise ValueError("bad attestation")
         fmt = attestation.get("fmt")
@@ -716,21 +784,23 @@ class AccountSync:
         email = _email(body.get("email"))
         challenge = self._take_challenge(
             str(body.get("challengeId", "")), email, "login")
-        cred_id = body.get("credentialId")
+        cred_id = body.get("credentialId") or \
+            (body.get("credential") or {}).get("id")
+        resp = (body.get("credential") or {}).get("response") or body
         row = self.db.execute(
             "SELECT * FROM passkeys WHERE cred_id = ? AND email = ?",
             (cred_id, email)).fetchone()
         if not row:
             return 401, {"error": "passkey not recognised"}
-        client_raw = self._client_data(body.get("clientDataJSON"),
+        client_raw = self._client_data(resp.get("clientDataJSON"),
                                        "webauthn.get", challenge)
-        auth_data = _b64url_d(body.get("authenticatorData"))
+        auth_data = _b64url_d(resp.get("authenticatorData"))
         _, sign_count, _, _ = _parse_auth_data(
             auth_data, self.rp_id, need_attested=False)
         pub_xy = (int(row["pub_x"], 16), int(row["pub_y"], 16))
         if not es256_verify(
                 pub_xy, auth_data + hashlib.sha256(client_raw).digest(),
-                _b64url_d(body.get("signature"))):
+                _b64url_d(resp.get("signature"))):
             return 401, {"error": "passkey signature invalid"}
         if sign_count and row["sign_count"] \
                 and sign_count <= row["sign_count"]:

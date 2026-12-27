@@ -33,7 +33,13 @@ account and signs in.
 
 ## API
 
-- `POST /api/account/register|salt|login|reset|reset/prepare`
+- `POST /api/account/register|salt|login`
+- `POST /api/account/reset` `{email}` -> `{salt, wrappedKey}` (fakes
+  for unknown emails), then `{email, oldAuthProof, salt, authProof,
+  wrappedKey}` completes it; `reset/prepare` + recovery-proof reset
+  also work. Password reset changes the master key: each app
+  re-encrypts its own namespace and warns that other apps stay under
+  the old key until reset there.
 - `POST /api/account/passkey/register/options|verify`,
   `POST /api/account/passkey/login/options|verify`
 - `GET /api/account/devices`, `POST /api/account/devices/{id}/revoke`,
@@ -45,8 +51,13 @@ account and signs in.
 
 Merge rule (client and server identical): version-vector dominance
 wins; concurrent edits resolve last-writer-wins on `updatedAt`, tie to
-the larger deviceId; the loser is named in a receipt — no silent
-loss. Tombstones propagate and are retained 90 days. Sessions are
+the larger deviceId key in the version vector, then ciphertext; the
+loser is named (and carried) in a receipt — no silent loss. Records
+have no deviceId field. Wire encoding is base64url (standard base64
+accepted and canonicalised); record ids may contain `:` (e.g.
+`store:<key>`); records up to ~2 MiB. Clients take a user-entered
+server address (https, http only for localhost); cross-origin app
+origins must be in `KEVOROOM_ALLOWED_ORIGINS`. Tombstones propagate and are retained 90 days. Sessions are
 random 32-byte tokens, SHA-256 hashed at rest, 30-day expiry,
 per-device and revocable.
 

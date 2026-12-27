@@ -24,6 +24,14 @@ def b64(raw):
     return base64.b64encode(raw).decode()
 
 
+def unb64(text):
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def b64u(raw):
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
 def master_key(password, salt):
     return hashlib.pbkdf2_hmac("sha256", password.encode(), salt,
                                600_000, 32)
@@ -80,7 +88,7 @@ class AccountSyncTests(unittest.TestCase):
     def login_b(self, password=PASSWORD):
         _, salt_out = self.srv.handle("POST", "/api/account/salt", {},
                                       {"email": EMAIL})
-        key = master_key(password, base64.b64decode(salt_out["salt"]))
+        key = master_key(password, unb64(salt_out["salt"]))
         return self.srv.handle("POST", "/api/account/login", {}, {
             "email": EMAIL, "authProof": auth_proof(key),
             "deviceName": "device B"})
@@ -105,9 +113,9 @@ class AccountSyncTests(unittest.TestCase):
                                    {"email": "nobody@example.com"})
         _, fake2 = self.srv.handle("POST", "/api/account/salt", {},
                                    {"email": "nobody@example.com"})
-        self.assertEqual(known["salt"], b64(self.salt))
+        self.assertEqual(known["salt"], b64u(self.salt))
         self.assertEqual(fake1["salt"], fake2["salt"])  # deterministic
-        self.assertEqual(len(base64.b64decode(fake1["salt"])), 16)
+        self.assertEqual(len(unb64(fake1["salt"])), 16)
         self.assertNotEqual(fake1["salt"], known["salt"])
 
     def test_two_device_sync_and_tombstone(self):
@@ -125,13 +133,13 @@ class AccountSyncTests(unittest.TestCase):
         if AESGCM:
             got = out["records"][0]
             plain = AESGCM(self.key).decrypt(
-                base64.b64decode(got["iv"]),
-                base64.b64decode(got["ciphertext"]), b"kevoroom/identity")
+                unb64(got["iv"]),
+                unb64(got["ciphertext"]), b"kevoroom/identity")
             self.assertEqual(plain.decode(), MARKER)
             wrong = master_key("wrong password", self.salt)
             with self.assertRaises(InvalidTag):
-                AESGCM(wrong).decrypt(base64.b64decode(got["iv"]),
-                                      base64.b64decode(got["ciphertext"]),
+                AESGCM(wrong).decrypt(unb64(got["iv"]),
+                                      unb64(got["ciphertext"]),
                                       b"kevoroom/identity")
         tomb = encrypt_record(self.key, "kevoroom", "identity", "",
                               {self.dev_a: 2}, 2000, tombstone=True)
@@ -421,6 +429,69 @@ class PasskeyTests(unittest.TestCase):
                  signature=self.b64url(bytes(bad))))
         self.assertEqual(status, 401)
         self.assertNotIn("token", out)
+
+
+class CrossAppShapeTests(unittest.TestCase):
+    """Shapes other app lanes emit: base64url, colon record ids, no
+    recoveryProof at register, reset begin/oldAuthProof, passkey
+    credential envelope."""
+
+    def b64u(self, raw):
+        return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+    def test_spanish_shape_register_sync_reset(self):
+        srv = AccountSync()
+        salt = secrets.token_bytes(16)
+        key = master_key(PASSWORD, salt)
+        recovery = secrets.token_bytes(32)
+        wrap_key = hashlib.pbkdf2_hmac("sha256", recovery, salt,
+                                       600_000, 32)
+        wrapped = wrap(key, wrap_key)
+        wrapped = {k: self.b64u(base64.b64decode(v))
+                   for k, v in wrapped.items()}
+        status, out = srv.handle("POST", "/api/account/register", {}, {
+            "email": EMAIL, "salt": self.b64u(salt),
+            "authProof": auth_proof(key), "wrappedKey": wrapped,
+            "deviceName": "phone"})
+        self.assertEqual(status, 201, out)
+        token, dev = out["token"], out["deviceId"]
+        rec = encrypt_record(key, "spanish", "store:anf-spanish-voice",
+                             MARKER, {dev: 1}, 1000)
+        rec = dict(rec, iv=self.b64u(base64.b64decode(rec["iv"])),
+                   ciphertext=self.b64u(base64.b64decode(rec["ciphertext"])))
+        status, out = srv.handle(
+            "PUT", "/api/sync/spanish",
+            {"Authorization": f"Bearer {token}"}, {"records": [rec]})
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["records"][0]["id"], "store:anf-spanish-voice")
+        # Reset begin: {email} -> {salt, wrappedKey}; unknown = fake.
+        status, begin = srv.handle("POST", "/api/account/reset", {},
+                                   {"email": EMAIL})
+        self.assertEqual(status, 200)
+        self.assertEqual(begin["salt"], self.b64u(salt))
+        self.assertEqual(begin["wrappedKey"], wrapped)
+        status, fake = srv.handle("POST", "/api/account/reset", {},
+                                  {"email": "nobody@example.com"})
+        self.assertEqual(status, 200)
+        self.assertEqual(set(fake), {"salt", "wrappedKey"})
+        self.assertNotEqual(fake["salt"], begin["salt"])
+        # Complete with oldAuthProof + new credentials.
+        new_salt = secrets.token_bytes(16)
+        new_key = master_key("a brand new password", new_salt)
+        status, out = srv.handle("POST", "/api/account/reset", {}, {
+            "email": EMAIL, "oldAuthProof": auth_proof(
+                master_key("wrong", salt)),
+            "salt": self.b64u(new_salt), "authProof": auth_proof(new_key),
+            "wrappedKey": wrapped, "deviceName": "phone"})
+        self.assertEqual(status, 401)
+        status, out = srv.handle("POST", "/api/account/reset", {}, {
+            "email": EMAIL, "oldAuthProof": auth_proof(key),
+            "salt": self.b64u(new_salt), "authProof": auth_proof(new_key),
+            "wrappedKey": wrapped, "deviceName": "phone"})
+        self.assertEqual(status, 200, out)
+        status, _ = srv.handle("GET", "/api/account/devices",
+                               {"Authorization": f"Bearer {token}"})
+        self.assertEqual(status, 401)  # old session revoked
 
 
 if __name__ == "__main__":

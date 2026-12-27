@@ -978,7 +978,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     n = int(self.headers.get("Content-Length", 0))
                 except ValueError:
                     raise ValueError("bad Content-Length")
-                if n < 0 or n > 1_000_000: raise ValueError("request too large")
+                if n < 0 or n > 16_000_000: raise ValueError("request too large")
                 raw = self._read_body(n); body_read = True
                 client = self.client_address[0] if self.client_address else "local"
                 limiter.check(client, "body")
@@ -1039,7 +1039,8 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     n = int(self.headers.get("Content-Length", 0))
                 except ValueError:
                     raise ValueError("bad Content-Length")
-                if n < 0 or n > 1_000_000: raise ValueError("request too large")
+                cap = 16_000_000 if is_account_path(self.path) else 1_000_000
+                if n < 0 or n > cap: raise ValueError("request too large")
                 if n and self.path != "/webhooks/github":
                     # JSON only, no uploads: a declared non-JSON type
                     # (multipart, form, octet-stream) is refused. An
