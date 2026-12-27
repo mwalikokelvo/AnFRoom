@@ -163,7 +163,9 @@ class FolderJourneyTest(unittest.TestCase):
         self.assertTrue(wf.walk(self.root)["complete"])
         data = wf.export_zip(self.root)
         restored = wf.import_zip(Path(self.tmp.name) / "imports", "copy", data)
-        self.assertTrue(restored["complete"])
+        # Imported approvals are untrusted on this branch: outputs are
+        # kept for local review, never marked complete on import.
+        self.assertFalse(restored["complete"])
         self.assertEqual(restored["title"], title)
         self.assertEqual((Path(restored["root"]) / result["wrote"]).read_bytes(),
                          dest.read_bytes())
