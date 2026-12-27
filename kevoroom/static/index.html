@@ -272,6 +272,26 @@
     <div class="row"><button id="backup-create" type="button" class="secondary">New backup card</button></div>
   </section>
 
+  <section aria-labelledby="harness-h">
+    <h2 id="harness-h">Harness runs — same task, three tools</h2>
+    <p>The tool around the model decides what it reads first, whether it
+    asks, and whether it proves the work. Paste same-task runs as JSON
+    (same task_id, prompt_hash and start_commit, or the comparison is
+    refused) and pick what you need. Unverified runs cannot win.</p>
+    <label for="hr-need">I need a tool that</label>
+    <select id="hr-need">
+      <option value="ask-first">asks before it starts</option>
+      <option value="decide-and-prove" selected>decides and proves itself</option>
+      <option value="decide-and-learn">decides and learns</option>
+      <option value="fastest-verified">is fastest, verified</option>
+      <option value="cheapest-verified">is cheapest, verified</option>
+    </select>
+    <label for="hr-runs">Runs (JSON list)</label>
+    <textarea id="hr-runs" rows="7" spellcheck="false" placeholder='[{"tool":"Tool A","model":"m1","task_id":"page","prompt_hash":"p1","start_commit":"abc","asked_before_code":3,"minutes":4,"verified":{"tests_pass":3,"tests_total":3,"build":true,"typecheck":true}}]'></textarea>
+    <div class="row"><button id="hr-compare" type="button">Compare runs</button></div>
+    <div id="hr-result" aria-live="polite"></div>
+  </section>
+
   <section aria-labelledby="teachback-h">
     <h2 id="teachback-h">Teach-back</h2>
     <p>Recognition is not production. You teach, I am the student: paste
@@ -464,7 +484,7 @@
       <button id="pill-talk" type="button" aria-pressed="false">Talk</button>
       <label class="sr-only" for="pill-input">Type a command</label>
       <input id="pill-input" type="text" autocomplete="off"
-             placeholder="Talk or type \u2014 try: build the app, then play music">
+             placeholder="Talk or type — try: build the app, then play music">
       <button id="pill-go" type="button" class="secondary">Go</button>
       <button id="pill-confirm" type="button" hidden>Confirm</button>
       <button id="pill-reject" type="button" class="secondary" hidden>Reject</button>
