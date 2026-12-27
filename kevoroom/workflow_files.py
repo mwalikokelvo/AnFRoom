@@ -341,7 +341,7 @@ def scaffold(root, plan_dict):
         if root not in dest.parents and dest != root:
             raise ValueError(f"path escapes workflow root: {rel}")
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(text)
+        dest.write_text(text, encoding="utf-8")
     return {"root": str(root), "files": sorted(files),
             "ready": gaps["ready"], "gaps": gaps["gaps"]}
 
@@ -351,7 +351,7 @@ def _load(root):
     plan_path = root / "plan.json"
     if not plan_path.is_file():
         raise ValueError("not a workflow folder (no plan.json)")
-    return root, json.loads(plan_path.read_text())
+    return root, json.loads(plan_path.read_text(encoding="utf-8"))
 
 
 def walk(root):
@@ -361,7 +361,7 @@ def walk(root):
     gaps_text = ""
     gaps_path = root / "01_intake" / "gaps.md"
     if gaps_path.is_file():
-        gaps_text = gaps_path.read_text()
+        gaps_text = gaps_path.read_text(encoding="utf-8")
     else:
         problems.append("missing 01_intake/gaps.md")
     blocked = "Status: BLOCKED" in gaps_text
@@ -377,13 +377,13 @@ def walk(root):
         if not contract.is_file():
             problems.append(f"missing {stage['folder']}/CONTEXT.md")
         else:
-            text = contract.read_text()
+            text = contract.read_text(encoding="utf-8")
             for marker in ("## Reads", "## Writes", "## Check"):
                 if marker not in text:
                     problems.append(
                         f"{stage['folder']}/CONTEXT.md lacks {marker}")
         if status_path.is_file():
-            status = status_path.read_text()
+            status = status_path.read_text(encoding="utf-8")
             if "Status: done" in status:
                 state = "done"
                 m = re.search(r"Output-Sha256: ([0-9a-f]{64})", status)
@@ -414,7 +414,7 @@ def advance(root, stage_name, output, approved=False):
             and stage_name == "intake" and not str(output or "").strip():
         # Deterministic step: the gap-check writes its own output;
         # nobody types a status line by hand.
-        output = (root / "01_intake" / "gaps.md").read_text()
+        output = (root / "01_intake" / "gaps.md").read_text(encoding="utf-8")
     output = _text(output, "stage output", 100_000)
     state = walk(root)
     if state["blocked"]:
@@ -443,17 +443,19 @@ def advance(root, stage_name, output, approved=False):
     if root not in dest.parents:
         raise ValueError("stage writes escapes workflow root")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(output if output.endswith("\n") else output + "\n")
+    dest.write_text(output if output.endswith("\n") else output + "\n",
+                    encoding="utf-8")
     digest = hashlib.sha256(dest.read_bytes()).hexdigest()
     (root / stage["folder"] / "STATUS.md").write_text(
         f"Status: done\nStage: {stage['name']}\n"
-        f"Output: {stage['writes']}\nOutput-Sha256: {digest}\n")
+        f"Output: {stage['writes']}\nOutput-Sha256: {digest}\n",
+        encoding="utf-8")
     # Re-running a stage invalidates everything downstream: a review
     # of the old output must never bless the new one.
     for later in p["stages"]:
         if later["index"] > stage["index"]:
             (root / later["folder"] / "STATUS.md").write_text(
-                f"Status: pending\nStage: {later['name']}\n")
+                f"Status: pending\nStage: {later['name']}\n", encoding="utf-8")
     after = walk(root)
     return {"stage": stage_name, "wrote": stage["writes"],
             "sha256": digest, "next_stage": after["resume_stage"],
@@ -628,15 +630,16 @@ def fill(room, actor, workflow_id, provided):
                     "reference", "check")} for s in p["stages"]])
         gaps = gap_check(p["required"], p["provided"])
         root = Path(job["root"])
-        (root / "01_intake" / "gaps.md").write_text(gaps["gaps_md"])
-        (root / "plan.json").write_text(json.dumps(p, indent=2) + "\n")
+        (root / "01_intake" / "gaps.md").write_text(gaps["gaps_md"], encoding="utf-8")
+        (root / "plan.json").write_text(json.dumps(p, indent=2) + "\n",
+                                        encoding="utf-8")
         req_lines = ["# Required information", ""]
         for r in p["required"]:
             req_lines.append(f"- **{r['key']}** — {r['label']}")
             req_lines.append(
                 f"  Provided: {p['provided'].get(r['key'], '(missing)')}")
         (root / "01_intake" / "required-information.md").write_text(
-            "\n".join(req_lines) + "\n")
+            "\n".join(req_lines) + "\n", encoding="utf-8")
         new_state = "ready" if p["ready"] else "blocked"
         room.db.execute(
             "UPDATE wf_jobs SET plan_json=?, state=?, updated=? WHERE id=?",
