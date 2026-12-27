@@ -94,7 +94,8 @@ def merge_records(existing, incoming):
     """Merge one record pair. Returns (winner, receipt_or_None).
 
     vv dominance wins; concurrent -> last writer wins on updatedAt, tie
-    -> larger deviceId (largest vv key). The loser is named in a receipt
+    -> larger deviceId (record writer, else largest vv key), then
+    ciphertext. The loser is named in a receipt
     so no edit is ever lost silently.
     """
     if existing is None:
@@ -114,7 +115,11 @@ def merge_records(existing, incoming):
         return existing, _receipt(existing, incoming, "dominated")
     # Concurrent.
     def key(rec):
-        return (rec["updatedAt"], max(rec["vv"], default=""),
+        # Writer is the record's deviceId (last writer) when the client
+        # sent one, else the largest vv key; ciphertext breaks any
+        # remaining tie so every side picks the same winner.
+        return (rec["updatedAt"],
+                rec.get("deviceId") or max(rec["vv"], default=""),
                 rec["ciphertext"])
     if key(incoming) > key(existing):
         winner, loser = incoming, existing
@@ -153,16 +158,36 @@ def _validate_record(rec):
     if len(iv) != 12:
         raise ValueError("iv must be 12 bytes")
     _b64d(rec.get("ciphertext"), MAX_CIPHERTEXT_B64)
-    return {"id": rid, "vv": dict(vv), "updatedAt": updated,
-            "tombstone": rec["tombstone"], "iv": _canon(rec["iv"], 64),
-            "ciphertext": _canon(rec["ciphertext"], MAX_CIPHERTEXT_B64)}
+    out = {"id": rid, "vv": dict(vv), "updatedAt": updated,
+           "tombstone": rec["tombstone"], "iv": _canon(rec["iv"], 64),
+           "ciphertext": _canon(rec["ciphertext"], MAX_CIPHERTEXT_B64)}
+    device_id = rec.get("deviceId")
+    if device_id is not None:
+        if not isinstance(device_id, str) or not _ID.match(device_id):
+            raise ValueError("bad deviceId")
+        out["deviceId"] = device_id
+    return out
 
 
 def _validate_wrapped(value):
+    """Accept {iv, ciphertext} or the Lane B opaque JSON string
+    '{"v":1,"iv":...,"ciphertext":...}'; store/return one canonical
+    object shape (base64url) every client can unwrap."""
+    if isinstance(value, str):
+        if len(value) > 8192:
+            raise ValueError("wrappedKey too large")
+        try:
+            value = json.loads(value)
+        except Exception:
+            raise ValueError("wrappedKey string must be JSON") from None
     if not isinstance(value, dict):
         raise ValueError("wrappedKey must be an object")
+    if value.get("v", 1) != 1:
+        raise ValueError("unsupported wrappedKey version")
     if len(_b64d(value.get("iv"), 64)) != 12:
         raise ValueError("wrappedKey iv must be 12 bytes")
+    if not 17 <= len(_b64d(value.get("ciphertext"), MAX_WRAPPED_B64)) <= 3072:
+        raise ValueError("wrappedKey ciphertext has a bad length")
     return {"iv": _canon(value["iv"], 64),
             "ciphertext": _canon(value["ciphertext"], MAX_WRAPPED_B64)}
 
@@ -360,7 +385,7 @@ class AccountSync:
               expires INTEGER);
             CREATE TABLE IF NOT EXISTS records(
               email TEXT, ns TEXT, id TEXT, vv TEXT, updated_at INTEGER,
-              tombstone INTEGER, iv TEXT, ciphertext TEXT,
+              tombstone INTEGER, iv TEXT, ciphertext TEXT, device_id TEXT,
               PRIMARY KEY(email, ns, id));
             CREATE TABLE IF NOT EXISTS passkeys(
               cred_id TEXT PRIMARY KEY, email TEXT, pub_x TEXT, pub_y TEXT,
@@ -369,6 +394,11 @@ class AccountSync:
               id TEXT PRIMARY KEY, email TEXT, kind TEXT,
               challenge TEXT, expires INTEGER);
             """)
+            cols = [r[1] for r in self.db.execute(
+                "PRAGMA table_info(records)")]
+            if "device_id" not in cols:  # store created before interop fix
+                self.db.execute(
+                    "ALTER TABLE records ADD COLUMN device_id TEXT")
             row = self.db.execute(
                 "SELECT v FROM meta WHERE k='fake_salt_secret'").fetchone()
             if not row:
@@ -502,11 +532,38 @@ class AccountSync:
                      "wrappedKey": {"iv": _b64e(fake[:12]),
                                     "ciphertext": _b64e(fake + fake[:16])}}
 
+    def _commit_reset(self, email, salt, proof, wrapped, recovery_hash,
+                      device_name):
+        """Swap credentials, kill every old session/device, issue one
+        fresh session. recovery_hash=None keeps the stored one."""
+        with self.db:
+            if recovery_hash is None:
+                self.db.execute(
+                    "UPDATE accounts SET salt=?, proof_hash=?, "
+                    "wrapped_key=? WHERE email=?",
+                    (salt, _scrypt_hash(proof), json.dumps(wrapped), email))
+            else:
+                self.db.execute(
+                    "UPDATE accounts SET salt=?, proof_hash=?, "
+                    "recovery_hash=?, wrapped_key=? WHERE email=?",
+                    (salt, _scrypt_hash(proof), recovery_hash,
+                     json.dumps(wrapped), email))
+            self.db.execute("DELETE FROM sessions WHERE email = ?", (email,))
+            self.db.execute(
+                "UPDATE devices SET revoked=1 WHERE email = ?", (email,))
+            token, device_id = self._new_session(email, device_name)
+        return 200, {"token": token, "deviceId": device_id}
+
     def _reset(self, body):
         if set(body) <= {"email"}:
             return self._reset_begin(body)
         if "oldAuthProof" in body:
             return self._reset_with_old_proof(body)
+        if not any(k in body for k in
+                   ("newSalt", "newAuthProof", "newRecoveryProof")):
+            if not any(k in body for k in ("salt", "authProof", "wrappedKey")):
+                return self._reset_recovery_begin(body)
+            return self._reset_recovery_commit(body)
         """Recovery-key re-wrap: proof of recovery key, new password
         proof/salt, master key re-wrapped under the (same or new)
         recovery key. Records stay encrypted under the OLD master key;
@@ -523,44 +580,73 @@ class AccountSync:
         row = self._account(email)
         if not self._proof_ok(recovery, row, "recovery_hash"):
             return 401, {"error": "email or recovery key not recognised"}
+        return self._commit_reset(
+            email, _canon(body["newSalt"], 64), new_proof, wrapped,
+            _scrypt_hash(new_recovery),
+            _device_name(body.get("deviceName")))
+
+    def _reset_recovery_begin(self, body):
+        """Lane B first reset call {email, recoveryProof, deviceName}:
+        proof of the recovery key earns a session plus the old
+        salt/wrappedKey, so the client can download and re-encrypt
+        every namespace before committing new credentials. A recovery
+        holder could already reset the password outright, so the
+        session grants nothing beyond that. Wrong proof or unknown
+        email: one generic 401, no session, no enumeration."""
+        email = _email(body.get("email"))
+        recovery = _proof(body.get("recoveryProof"), "recoveryProof")
+        row = self._account(email)
+        if not self._proof_ok(recovery, row, "recovery_hash"):
+            return 401, {"error": "email or recovery key not recognised"}
         with self.db:
-            self.db.execute(
-                "UPDATE accounts SET salt=?, proof_hash=?, "
-                "recovery_hash=?, wrapped_key=? WHERE email=?",
-                (_canon(body["newSalt"], 64), _scrypt_hash(new_proof),
-                 _scrypt_hash(new_recovery), json.dumps(wrapped), email))
-            self.db.execute("DELETE FROM sessions WHERE email = ?", (email,))
-            self.db.execute(
-                "UPDATE devices SET revoked=1 WHERE email = ?", (email,))
             token, device_id = self._new_session(
                 email, _device_name(body.get("deviceName")))
-        return 200, {"token": token, "deviceId": device_id}
+        return 200, {"token": token, "deviceId": device_id,
+                     "salt": row["salt"],
+                     "wrappedKey": json.loads(row["wrapped_key"])}
+
+    def _reset_recovery_commit(self, body):
+        """Lane B second reset call {email, recoveryProof, salt,
+        authProof, wrappedKey}: same recovery key, new password
+        credentials. The stored recovery hash is refreshed from the
+        (verified) proof."""
+        email = _email(body.get("email"))
+        recovery = _proof(body.get("recoveryProof"), "recoveryProof")
+        new_proof = _proof(body.get("authProof"))
+        if len(_b64d(body.get("salt"), 64)) != 16:
+            raise ValueError("salt must be 16 bytes")
+        wrapped = _validate_wrapped(body.get("wrappedKey"))
+        row = self._account(email)
+        if not self._proof_ok(recovery, row, "recovery_hash"):
+            return 401, {"error": "email or recovery key not recognised"}
+        return self._commit_reset(
+            email, _canon(body["salt"], 64), new_proof, wrapped,
+            _scrypt_hash(recovery), _device_name(body.get("deviceName")))
 
     def _reset_with_old_proof(self, body):
         """Recovery unwrap yields the old master key, hence the old
         authProof: that proof authorises swapping in new credentials
-        {salt, authProof, wrappedKey}. Sessions/devices revoked."""
+        {salt, authProof, wrappedKey}. Sessions/devices revoked. An
+        optional recoveryProof backfills the stored recovery hash for
+        accounts registered without one (the wrappedKey supplied in
+        the same call already decides future recovery, so this grants
+        the old-proof holder nothing new)."""
         email = _email(body.get("email"))
         old_proof = _proof(body.get("oldAuthProof"), "oldAuthProof")
         new_proof = _proof(body.get("authProof"))
         if len(_b64d(body.get("salt"), 64)) != 16:
             raise ValueError("salt must be 16 bytes")
         wrapped = _validate_wrapped(body.get("wrappedKey"))
+        recovery = body.get("recoveryProof")
+        if recovery is not None:
+            recovery = _proof(recovery, "recoveryProof")
         row = self._account(email)
         if not self._proof_ok(old_proof, row, "proof_hash"):
             return 401, {"error": "email or recovery key not recognised"}
-        with self.db:
-            self.db.execute(
-                "UPDATE accounts SET salt=?, proof_hash=?, wrapped_key=? "
-                "WHERE email=?",
-                (_canon(body["salt"], 64), _scrypt_hash(new_proof),
-                 json.dumps(wrapped), email))
-            self.db.execute("DELETE FROM sessions WHERE email = ?", (email,))
-            self.db.execute(
-                "UPDATE devices SET revoked=1 WHERE email = ?", (email,))
-            token, device_id = self._new_session(
-                email, _device_name(body.get("deviceName")))
-        return 200, {"token": token, "deviceId": device_id}
+        return self._commit_reset(
+            email, _canon(body["salt"], 64), new_proof, wrapped,
+            _scrypt_hash(recovery) if recovery else None,
+            _device_name(body.get("deviceName")))
 
     def _devices(self, headers):
         email, current = self._auth(headers)
@@ -628,10 +714,16 @@ class AccountSync:
         rows = self.db.execute(
             "SELECT * FROM records WHERE email=? AND ns=? ORDER BY id",
             (email, ns)).fetchall()
-        return [{"id": r["id"], "vv": json.loads(r["vv"]),
-                 "updatedAt": r["updated_at"],
-                 "tombstone": bool(r["tombstone"]), "iv": r["iv"],
-                 "ciphertext": r["ciphertext"]} for r in rows]
+        out = []
+        for r in rows:
+            rec = {"id": r["id"], "vv": json.loads(r["vv"]),
+                   "updatedAt": r["updated_at"],
+                   "tombstone": bool(r["tombstone"]), "iv": r["iv"],
+                   "ciphertext": r["ciphertext"]}
+            if r["device_id"]:
+                rec["deviceId"] = r["device_id"]
+            out.append(rec)
+        return out
 
     def _sync_get(self, headers, ns):
         email, _ = self._auth(headers)
@@ -667,10 +759,11 @@ class AccountSync:
                 if receipt:
                     receipts.append(receipt)
                 self.db.execute(
-                    "INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?,?,?)",
+                    "INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?,?,?,?)",
                     (email, ns, winner["id"], json.dumps(winner["vv"]),
                      winner["updatedAt"], int(winner["tombstone"]),
-                     winner["iv"], winner["ciphertext"]))
+                     winner["iv"], winner["ciphertext"],
+                     winner.get("deviceId")))
                 existing[winner["id"]] = winner
         return 200, {"records": self._records(email, ns),
                      "receipts": receipts}

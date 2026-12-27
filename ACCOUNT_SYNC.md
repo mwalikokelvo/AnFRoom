@@ -33,33 +33,65 @@ account and signs in.
 
 ## API
 
-- `POST /api/account/register|salt|login`
-- `POST /api/account/reset` `{email}` -> `{salt, wrappedKey}` (fakes
-  for unknown emails), then `{email, oldAuthProof, salt, authProof,
-  wrappedKey}` completes it; `reset/prepare` + recovery-proof reset
-  also work. Password reset changes the master key: each app
-  re-encrypts its own namespace and warns that other apps stay under
-  the old key until reset there.
+Confirmed interop contract (all four app clients driven against this
+server over HTTP, Dec 27): wire encoding is base64url canonical
+(standard base64 accepted and canonicalised); `authProof` /
+`recoveryProof` are SHA-256 hex (`anf-auth-v1` / `anf-recovery-v1`
+labels); recovery wrap AAD is `anf-recovery-v1`; `wrappedKey` may be
+`{iv, ciphertext}` or the opaque JSON string
+`{"v":1,"iv":...,"ciphertext":...}` and is always returned as the
+object; records may carry `deviceId` (last writer), which is stored,
+returned, and breaks concurrent ties (fallback: largest vv key, then
+ciphertext — identical on server and every client); record ids may
+contain `:` (e.g. `store:<key>`, `note:<id>`, `book:<id>`); records
+up to ~2 MiB. Clients take a user-entered server address (https,
+http only for localhost); cross-origin app origins must be in
+`KEVOROOM_ALLOWED_ORIGINS`.
+
+- `POST /api/account/register` `{email, salt, authProof,
+  recoveryProof, wrappedKey, deviceName}` -> `{token, deviceId}`
+  (recoveryProof optional for older clients, but every current client
+  sends it; without it recovery-proof reset cannot verify).
+- `POST /api/account/salt` `{email}` -> `{salt}` (deterministic fake
+  for unknown emails).
+- `POST /api/account/login` `{email, authProof, deviceName}` ->
+  `{token, deviceId, wrappedKey}`.
+- Password reset, three client shapes, one endpoint
+  `POST /api/account/reset`:
+  - Spanish: `{email}` -> `{salt, wrappedKey}` (fakes for unknown
+    emails), then `{email, oldAuthProof, recoveryProof, salt,
+    authProof, wrappedKey, deviceName}` commits.
+  - AnF/Books: `{email, recoveryProof, deviceName}` ->
+    `{token, deviceId, salt, wrappedKey}` (wrong proof or unknown
+    email: generic 401, no session), client re-encrypts every
+    namespace, then `{email, recoveryProof, salt, authProof,
+    wrappedKey, deviceName}` commits.
+  - KevoRoom: `POST /api/account/reset/prepare`
+    `{email, recoveryProof}` -> `{salt, wrappedKey, records}` (all
+    namespaces, nothing changed), then reset with
+    `{email, recoveryProof, newSalt, newAuthProof, newRecoveryProof,
+    wrappedKey, deviceName}` commits.
+  Every commit revokes all old sessions/devices and issues one fresh
+  session. Reset changes the master key: each app re-encrypts its own
+  namespace (AnF/Books re-encrypt all four) and warns that other apps
+  stay under the old key until reset there.
 - `POST /api/account/passkey/register/options|verify`,
-  `POST /api/account/passkey/login/options|verify`
-- `GET /api/account/devices`, `POST /api/account/devices/{id}/revoke`,
+  `POST /api/account/passkey/login/options|verify` — options are flat
+  WebAuthn JSON (base64url challenge/ids) plus `challengeId`; verify
+  accepts a flat body, `{credential: {...}}`, with or without
+  `challengeId`/`credentialId`.
+- `GET /api/account/devices` -> `{devices: [{id, name, created,
+  lastSeen, revoked, current}]}`,
+  `POST /api/account/devices/{id}/revoke`,
   `POST /api/account/signout-everywhere`
 - `GET /api/account/export` (ciphertext + metadata),
-  `DELETE /api/account` (password proof, wipes all)
+  `DELETE /api/account` `{authProof}` (wipes all)
 - `GET|PUT /api/sync/{anf,books,spanish,kevoroom}` — records
-  `{id, vv, updatedAt, tombstone, iv, ciphertext}`
-
-Merge rule (client and server identical): version-vector dominance
-wins; concurrent edits resolve last-writer-wins on `updatedAt`, tie to
-the larger deviceId key in the version vector, then ciphertext; the
-loser is named (and carried) in a receipt — no silent loss. Records
-have no deviceId field. Wire encoding is base64url (standard base64
-accepted and canonicalised); record ids may contain `:` (e.g.
-`store:<key>`); records up to ~2 MiB. Clients take a user-entered
-server address (https, http only for localhost); cross-origin app
-origins must be in `KEVOROOM_ALLOWED_ORIGINS`. Tombstones propagate and are retained 90 days. Sessions are
-random 32-byte tokens, SHA-256 hashed at rest, 30-day expiry,
-per-device and revocable.
+  `{id, vv, updatedAt, tombstone, deviceId?, iv, ciphertext}`;
+  PUT returns `{records, receipts}` with the loser carried in each
+  receipt. Tombstones propagate and are retained 90 days. Sessions
+  are random 32-byte tokens, SHA-256 hashed at rest, 30-day expiry,
+  per-device and revocable.
 
 KevoRoom syncs identity profile + rooms membership. Other namespaces
 are ready for their apps: books (library metadata/progress/notes/

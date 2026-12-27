@@ -982,14 +982,12 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 raw = self._read_body(n); body_read = True
                 client = self.client_address[0] if self.client_address else "local"
                 limiter.check(client, "body")
+                ctype = (self.headers.get("Content-Type") or "")
+                ctype = ctype.split(";", 1)[0].strip().lower()
+                if ctype and ctype != "application/json":
+                    raise ValueError("request body must be application/json")
                 body = loads_bounded(raw or b"{}")
                 if not isinstance(body, dict): raise ValueError("body must be an object")
-                if is_account_path(self.path):
-                    status, obj = accounts.handle("POST", self.path,
-                                                  self.headers, body)
-                    if status == 401:
-                        limiter.check(client, "auth_failure")
-                    self._send(status, obj); return
                 status, obj = accounts.handle(method, path, self.headers, body)
                 if status == 401:
                     limiter.check(client, "auth_failure")
@@ -1080,6 +1078,13 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 body = loads_bounded(raw or b"{}")
                 if not isinstance(body, dict): raise ValueError("body must be an object")
                 token = bearer or body.get("token")
+                account_path = self.path.split("?", 1)[0]
+                if is_account_path(account_path):
+                    status, obj = accounts.handle("POST", account_path,
+                                                  self.headers, body)
+                    if status == 401:
+                        limiter.check(client, "auth_failure")
+                    self._send(status, obj); return
                 if self.path == "/mcp":
                     m, p = body.get("method"), body.get("params") or {}
                     if not isinstance(p, dict): raise ValueError("params must be an object")

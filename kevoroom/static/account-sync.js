@@ -113,7 +113,7 @@ function asMerge(existing, incoming) {
   const receipt = (w, l, reason) => ({ id: w.id, reason, winnerVv: w.vv, loserVv: l.vv });
   if (!sameVv && asDominates(existing.vv, incoming.vv))
     return [existing, receipt(existing, incoming, "dominated")];
-  const key = (r) => [r.updatedAt, Object.keys(r.vv).sort().pop() || "", r.ciphertext];
+  const key = (r) => [r.updatedAt, r.deviceId || Object.keys(r.vv).sort().pop() || "", r.ciphertext];
   const [ke, ki] = [key(existing), key(incoming)];
   const incomingWins = ki[0] > ke[0] || (ki[0] === ke[0]
     && (ki[1] > ke[1] || (ki[1] === ke[1] && ki[2] > ke[2])));
@@ -129,7 +129,7 @@ async function asEncryptRecord(id, value, tombstone = false) {
   const ct = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: enc.encode(AS_NS + "/" + id) },
     asState.key, enc.encode(JSON.stringify(value)));
-  return { id, vv, updatedAt: Date.now(), tombstone, iv: b64(iv), ciphertext: b64(ct) };
+  return { id, vv, updatedAt: Date.now(), tombstone, deviceId, iv: b64(iv), ciphertext: b64(ct) };
 }
 async function asDecryptRecord(ns, rec, key = asState.key) {
   const plain = await crypto.subtle.decrypt(
@@ -355,7 +355,7 @@ async function asReset() {
         { name: "AES-GCM", iv, additionalData: enc.encode(ns + "/" + rec.id) },
         newKey, plain);
       queueAll[ns].push({ id: rec.id, vv, updatedAt: Date.now(),
-        tombstone: rec.tombstone, iv: b64(iv), ciphertext: b64(ct) });
+        tombstone: rec.tombstone, deviceId, iv: b64(iv), ciphertext: b64(ct) });
     }
   }
   const out = await asApi("POST", "/api/account/reset", {

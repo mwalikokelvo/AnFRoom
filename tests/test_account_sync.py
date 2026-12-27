@@ -494,5 +494,162 @@ class CrossAppShapeTests(unittest.TestCase):
         self.assertEqual(status, 401)  # old session revoked
 
 
+class LaneBShapeTests(unittest.TestCase):
+    """AnF/AnFBooks client shapes: wrappedKey opaque JSON string,
+    standard-base64 salt, record deviceId, two-call recovery reset
+    on POST /api/account/reset."""
+
+    def test_lane_b_register_sync_reset(self):
+        srv = AccountSync()
+        # Salt bytes whose standard base64 contains '+' and '/'.
+        salt = bytes([251, 255, 254]) + secrets.token_bytes(13)
+        self.assertTrue(set(b64(salt)) & set("+/"))
+        key = master_key(PASSWORD, salt)
+        recovery = secrets.token_bytes(32)
+        wrap_key = hashlib.pbkdf2_hmac("sha256", recovery, salt,
+                                       600_000, 32)
+        wrapped = wrap(key, wrap_key)
+        status, out = srv.handle("POST", "/api/account/register", {}, {
+            "email": EMAIL, "salt": b64(salt),
+            "authProof": auth_proof(key),
+            "recoveryProof": recovery_proof(recovery),
+            "wrappedKey": json.dumps({"v": 1, **wrapped}),
+            "deviceName": "books phone"})
+        self.assertEqual(status, 201, out)
+        token, dev = out["token"], out["deviceId"]
+        # Salt comes back canonical base64url; wrappedKey as one object.
+        _, salt_out = srv.handle("POST", "/api/account/salt", {},
+                                 {"email": EMAIL})
+        self.assertEqual(salt_out["salt"], b64u(salt))
+        status, login = srv.handle("POST", "/api/account/login", {}, {
+            "email": EMAIL, "authProof": auth_proof(key),
+            "deviceName": "anf phone"})
+        self.assertEqual(status, 200, login)
+        self.assertEqual(set(login["wrappedKey"]), {"iv", "ciphertext"})
+        # Record deviceId (last writer) is stored and returned, and
+        # breaks a concurrent tie the same way clients do.
+        rec_a = dict(encrypt_record(key, "books", "book:1", MARKER,
+                                    {"dev-aaa": 1}, 1000),
+                     deviceId="dev-aaa")
+        rec_b = dict(encrypt_record(key, "books", "book:1", MARKER + "2",
+                                    {"dev-zzz": 1}, 1000),
+                     deviceId="dev-zzz")
+        auth = {"Authorization": f"Bearer {token}"}
+        srv.handle("PUT", "/api/sync/books", auth, {"records": [rec_a]})
+        status, out = srv.handle("PUT", "/api/sync/books", auth,
+                                 {"records": [rec_b]})
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["records"][0]["deviceId"], "dev-zzz")
+        self.assertTrue(out["receipts"] and out["receipts"][0]["loser"])
+        # Bad deviceId / bad wrappedKey string fail closed.
+        status, _ = srv.handle("PUT", "/api/sync/books", auth, {"records": [
+            dict(rec_a, deviceId="bad id!")]})
+        self.assertEqual(status, 400)
+        # First reset call: recovery proof -> session + salt + wrapped.
+        status, begin = srv.handle("POST", "/api/account/reset", {}, {
+            "email": EMAIL, "recoveryProof": recovery_proof(recovery),
+            "deviceName": "reset phone"})
+        self.assertEqual(status, 200, begin)
+        self.assertTrue(begin["token"] and begin["deviceId"])
+        self.assertEqual(begin["salt"], b64u(salt))
+        self.assertEqual(set(begin["wrappedKey"]), {"iv", "ciphertext"})
+        # Wrong proof: generic 401, no session, known or unknown email.
+        for email in (EMAIL, "ghost@example.com"):
+            status, out = srv.handle("POST", "/api/account/reset", {}, {
+                "email": email, "recoveryProof": "0" * 64,
+                "deviceName": "x"})
+            self.assertEqual(status, 401)
+            self.assertNotIn("token", out)
+        # Second reset call commits new credentials (wrapped as string).
+        new_salt = secrets.token_bytes(16)
+        new_key = master_key("a brand new password", new_salt)
+        new_wrap_key = hashlib.pbkdf2_hmac("sha256", recovery, new_salt,
+                                           600_000, 32)
+        status, done = srv.handle("POST", "/api/account/reset", {}, {
+            "email": EMAIL, "recoveryProof": recovery_proof(recovery),
+            "salt": b64(new_salt), "authProof": auth_proof(new_key),
+            "wrappedKey": json.dumps(
+                {"v": 1, **wrap(new_key, new_wrap_key)}),
+            "deviceName": "reset phone"})
+        self.assertEqual(status, 200, done)
+        status, _ = srv.handle("GET", "/api/account/devices",
+                               {"Authorization": f"Bearer {token}"})
+        self.assertEqual(status, 401)  # pre-reset sessions revoked
+        status, _ = srv.handle("POST", "/api/account/login", {}, {
+            "email": EMAIL, "authProof": auth_proof(key),
+            "deviceName": "old"})
+        self.assertEqual(status, 401)  # old password dead
+        status, _ = srv.handle("POST", "/api/account/login", {}, {
+            "email": EMAIL, "authProof": auth_proof(new_key),
+            "deviceName": "new"})
+        self.assertEqual(status, 200)
+
+
+class HttpRoutingTests(unittest.TestCase):
+    """The real HTTP handler must route account POST/PUT/DELETE to the
+    account store (regression: POST fell into room dispatch, PUT and
+    DELETE were dispatched as POST)."""
+
+    def test_account_routes_over_http(self):
+        import http.client, tempfile, threading
+        from kevoroom.core import Room
+        from kevoroom.server import BoundedThreadingHTTPServer, make_handler
+        with tempfile.TemporaryDirectory() as tmp:
+            room = Room(os.path.join(tmp, "room.db"))
+            accounts = AccountSync(os.path.join(tmp, "accounts.db"))
+            httpd = BoundedThreadingHTTPServer(
+                ("127.0.0.1", 0), make_handler(room, account_store=accounts))
+            thread = threading.Thread(target=httpd.serve_forever,
+                                      daemon=True)
+            thread.start()
+            port = httpd.server_address[1]
+
+            def call(method, path, body=None, token=None):
+                conn = http.client.HTTPConnection("127.0.0.1", port,
+                                                  timeout=10)
+                headers = {"Content-Type": "application/json"}
+                if token:
+                    headers["Authorization"] = f"Bearer {token}"
+                conn.request(method, path,
+                             json.dumps(body) if body is not None else None,
+                             headers)
+                resp = conn.getresponse()
+                data = json.loads(resp.read() or b"{}")
+                conn.close()
+                return resp.status, data
+
+            try:
+                salt = secrets.token_bytes(16)
+                key = master_key(PASSWORD, salt)
+                recovery = secrets.token_bytes(32)
+                wrap_key = hashlib.pbkdf2_hmac("sha256", recovery, salt,
+                                               600_000, 32)
+                status, out = call("POST", "/api/account/register", {
+                    "email": EMAIL, "salt": b64(salt),
+                    "authProof": auth_proof(key),
+                    "recoveryProof": recovery_proof(recovery),
+                    "wrappedKey": wrap(key, wrap_key),
+                    "deviceName": "http phone"})
+                self.assertEqual(status, 201, out)
+                token = out["token"]
+                rec = encrypt_record(key, "anf", "note:1", MARKER,
+                                     {out["deviceId"]: 1}, 1000)
+                status, out = call("PUT", "/api/sync/anf",
+                                   {"records": [rec]}, token)
+                self.assertEqual(status, 200, out)
+                self.assertEqual(out["records"][0]["id"], "note:1")
+                status, out = call("GET", "/api/sync/anf", token=token)
+                self.assertEqual(status, 200, out)
+                self.assertEqual(len(out["records"]), 1)
+                status, out = call("DELETE", "/api/account",
+                                   {"authProof": auth_proof(key)}, token)
+                self.assertEqual(status, 200, out)
+                status, _ = call("GET", "/api/account/devices", token=token)
+                self.assertEqual(status, 401)
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()
