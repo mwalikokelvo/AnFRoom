@@ -384,3 +384,24 @@ def run_board(lanes):
     return {"by_state": by_state,
             "counts": {s: len(v) for s, v in by_state.items()},
             "next": nxt}
+
+
+def dispatch_tasks(room, actor, room_id, task, start_commit, **kw):
+    """Plan + actually dispatch: one board task per harness lane.
+
+    Tasks start Proposed (the Prompt Pyramid gate still decides when a
+    lane is buildable/Queued); partners claim from the board as usual.
+    The plan rides along so each lane's branch/tools/budget are named.
+    """
+    plan = plan_dispatch(task, start_commit, **kw)
+    created = []
+    for lane in plan["lanes"]:
+        title = f"[harness:{lane['lane']}] {task}"[:300]
+        created.append({"lane": lane["lane"], "branch": lane["branch"],
+                        "task": room.create_task(actor, room_id, title,
+                                                 status="Proposed")})
+    return {**plan, "dispatched_to_room": room_id, "tasks": created,
+            "note": "One Proposed board task per lane; attach the Prompt "
+                    "Pyramid gate to queue a lane, partners claim and "
+                    "run it on its branch. Live partner runs UNVERIFIED "
+                    "until a lane reports back verified."}

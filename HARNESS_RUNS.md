@@ -47,6 +47,8 @@ original equivalents of the three styles in the study:
 - `review_loop(author, reviewer, rounds)` — independent review loop:
   author never reviews own lane, fixed-but-unverified stays open, a
   repeated finding or exhausted rounds escalates instead of merging.
+- `dispatch_tasks(room, actor, room_id, ...)` — plan plus one
+  Proposed board task per lane; gate queues it, partners claim/run.
 - `run_board(lanes)` — parallel board: running/blocked/review/done
   counts and the next action; a blocked lane never stalls the others.
 

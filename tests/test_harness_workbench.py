@@ -1,7 +1,8 @@
 import unittest
 
 from kevoroom.harness_workbench import (
-    PROFILES, context_pack, plan_dispatch, record_tool_calls,
+    PROFILES, context_pack, dispatch_tasks, plan_dispatch,
+    record_tool_calls,
     review_loop, run_board, usage_summary,
 )
 
@@ -44,6 +45,24 @@ class Dispatch(unittest.TestCase):
                    dict(task="t", start_commit="a", cost_budget=float("nan"))):
             with self.assertRaises(ValueError, msg=str(kw)):
                 plan_dispatch(**kw)
+
+
+class DispatchTasks(unittest.TestCase):
+    def test_dispatch_creates_one_board_task_per_lane(self):
+        class FakeRoom:
+            def __init__(self): self.created = []
+            def create_task(self, actor, room_id, title, repo="",
+                            status="Queued", gate=None):
+                self.created.append((room_id, title, status))
+                return {"id": len(self.created), "title": title,
+                        "status": status}
+        room = FakeRoom()
+        r = dispatch_tasks(room, {"id": "owner"}, "room1",
+                           "Build the page", "abc123")
+        self.assertEqual(len(room.created), 3)
+        self.assertTrue(all(c[2] == "Proposed" for c in room.created))
+        self.assertEqual([t["lane"] for t in r["tasks"]], list(PROFILES))
+        self.assertIn("UNVERIFIED", r["note"])
 
 
 class ContextPack(unittest.TestCase):
