@@ -3,6 +3,7 @@ import unittest
 import zipfile
 import io
 from pathlib import Path
+from unittest.mock import patch
 
 from kevoroom import Room
 from kevoroom.server import dispatch
@@ -51,9 +52,24 @@ class ReframeGapPlanTest(unittest.TestCase):
             wf.plan("X job", stages=[{"name": "a"}, {"name": "a"}])
 
 
+def _legacy_text_open(self, mode="r", buffering=-1, encoding=None,
+                      errors=None, newline=None):
+    # Reproduce a Windows legacy ACP even on UTF-8 CI runners. pathlib
+    # can pass "locale" for omitted encoding on modern Python.
+    if "b" not in mode and encoding in (None, "locale"):
+        encoding = "cp1252"
+    return _path_open(self, mode, buffering, encoding, errors, newline)
+
+
+_path_open = Path.open
+
+
 class FolderJourneyTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        legacy = patch.object(Path, "open", _legacy_text_open)
+        legacy.start()
+        self.addCleanup(legacy.stop)
         self.root = Path(self.tmp.name) / "job"
 
     def tearDown(self):
@@ -91,7 +107,7 @@ class FolderJourneyTest(unittest.TestCase):
         self.assertTrue(done["complete"])
         self.assertTrue(wf.walk(self.root)["complete"])
         # Edit surface: changing a checked output is detected, not hidden.
-        (self.root / "02_work/output/result.md").write_text("tampered\n")
+        (self.root / "02_work/output/result.md").write_text("tampered\n", encoding="utf-8")
         states = {s["name"]: s["state"] for s in wf.walk(self.root)["stages"]}
         self.assertEqual(states["work"], "edited")
 
@@ -112,7 +128,7 @@ class FolderJourneyTest(unittest.TestCase):
         wf.advance(self.root, "review", "approved", approved=True)
         self.assertTrue(wf.walk(self.root)["complete"])
         # Edit work output, re-advance: review must not bless v2.
-        (self.root / "02_work/output/result.md").write_text("v2\n")
+        (self.root / "02_work/output/result.md").write_text("v2\n", encoding="utf-8")
         self.assertEqual(wf.walk(self.root)["resume_stage"], "work")
         wf.advance(self.root, "work", "v2")
         w = wf.walk(self.root)
@@ -121,10 +137,36 @@ class FolderJourneyTest(unittest.TestCase):
 
     def test_gaps_tamper_detected(self):
         self._scaffold({})
-        (self.root / "01_intake/gaps.md").write_text("Status: READY\n")
+        (self.root / "01_intake/gaps.md").write_text("Status: READY\n", encoding="utf-8")
         w = wf.walk(self.root)
         self.assertTrue(w["blocked"])
         self.assertTrue(w["problems"])
+
+    def test_unicode_scaffold_advance_and_archive_roundtrip(self):
+        title = "Revisión → 読書"
+        supplied = "Résumé — 学習"
+        p = wf.plan(title, "Report approved",
+                    required=[{"key": "source", "label": "Notas"},
+                              {"key": "date", "label": "Fecha"}],
+                    provided={"source": supplied, "date": "mañana"})
+        wf.scaffold(self.root, p)
+        self.assertIn(title, (self.root / "01_intake/request.md")
+                      .read_text(encoding="utf-8"))
+        self.assertIn(supplied, (self.root / "01_intake/required-information.md")
+                      .read_text(encoding="utf-8"))
+        wf.advance(self.root, "intake", "")
+        output = "Sí → 読書"
+        result = wf.advance(self.root, "work", output)
+        dest = self.root / result["wrote"]
+        self.assertEqual(dest.read_text(encoding="utf-8"), output + "\n")
+        wf.advance(self.root, "review", "approved", approved=True)
+        self.assertTrue(wf.walk(self.root)["complete"])
+        data = wf.export_zip(self.root)
+        restored = wf.import_zip(Path(self.tmp.name) / "imports", "copy", data)
+        self.assertTrue(restored["complete"])
+        self.assertEqual(restored["title"], title)
+        self.assertEqual((Path(restored["root"]) / result["wrote"]).read_bytes(),
+                         dest.read_bytes())
 
     def test_import_zip_refuses_traversal(self):
         buf = io.BytesIO()
@@ -138,6 +180,9 @@ class FolderJourneyTest(unittest.TestCase):
 class RoomJourneyTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        legacy = patch.object(Path, "open", _legacy_text_open)
+        legacy.start()
+        self.addCleanup(legacy.stop)
         self.r = Room(":memory:")
         k = self.r.register_agent("owner", "owner")
         self.owner = self.r.auth(k["token"]); self.owner_token = k["token"]
@@ -166,8 +211,11 @@ class RoomJourneyTest(unittest.TestCase):
                            "intake", "Status: READY")
         job = dispatch(self.r, self.owner_token, "workflow_fill",
                        {"workflow_id": job["workflow_id"],
-                        "provided": {"source": "notes.md"}})
+                        "provided": {"source": "Résumé → 読書"}})
         self.assertTrue(job["ready"])
+        self.assertIn("Résumé → 読書",
+                      (Path(job["walk"]["root"]) / "01_intake/required-information.md")
+                      .read_text(encoding="utf-8"))
         wid = job["workflow_id"]
         wf.advance_job(self.r, self.builder, wid, "intake", "Status: READY")
         with self.assertRaises(PermissionError):  # inputs frozen mid-run
