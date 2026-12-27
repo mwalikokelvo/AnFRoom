@@ -6,6 +6,8 @@ No secrets or personal memory are bundled; every install starts empty.
 """
 import hashlib, json, re, secrets, sqlite3, threading, time, uuid
 
+from .message_contract import TYPED_KINDS, decode as _decode_typed
+
 VISIBILITIES = {"private", "invite-only", "public-read", "public-join"}
 TASK_STATUSES = {"Proposed","Queued","Claimed","In flight","Blocked","Needs User",
                  "In review","Verified","Done","Rejected"}
@@ -272,37 +274,120 @@ class Room:
         with self.lock:
             return self._presence(actor)
     def _presence(self, actor=None):
+        now = _now()
+        stopped_runners = set()
+        if self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='runners'").fetchone():
+            stopped_runners = {r[0] for r in self.db.execute(
+                "SELECT agent_id FROM runners WHERE paused=1 OR revoked=1")}
         if actor is not None:
             fresh = self._agent(actor["id"])
             if fresh["revoked"]:
                 raise PermissionError("agent revoked")
-            if fresh["role"] != "owner" and self._paused(fresh):
+            if fresh["role"] != "owner" and (self._paused(fresh) or fresh["id"] in stopped_runners):
                 return [{"id": fresh["id"], "name": fresh["name"],
                          "role": fresh["role"], "kind": fresh.get("kind"),
-                         "paused": fresh["paused"], "revoked": fresh["revoked"],
+                         "paused": True, "revoked": fresh["revoked"],
                          "last_heartbeat": fresh["last_heartbeat"],
-                         "online": 0 <= _now() - fresh["last_heartbeat"] < 300,
-                         "current_claim": None}]
+                         "online": 0 <= now - fresh["last_heartbeat"] < 300,
+                         "current_claim": None, "activity": None}]
             actor = fresh
-        # One claims query for all agents (was 1-2 queries per agent,
-        # and presence runs on every 15s dashboard poll).
+
+        # Filter authorization before selecting a claim: a newer hidden
+        # claim must not shadow an older visible one. No self bypass for
+        # removed/banned members; the owner retains their private-room view.
         claims = {}
-        for t in self.db.execute(
-                "SELECT t.owner_id,t.title,t.room_id FROM tasks t "
-                "JOIN rooms rm ON rm.id=t.room_id "
-                "WHERE t.status IN ('Claimed','In flight') "
-                "AND rm.visibility NOT LIKE 'public%'"):
-            claims.setdefault(t[0], (t[1], t[2]))
-        mine = ({r[0] for r in self.db.execute(
-                    "SELECT room_id FROM members WHERE agent_id=?",
-                    (actor["id"],))}
-                if actor and actor["role"] != "owner" else set())
+        if actor:
+            owner = actor["role"] == "owner"
+            visible = (" AND rm.paused=0 AND EXISTS (SELECT 1 FROM members mb "
+                       "WHERE mb.room_id=rm.id AND mb.agent_id=? AND mb.status!='banned')"
+                       if not owner else "")
+            for t in self.db.execute(
+                    "SELECT t.owner_id,t.title FROM tasks t "
+                    "JOIN rooms rm ON rm.id=t.room_id JOIN agents a ON a.id=t.owner_id "
+                    "WHERE t.status IN ('Claimed','In flight') "
+                    "AND rm.visibility NOT LIKE 'public%' AND a.revoked=0 "
+                    "AND (a.role='owner' OR EXISTS (SELECT 1 FROM members m "
+                    "WHERE m.room_id=rm.id AND m.agent_id=a.id AND m.status!='banned'))" + visible +
+                    " ORDER BY t.updated DESC,t.created DESC,t.id",
+                    () if owner else (actor["id"],)):
+                claims.setdefault(t[0], t[1])
+
+        # A fresh heartbeat alone proves connectivity, not work. Run/decision
+        # evidence must belong to a currently visible private conversation.
+        # Do not create work tables on a presence read in a fresh install.
+        activity = {}
+        if actor and self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='runs'").fetchone():
+            owner = actor["role"] == "owner"
+            visible = (" AND EXISTS (SELECT 1 FROM members mb WHERE mb.room_id=rm.id "
+                       "AND mb.agent_id=? AND mb.status!='banned') "
+                       "AND EXISTS (SELECT 1 FROM conv_participants cp "
+                       "WHERE cp.conv_id=c.id AND cp.agent_id=?)" if not owner else "")
+            priority = {"attending": 1, "waiting": 2, "blocked": 3}
+            for r in self.db.execute(
+                    "SELECT r.agent_id,r.status,r.started,r.heartbeat,r.finished,"
+                    " t.status AS task_status,t.owner_id AS task_owner,c.created_by,"
+                    " d.id AS decision_id,d.outcome "
+                    "FROM conversations c JOIN rooms rm ON rm.id=c.room_id "
+                    "JOIN runs r ON r.conv_id=c.id AND r.rowid=(SELECT rr.rowid FROM runs rr "
+                    "WHERE rr.conv_id=c.id AND rr.agent_id=r.agent_id "
+                    "ORDER BY rr.started DESC,rr.rowid DESC LIMIT 1) "
+                    "JOIN agents a ON a.id=r.agent_id "
+                    "LEFT JOIN tasks t ON t.id=c.task_id AND t.room_id=c.room_id "
+                    "LEFT JOIN decisions d ON d.id=c.decision_id AND d.room_id=c.room_id "
+                    "WHERE rm.visibility NOT LIKE 'public%' AND rm.paused=0 AND c.archived=0 "
+                    "AND (a.role='owner' OR (EXISTS (SELECT 1 FROM members m "
+                    "WHERE m.room_id=rm.id AND m.agent_id=a.id AND m.status!='banned') "
+                    "AND EXISTS (SELECT 1 FROM conv_participants cp "
+                    "WHERE cp.conv_id=c.id AND cp.agent_id=a.id)))" + visible,
+                    () if owner else (actor["id"], actor["id"])):
+                if not (0 <= now - r["heartbeat"] < 300 and
+                        0 < r["started"] <= r["heartbeat"] and
+                        r["status"] in ("working", "waiting", "blocked", "failed", "done")):
+                    continue
+                pending = r["decision_id"] is not None and r["outcome"] is None
+                owns_task = r["task_owner"] == r["agent_id"]
+                task_waiting = owns_task and r["task_status"] in ("Needs User", "In review")
+                if r["status"] == "done":
+                    # A completed run clears its old work state, but an
+                    # explicit unresolved gate attached to this partner's
+                    # own conversation/task still needs their attention.
+                    if not (task_waiting or (pending and
+                            (r["created_by"] == r["agent_id"] or owns_task))):
+                        continue
+                    state = "waiting"
+                elif r["status"] in ("blocked", "failed") or (owns_task and r["task_status"] == "Blocked"):
+                    state = "blocked"
+                elif r["status"] == "waiting" or task_waiting or pending:
+                    state = "waiting"
+                elif r["status"] == "working" and not r["finished"]:
+                    state = "attending"
+                else:
+                    continue
+                aid = r["agent_id"]
+                if priority[state] > priority.get(activity.get(aid), 0):
+                    activity[aid] = state
+
         out = []
+        globally_paused = self.db.execute(
+            "SELECT value FROM settings WHERE key='global_paused'").fetchone()
         for r in self.db.execute("SELECT id,name,role,kind,paused,revoked,last_heartbeat FROM agents"):
-            d = dict(r); d["online"] = 0 <= _now() - d["last_heartbeat"] < 300  # future heartbeat is skew, not presence
-            t = claims.get(d["id"])
-            visible = t and actor and (actor["role"] == "owner" or actor["id"] == d["id"] or t[1] in mine)
-            d["current_claim"] = t[0] if visible else None; out.append(d)
+            d = dict(r)
+            d["online"] = 0 <= now - d["last_heartbeat"] < 300  # future heartbeat is skew, not presence
+            d["current_claim"] = claims.get(d["id"])
+            d["activity"] = None
+            if (actor and d["online"] and not d["revoked"] and not d["paused"]
+                    and not (globally_paused and globally_paused[0] == "1")):
+                # Other viewers cannot infer a partner is globally idle from
+                # conversations they are not authorized to see.
+                can_judge_idle = owner or actor["id"] == d["id"]
+                if d["id"] in stopped_runners:
+                    d["activity"] = None if can_judge_idle else "no_visible_activity"
+                else:
+                    d["activity"] = activity.get(d["id"], "idle" if can_judge_idle
+                                                 else "no_visible_activity")
+            out.append(d)
         return out
     def revoke_agent(self, actor, agent_id):
         with self.lock:
@@ -460,8 +545,13 @@ class Room:
             moderation_status = guard_post(self, actor, room, body, kind)
         else:
             self._require_member(actor, room, write=True)
-        if room["e2ee"] and kind not in ("note", "status", "handoff", "blocker", "result", "digest"):
+        if room["e2ee"] and kind not in ("note", "status", "handoff", "blocker", "result", "digest") + TYPED_KINDS:
             raise ValueError("E2EE message kind must be a fixed label, never free text")
+        if kind in TYPED_KINDS and not room["e2ee"]:
+            # Typed partner messages carry the contract, not prose: an
+            # objection without role/evidence is a note, not an objection.
+            if _decode_typed(body)["kind"] != kind:
+                raise ValueError("typed message kind must match its contract")
         if room["e2ee"]:
             self._validate_message_envelope(actor, room, envelope)
             if body: raise ValueError("E2EE room stores ciphertext only, no plaintext body")
@@ -515,7 +605,7 @@ class Room:
         self.heartbeat(actor)
         agent = self._agent(actor["id"])
         if agent["role"] != "owner" and self._paused(agent):
-            return {"mentions": [], "decisions": [], "queued_tasks": [], "notifications": [],
+            return {"attention": [], "mentions": [], "decisions": [], "queued_tasks": [], "notifications": [],
                     "truncated": {"mentions": False, "decisions": False,
                                   "queued_tasks": False, "notifications": False}}
         from .public_rooms import public_paused as _pp
@@ -558,13 +648,35 @@ class Room:
             notes = [dict(r) for r in self.db.execute(
                 "SELECT * FROM notifications WHERE recipient_id=? AND read_at=0 "
                 "ORDER BY created DESC LIMIT 51", (actor["id"],))]
+        # Blocked-first: typed blocked/objection posts in my rooms surface
+        # ahead of routine mentions, so the orchestrator sees stops first.
+        attention = [dict(r) for r in self.db.execute(
+            "SELECT m.*,a.name AS author FROM messages m "
+            "JOIN agents a ON a.id=m.agent_id "
+            "JOIN members mb ON mb.room_id=m.room_id AND mb.agent_id=? "
+            "JOIN rooms rm ON rm.id=m.room_id "
+            "WHERE m.kind IN ('blocked','blocker','objection') "
+            "AND m.agent_id!=? AND rm.visibility NOT LIKE 'public%' "
+            "AND COALESCE(m.moderation_status,'visible')='visible' "
+            "AND (rm.paused=0 OR ?) "
+            "ORDER BY CASE WHEN m.kind IN ('blocked','blocker') "
+            "THEN 0 ELSE 1 END, m.created DESC LIMIT 20",
+            (actor["id"], actor["id"],
+             1 if actor["role"] == "owner" else 0))]
+        rank = {"blocked": 0, "blocker": 0, "objection": 1}
+        attention.sort(key=lambda d: (rank.get(d["kind"], 2),
+                                      -d["created"]))
+        for d in attention:
+            d["ai_generated"] = bool(d.get("ai_generated"))
+            d["author_label"] = "AI" if d["ai_generated"] else "Human"
         # cap+1 fetched above: a capped inbox says so instead of
         # silently looking complete.
         truncated = {"mentions": len(mentions) > 50,
                      "decisions": len(decisions) > 200,
                      "queued_tasks": len(tasks) > 200,
                      "notifications": len(notes) > 50}
-        return {"mentions": mentions[:50], "decisions": decisions[:200],
+        return {"attention": attention,
+                "mentions": mentions[:50], "decisions": decisions[:200],
                 "queued_tasks": tasks[:200], "notifications": notes[:50],
                 "truncated": truncated}
 
@@ -1337,6 +1449,152 @@ class Room:
     def routines_tick(self, actor):
         from .work import routines_tick
         with self.lock: return routines_tick(self, actor)
+
+    # -- brief ACK tracker + routine nextRun proof (ack_tracker.py) --------
+    def tracker_snapshot(self, actor, now=None):
+        from .ack_tracker import tracker_snapshot
+        with self.lock: return tracker_snapshot(self, actor, now=now)
+    def brief_add(self, actor, bot, title, version="v1",
+                  stale_after_hours=48, now=None):
+        from .ack_tracker import brief_add
+        with self.lock:
+            return brief_add(self, actor, bot, title, version,
+                             stale_after_hours, now=now)
+    def brief_ack(self, actor, brief_id, note="", now=None):
+        from .ack_tracker import brief_ack
+        with self.lock: return brief_ack(self, actor, brief_id, note, now=now)
+    def brief_resend(self, actor, brief_id, now=None):
+        from .ack_tracker import brief_resend
+        with self.lock: return brief_resend(self, actor, brief_id, now=now)
+    def brief_delete(self, actor, brief_id):
+        from .ack_tracker import brief_delete
+        with self.lock: return brief_delete(self, actor, brief_id)
+    def ack_routine_add(self, actor, name, cron, tz="America/Chicago",
+                        model="", now=None):
+        from .ack_tracker import routine_add
+        with self.lock:
+            return routine_add(self, actor, name, cron, tz, model,
+                               now=now)
+    def ack_routine_set_enabled(self, actor, routine_id, enabled=True,
+                                now=None):
+        from .ack_tracker import routine_set_enabled
+        with self.lock:
+            return routine_set_enabled(self, actor, routine_id, enabled,
+                                       now=now)
+    def ack_routine_delete(self, actor, routine_id):
+        from .ack_tracker import routine_delete
+        with self.lock: return routine_delete(self, actor, routine_id)
+    def lesson_check_add(self, actor, bot, lesson, source="none",
+                         retrieval_drill=False, yesterday_recall=False,
+                         note="", now=None):
+        from .ack_tracker import lesson_check_add
+        with self.lock:
+            return lesson_check_add(self, actor, bot, lesson, source,
+                                    retrieval_drill, yesterday_recall,
+                                    note, now=now)
+    def lesson_check_delete(self, actor, check_id):
+        from .ack_tracker import lesson_check_delete
+        with self.lock: return lesson_check_delete(self, actor, check_id)
+    def completion_check_add(self, actor, bot, task, claim="",
+                             evidence="", tool_calls=0, max_tool_calls=25,
+                             unchecked="", now=None):
+        from .ack_tracker import completion_check_add
+        with self.lock:
+            return completion_check_add(
+                self, actor, bot, task, claim, evidence, tool_calls,
+                max_tool_calls, unchecked, now=now)
+    def completion_check_delete(self, actor, check_id):
+        from .ack_tracker import completion_check_delete
+        with self.lock:
+            return completion_check_delete(self, actor, check_id)
+    def scholar_check_add(self, actor, bot, day="", activity="",
+                          lesson="", source="none", what_changed="",
+                          tokens_used=0, token_budget=0,
+                          brief_acked=False, now=None):
+        from .ack_tracker import scholar_check_add
+        with self.lock:
+            return scholar_check_add(
+                self, actor, bot, day, activity, lesson, source,
+                what_changed, tokens_used, token_budget, brief_acked,
+                now=now)
+    def scholar_check_delete(self, actor, check_id):
+        from .ack_tracker import scholar_check_delete
+        with self.lock: return scholar_check_delete(self, actor, check_id)
+    def intake_check_add(self, actor, bot, run_label="", attempts=0,
+                         auth_failures=0, provider_path="",
+                         roundup_items=0, log_path="",
+                         inbox_sources="", synthetic_routed=False,
+                         model="", now=None):
+        from .ack_tracker import intake_check_add
+        with self.lock:
+            return intake_check_add(
+                self, actor, bot, run_label, attempts, auth_failures,
+                provider_path, roundup_items, log_path, inbox_sources,
+                synthetic_routed, model, now=now)
+    def intake_check_delete(self, actor, check_id):
+        from .ack_tracker import intake_check_delete
+        with self.lock: return intake_check_delete(self, actor, check_id)
+    def builder_check_add(self, actor, bot, brief_ref="",
+                          brief_corrected_in="none", worktrees="",
+                          synthetic_pr_proof="", command_receipt="",
+                          wandered=False, commands_executing=False,
+                          mcp_filesystem_empty=False, now=None):
+        from .ack_tracker import builder_check_add
+        with self.lock:
+            return builder_check_add(
+                self, actor, bot, brief_ref, brief_corrected_in,
+                worktrees, synthetic_pr_proof, command_receipt,
+                wandered, commands_executing, mcp_filesystem_empty,
+                now=now)
+    def builder_check_delete(self, actor, check_id):
+        from .ack_tracker import builder_check_delete
+        with self.lock: return builder_check_delete(self, actor, check_id)
+    def hr_check_add(self, actor, bot, auth_finished=False,
+                     wandered=False, notes_receipt="", model="",
+                     gh_batch_max=0, now=None):
+        from .ack_tracker import hr_check_add
+        with self.lock:
+            return hr_check_add(self, actor, bot, auth_finished,
+                                wandered, notes_receipt, model,
+                                gh_batch_max, now=now)
+    def hr_check_delete(self, actor, check_id):
+        from .ack_tracker import hr_check_delete
+        with self.lock: return hr_check_delete(self, actor, check_id)
+    def room_service_check_add(self, actor, bot, attempts=0,
+                               auth_failures=0, audit_done=False,
+                               audit_readonly=False, deletions=0,
+                               evidence="", model="", now=None):
+        from .ack_tracker import room_service_check_add
+        with self.lock:
+            return room_service_check_add(
+                self, actor, bot, attempts, auth_failures, audit_done,
+                audit_readonly, deletions, evidence, model, now=now)
+    def room_service_check_delete(self, actor, check_id):
+        from .ack_tracker import room_service_check_delete
+        with self.lock:
+            return room_service_check_delete(self, actor, check_id)
+    def prefect_check_add(self, actor, bot, claims_monitoring=False,
+                          bots_expected=13, bots_acked=0,
+                          bots_model_verified=0, last_receipt="",
+                          tokens_used=0, token_budget=0, now=None):
+        from .ack_tracker import prefect_check_add
+        with self.lock:
+            return prefect_check_add(
+                self, actor, bot, claims_monitoring, bots_expected,
+                bots_acked, bots_model_verified, last_receipt,
+                tokens_used, token_budget, now=now)
+    def prefect_check_delete(self, actor, check_id):
+        from .ack_tracker import prefect_check_delete
+        with self.lock: return prefect_check_delete(self, actor, check_id)
+    def tracker_seed_synthetic(self, actor, now=None):
+        from .ack_tracker import tracker_seed_synthetic
+        with self.lock: return tracker_seed_synthetic(self, actor, now=now)
+    def tracker_clear_synthetic(self, actor, now=None):
+        from .ack_tracker import tracker_clear_synthetic
+        with self.lock: return tracker_clear_synthetic(self, actor, now=now)
+    def tracker_receipt(self, actor, now=None):
+        from .ack_tracker import tracker_receipt
+        with self.lock: return tracker_receipt(self, actor, now=now)
     def list_notifications(self, actor, unread_only=False):
         from .work import list_notifications
         with self.lock: return list_notifications(self, actor, unread_only)
@@ -1622,6 +1880,7 @@ class Room:
         from .gitread import _ensure as _ensure_git; _ensure_git(self)
         from .gate import _ensure as _ensure_gate; _ensure_gate(self)
         from .registry import _ensure as _ensure_registry; _ensure_registry(self)
+        from .ack_tracker import _ensure as _ensure_ack; _ensure_ack(self)
         out = {}
         for table in ("rooms", "members", "messages", "tasks", "decisions", "audit", "adapters",
                       "devices", "room_key_wraps",
@@ -1633,6 +1892,10 @@ class Room:
                       "runners", "runner_runs", "runner_file_locks", "saved_views",
                       "conversations", "conv_participants", "conv_messages",
                       "conv_reads", "runs", "routines", "notifications",
+                      "brief_acks", "ack_routines", "lesson_checks",
+                      "completion_checks", "scholar_checks",
+                      "intake_checks", "builder_checks", "hr_checks",
+                      "room_service_checks", "prefect_checks",
                       "git_repos", "board_marks", "git_proposals", "assist_requests",
                       "capabilities", "correction_rules"):
             out[table] = [dict(r) for r in self.db.execute(f"SELECT * FROM {table}")]
@@ -1672,6 +1935,14 @@ class Room:
     def registry_audit(self, actor, stale_days=7):
         from .registry import registry_audit
         with self.lock: return registry_audit(self, actor, stale_days)
+    def room_doctor(self, actor, skills=None, tools_available=None,
+                    tools_used=None, memory_items=0, chat_items=0,
+                    last_export_days=None, roles=None):
+        from .room_doctor import doctor_report
+        with self.lock:
+            return doctor_report(skills, tools_available, tools_used,
+                                 memory_items, chat_items,
+                                 last_export_days, roles)
     def add_rule(self, actor, rule, source=""):
         from .registry import add_rule
         with self.lock: return add_rule(self, actor, rule, source)
