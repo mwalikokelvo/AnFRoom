@@ -163,6 +163,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
+PORTABLE_METHODS = {"portable_put", "portable_import",
+                    "portable_export", "portable_list"}
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
@@ -174,10 +176,11 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
         # Bucket by client only: keying on the unauthenticated token would
         # let token rotation mint a fresh bucket per request.
         limiter.check(str(client_key), category)
-    # Dispatch-level locking for E2EE read paths (and bootstrap registration)
-    # so a concurrent revoke/rotation/pause cannot interleave with a read.
+    # Dispatch-level locking for E2EE reads, portable operations and bootstrap
+    # registration, so revoke/rotation/pause cannot interleave with auth and use.
     try:
-        if method in E2EE_READ_METHODS or method == "register_agent":
+        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS or
+                method == "register_agent"):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
