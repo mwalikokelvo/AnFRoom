@@ -408,6 +408,7 @@ class AccountSync:
         self.rp_id = rp_id or os.environ.get("KEVOROOM_RP_ID", "localhost")
         self.rp_origin = rp_origin or os.environ.get("KEVOROOM_RP_ORIGIN")
         self._now = now or time.time
+
         with self.lock, self.db:
             self.db.executescript("""
             CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
@@ -442,6 +443,11 @@ class AccountSync:
                 self.db.execute(
                     "INSERT INTO meta VALUES('fake_salt_secret', ?)",
                     (secrets.token_hex(32),))
+
+    def close(self):
+        """Release the SQLite file (Windows cannot delete it open)."""
+        with self.lock:
+            self.db.close()
 
     # helpers
     def _fake_salt(self, email):

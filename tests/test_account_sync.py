@@ -848,6 +848,9 @@ class HttpRoutingTests(unittest.TestCase):
             finally:
                 httpd.shutdown()
                 httpd.server_close()
+                thread.join(timeout=5)
+                accounts.close()
+                room.db.close()
 
 
 if __name__ == "__main__":
