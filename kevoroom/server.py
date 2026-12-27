@@ -146,7 +146,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "ack_review",
          "replay_apply_blueprint", "replay_incident", "replay_capture",
          "decision_ask", "decision_answer",
          "decision_withdraw", "decision_asks", "review_record",
-         "review_status", "review_resolve_escalation"]
+         "review_status", "review_resolve_escalation",
+         "fleet_route", "fleet_board"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -246,6 +247,8 @@ def _dispatch(room, token, method, args):
         "review_record": lambda: __import__("kevoroom.human_gate", fromlist=["record_review"]).record_review(room, actor, args["room"], args["workstream"], args["head_sha"], args["verdict"]),
         "review_status": lambda: __import__("kevoroom.human_gate", fromlist=["review_status"]).review_status(room, actor, args["room"], args["workstream"], args["current_head_sha"]),
         "review_resolve_escalation": lambda: __import__("kevoroom.human_gate", fromlist=["resolve_escalation"]).resolve_escalation(room, actor, args["room"], args["workstream"], args.get("note", "")),
+        "fleet_route": lambda: __import__("kevoroom.fleet", fromlist=["api_route"]).api_route(actor, args),
+        "fleet_board": lambda: __import__("kevoroom.fleet", fromlist=["api_board"]).api_board(actor, args),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
