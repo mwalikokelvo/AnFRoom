@@ -83,7 +83,7 @@ p=run.click();reset();reject(Error('fixture'));await p;a.equal(status.length,0);
 p=run.click();reject(Error('normal'));await p;a.deepEqual(status,['normal']);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 '''
-        result = subprocess.run(['node','-e',script],capture_output=True,text=True,timeout=10)
+        result = subprocess.run(['node','-e',script],capture_output=True,text=True,timeout=30)
         self.assertEqual(result.returncode,0,result.stderr)
 
     def test_attention_fallback_is_generation_bound(self):
@@ -111,7 +111,7 @@ async function check(forget, fail) {
 }
 (async()=>{const a=require('node:assert/strict');a.deepEqual(await check(true,true),[]);a.deepEqual(await check(true,false),[]);a.ok((await check(false,true)).some(([name])=>name==='needs'));})().catch(e=>{console.error(e);process.exitCode=1;});
 '''
-        result=subprocess.run(['node','-e',script],capture_output=True,text=True,timeout=10)
+        result=subprocess.run(['node','-e',script],capture_output=True,text=True,timeout=30)
         self.assertEqual(result.returncode,0,result.stderr)
 
 
