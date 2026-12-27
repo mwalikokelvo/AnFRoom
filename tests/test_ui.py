@@ -73,7 +73,7 @@ class UiGateTests(unittest.TestCase):
 const a=require('node:assert/strict');let generation=0,paused,publicPaused,lastDashboard,activeView,askQuery,activeAsk;
 const nodes=new Map(),status=[];let resolve,reject;
 const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',children:[],value:'90',append(x){this.children.push(x)},replaceChildren(){this.children=[];this.textContent=''},remove(){},addEventListener(_,f){this.click=f}});return nodes.get(id)};
-const renderViews=()=>{},setStatus=x=>status.push(x),el=(_,x)=>x,api=()=>new Promise((r,j)=>{resolve=r;reject=j});
+const clearSignalReceipt=()=>{},renderViews=()=>{},setStatus=x=>status.push(x),el=(_,x)=>x,api=()=>new Promise((r,j)=>{resolve=r;reject=j});
 const reset=eval('('+clear.trim()+')');eval(handler);
 const data={totals:{eligible:2,protected:3,in_notice_window:0,overdue:2},domains:{tasks:{eligible:2,protected:3}}};
 let run=$('retention-run');let p=run.click();resolve(data);await p;a.equal($('retention-out').children.length,2);

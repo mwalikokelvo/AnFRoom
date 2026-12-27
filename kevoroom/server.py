@@ -166,7 +166,7 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
     # Dispatch-level locking for E2EE read paths (and bootstrap registration)
     # so a concurrent revoke/rotation/pause cannot interleave with a read.
     try:
-        if method in E2EE_READ_METHODS or method == "register_agent":
+        if method in E2EE_READ_METHODS or method in ("register_agent", "signal_receipt"):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
@@ -190,6 +190,14 @@ def _dispatch(room, token, method, args):
                                        args.get("capabilities"), args.get("kind"), args.get("email"))
         return room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
     actor = room.auth(token)
+    if method == "signal_receipt":
+        from .signal_export import receipt
+        # Dispatch holds the room lock across auth, owner recheck and probe.
+        room._require_owner(actor)
+        if args:
+            raise ValueError("signal_receipt takes no arguments")
+        code, _ = health(room)
+        return receipt(code == 200)
     fn = {
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},
