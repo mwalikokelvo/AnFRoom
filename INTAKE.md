@@ -3,9 +3,15 @@
 Drop books, documents, archives, audio or images into a room, a
 task/errand, or a workflow job (Work tab → "Drop a book or
 document"). Files queue with progress, cancel and retry; text and
-metadata are previewed before anything attaches; attached files
-list under the target (paged) and their extracted text is readable
-in-app with a More button past the first page. The picker (tap /
+metadata are previewed before anything attaches (the preview
+states plainly whether the original will be kept and playable/
+viewable/downloadable); attached files list under the target
+(paged), their extracted text is readable in-app with a More
+button past the first page, audio plays in the room, images and
+CBZ pages view in the room, and every original downloads back.
+Attachments made before originals were stored are labelled
+"Metadata only — original not kept, not playable/viewable"
+until the same file is dropped again, which backfills it. The picker (tap /
 Enter on the drop zone) is the keyboard and Android route; Android
 also accepts share-sheet sends and the system file chooser.
 Attachments can be deleted by the member who attached them (or the
@@ -17,25 +23,35 @@ new dependency, parsed outside the room lock):
 - Books/documents: PDF, MOBI/AZW/AZW3/PRC (DRM-free only), EPUB,
   TXT, RTF, FB2, DOCX, ODT, HTML/HTM, Markdown — metadata,
   chapters/sections and extracted text.
-- CBZ (page inventory + dimensions) and DjVu (page metadata, plain
-  TXTa text layer when present; bzz-compressed TXTz is not decoded
-  yet and says so).
-- ZIP archives of supported documents: safe in-memory extraction,
-  per-item receipts (attached/skipped/refused with reason),
-  traversal names and encrypted entries refused per item, one
-  level of nested ZIP, 50-document cap, zip-bomb guards. Nothing
+- CBZ (page inventory + dimensions, pages viewable in-room) and
+  DjVu (page metadata, plain TXTa text layer when present;
+  bzz-compressed TXTz is not decoded yet and says so; the original
+  is downloadable — there is no built-in DjVu viewer).
+- ZIP archives of supported documents (FB2.ZIP included — it
+  is a ZIP holding an FB2): safe in-memory extraction, per-item
+  receipts (attached/skipped/refused with reason), traversal names
+  and encrypted entries refused per item, one level of nested ZIP,
+  50-document cap, a cumulative 2M-char extracted-text budget
+  across the whole archive (past it, items get an "archive text
+  cap" receipt instead of being parsed), zip-bomb guards. Nothing
   is written to the filesystem.
 - Audio MP3, M4A, M4B (chapters when tagged), OGG, Opus, WAV,
-  FLAC: title/artist/album/track/year and duration metadata.
-  Transcription is not available and is never pretended.
+  FLAC: title/artist/album/track/year and duration metadata, and
+  the original plays in the room. Transcription is not available
+  and is never pretended.
 - Images JPG, PNG, WebP: dimensions and embedded metadata
-  (EXIF/PNG text). OCR is not available; no text is claimed from
-  the image itself.
-- Intake keeps extracted text/metadata, not original bytes: audio
-  is not playable and images/comics are not viewable from the
-  attachment yet. That is the honest current boundary.
+  (EXIF/PNG text, decompression-capped), and the original views
+  in the room. OCR is not available; no text is claimed from the
+  image itself.
+- Originals are kept with the attachment, inside the same fence
+  and quotas as the extracted text: ranged base64 download
+  (`file_intake_download`, offset/limit + content type, mirroring
+  the chunked upload) and CBZ page serving (`file_intake_page`,
+  content type from the page's magic bytes). HTML-like originals
+  download as octet-stream so they never render as same-origin
+  markup. Delete and boundary-flip purge remove originals too.
 - Parked, refused by name: CBR, CB7, CHM, XPS/OXPS, LIT, PDB,
-  legacy DOC, KFX, FB2.ZIP. DRM/KFX/encrypted variants of supported
+  legacy DOC, KFX, AZW4. DRM/KFX/encrypted variants of supported
   formats are refused, never bypassed (EPUB font obfuscation alone
   is not book DRM and reads normally).
 
@@ -50,10 +66,15 @@ Limits: 25 MB per file (and per archive item), 2M extracted chars
 (the `truncated` flag says when text, sections or spine entries
 were cut), 8 intake sessions and 100 MB declared in flight per
 member, 200 attachments per target, 512 MB of originals / 100M
-extracted chars per room, zip entry/ratio and decompression caps,
+extracted chars per room and 2 GB of originals / 400M extracted
+chars across all rooms, zip entry/ratio and decompression caps
+(PNG text metadata capped at 64 KB decompressed per chunk),
 whole-document XXE refusal, script/style stripping, DOM-safe text
-rendering. Extracted intake text is not in room search, export or
-retention sweeps yet; the delete endpoint is its removal path.
+rendering. Strong magic bytes win over a wrong extension (DOCX/
+CBZ/EPUB named .zip classify by container; extensionless plain
+text reads as TXT). Extracted intake text is not in room search,
+export or retention sweeps yet; the delete endpoint is its
+removal path.
 
 Boundaries, honestly:
 
@@ -65,9 +86,12 @@ Boundaries, honestly:
   and its plaintext chunks immediately. Sessions belong to one
   member and expire in 1 h (expiry purges too).
 - Sealed decision: if a room flips to E2EE or public after files
-  were attached, its extracted plaintext and in-flight sessions are
-  purged on the next intake touch of that room (every intake route
-  refuses first, so the rows are unreadable in between).
+  were attached, its extracted plaintext, originals and in-flight
+  sessions are purged on the next intake touch of that room by
+  someone authorized for it (authorization runs before the purge:
+  an outsider's touch only refuses and deletes nothing; every
+  intake route refuses first, so the rows are unreadable in
+  between).
 - Scanned PDFs with no text layer fail honestly (no OCR here).
   MOBI HUFF/CDIC compression is not readable yet and says so.
 - Duplicates (same SHA-256, same target) attach once; the same
@@ -77,5 +101,8 @@ Boundaries, honestly:
   URIs via callback; no blanket content access), and whether the
   WebView read of a picked URI works with that guard on the target
   device is UNVERIFIED until tested there.
-- `intake.js` is in the service-worker shell, so the drop section
-  renders offline; attaching still needs the room server.
+- `intake.js` is deferred and in the service-worker shell, so the
+  drop section renders offline; attaching still needs the room
+  server. It is accounted separately from the shell budget in
+  `tests/test_speed.py` (deferred budget, measured — see
+  SPEED.md), never hidden inside it.

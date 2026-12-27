@@ -4,8 +4,9 @@ import base64, os, unittest
 
 from kevoroom import Room
 from kevoroom import intake as intake_mod
-from kevoroom.intake import (IntakeError, MAX_FILE, begin, cancel, chunk,
-                             commit, delete_file, get_file, list_files,
+from kevoroom.intake import (IntakeError, MAX_FILE, begin, cancel,
+                             cbz_page, chunk, commit, delete_file,
+                             download_original, get_file, list_files,
                              parse, preview)
 from kevoroom.prompting import GATE_TEMPLATE as GATE
 from kevoroom.server import STATIC, dispatch
@@ -603,9 +604,12 @@ class ReviewRegressions(unittest.TestCase):
         for needle in ("Retry-After", "readerMore", "reading.offset",
                        "item.target", "item.committing", "seen.delete",
                        "application/octet-stream", "file_intake_delete",
+                       "file_intake_download", "file_intake_page",
+                       "original_label", "createObjectURL",
                        "attachedMore", "sniffName"):
             self.assertIn(needle, js)
         self.assertIn("/intake.js", (STATIC / "sw.js").read_text())
+        self.assertNotIn("innerHTML", js)
 
 
 # --- expansion fixtures (synthetic, generated in-test) -----------------
@@ -922,7 +926,7 @@ class ExpansionFormats(unittest.TestCase):
                 parse(name, data)
             self.assertIn(needle, str(cm.exception), name)
         for parked in ("a.cbr", "a.cb7", "a.chm", "a.xps", "a.oxps",
-                       "a.lit", "a.pdb", "a.doc", "a.kfx", "a.fb2.zip"):
+                       "a.lit", "a.pdb", "a.doc", "a.kfx", "a.azw4"):
             with self.assertRaises(ValueError, msg=parked) as cm:
                 begin(self.r, self.owner, "room", "ops", parked, 10)
             self.assertIn("parked", str(cm.exception), parked)
@@ -943,6 +947,236 @@ class ExpansionFormats(unittest.TestCase):
                      make_docx())
         self.assertEqual(preview(self.r, self.owner, sid)["format"],
                          "docx")
+
+
+class Lane2bRegressions(unittest.TestCase):
+    """Re-review must/should-fixes: PNG bomb, purge authorization,
+    FB2.ZIP, ZIP cumulative budget, originals store+serve, cache
+    purge, cross-room cap, magic sniff, honest labelling."""
+    def setUp(self):
+        self.r = Room(":memory:")
+        k = self.r.register_agent("owner", "owner")
+        self.owner, self.token = self.r.auth(k["token"]), k["token"]
+        o = self.r.register_agent("outsider", "builder", ["read", "post"])
+        self.outsider = self.r.auth(o["token"])
+        self.r.create_room(self.owner, "ops")
+
+    def attach(self, name, data, target="ops"):
+        sid = upload(self.r, self.owner, "room", target, name, data)
+        pv = preview(self.r, self.owner, sid)
+        return pv, commit(self.r, self.owner, sid, pv["sha256"])
+
+    def counts(self):
+        files = self.r.db.execute(
+            "SELECT COUNT(*) FROM intake_files").fetchone()[0]
+        originals = self.r.db.execute(
+            "SELECT COUNT(*) FROM intake_originals").fetchone()[0]
+        return files, originals
+
+    def test_png_ztxt_and_itxt_bombs_capped(self):
+        bomb = zlib.compress(b"A" * 30_000_000)
+        png = (make_png()[:-12]
+               + _chunk(b"zTXt", b"Description\x00\x00" + bomb)
+               + _chunk(b"IEND", b""))
+        self.assertLess(len(png), 100_000)
+        r = parse("a.png", png)
+        self.assertLessEqual(len(r["metadata"]["description"]),
+                             intake_mod.MAX_PNG_TEXT)
+        self.assertLess(len(r["text"]), 100_000)
+        itxt = (make_png()[:-12]
+                + _chunk(b"iTXt", b"Description\x00\x01\x00en\x00\x00"
+                         + zlib.compress(b"B" * 5_000_000))
+                + _chunk(b"IEND", b""))
+        r = parse("a.png", itxt)
+        self.assertLessEqual(len(r["metadata"]["description"]),
+                             intake_mod.MAX_PNG_TEXT)
+        self.assertIn("B", r["metadata"]["description"])
+
+    def test_authorize_before_purge_outsider_preserves_member_purges(self):
+        _pv, out = self.attach("note.txt", b"Purge auth body text here.")
+        self.assertEqual(self.counts(), (1, 1))
+        self.r.db.execute(
+            "UPDATE rooms SET visibility='public-read' WHERE name='ops'")
+        self.r.db.commit()
+        with self.assertRaises(PermissionError):
+            list_files(self.r, self.outsider, "room", "ops")
+        self.assertEqual(self.counts(), (1, 1))  # outsider deleted nothing
+        with self.assertRaises(PermissionError):
+            list_files(self.r, self.owner, "room", "ops")
+        self.assertEqual(self.counts(), (0, 0))  # member touch purged
+        # Same for E2EE flip + original download.
+        self.r.db.execute(
+            "UPDATE rooms SET visibility='private' WHERE name='ops'")
+        self.r.db.commit()
+        _pv, out = self.attach("song.mp3", make_mp3())
+        self.r.db.execute("UPDATE rooms SET e2ee=1 WHERE name='ops'")
+        self.r.db.commit()
+        with self.assertRaises(PermissionError):
+            download_original(self.r, self.outsider, out["file_id"])
+        self.assertEqual(self.counts(), (1, 1))
+        with self.assertRaises(PermissionError):
+            download_original(self.r, self.owner, out["file_id"])
+        self.assertEqual(self.counts(), (0, 0))
+
+    def test_fb2_zip_accepted(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("book.fb2", FB2)
+        pv, out = self.attach("book.fb2.zip", buf.getvalue())
+        self.assertEqual(pv["format"], "zip")
+        self.assertIn("FB2 body", get_file(
+            self.r, self.owner, out["file_id"])["text"])
+        self.assertEqual(parse("book.fb2.zip", buf.getvalue())["format"],
+                         "zip")
+
+    def test_zip_cumulative_text_budget(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for i in range(20):
+                z.writestr(f"doc{i}.txt",
+                           f"MARKER{i} " + "x" * 300_000)
+        r = parse("many.zip", buf.getvalue())
+        self.assertLessEqual(len(r["text"]), intake_mod.MAX_TEXT)
+        self.assertIn("archive text cap", r["text"])
+        self.assertNotIn("MARKER19", r["text"])
+        self.assertTrue(r["truncated"])
+
+    def test_originals_playable_viewable_retrievable(self):
+        # Audio: label before attach, ranged download reassembles.
+        data = make_mp3()
+        pv, out = self.attach("song.mp3", data)
+        self.assertTrue(pv["has_original"])
+        self.assertIn("playable", pv["original_label"])
+        row = list_files(self.r, self.owner, "room", "ops")[0]
+        self.assertTrue(row["has_original"])
+        self.assertIn("playable", row["original_label"])
+        got, offset = b"", 0
+        while True:
+            part = download_original(self.r, self.owner, out["file_id"],
+                                     offset=offset, limit=1000)
+            self.assertEqual(part["content_type"], "audio/mpeg")
+            got += base64.b64decode(part["data"])
+            offset += len(base64.b64decode(part["data"]))
+            if not part["more"]:
+                break
+        self.assertEqual(got, data)
+        via = dispatch(self.r, self.token, "file_intake_download",
+                       {"file_id": out["file_id"], "offset": 0,
+                        "limit": 10})
+        self.assertEqual(base64.b64decode(via["data"]), data[:10])
+        with self.assertRaises(PermissionError):
+            download_original(self.r, self.outsider, out["file_id"])
+        # Image viewable, DjVu retrievable, HTML octet-stream.
+        pv, img = self.attach("pic.png", make_png())
+        self.assertIn("viewable", pv["original_label"])
+        self.assertEqual(download_original(
+            self.r, self.owner, img["file_id"])["content_type"],
+            "image/png")
+        pv, dj = self.attach("doc.djvu", make_djvu())
+        self.assertIn("downloadable", pv["original_label"])
+        self.assertEqual(download_original(
+            self.r, self.owner, dj["file_id"])["content_type"],
+            "image/vnd.djvu")
+        _pv, html = self.attach("page.html", HTML_DOC.encode())
+        self.assertEqual(download_original(
+            self.r, self.owner, html["file_id"])["content_type"],
+            "application/octet-stream")
+        # Delete removes the original too.
+        delete_file(self.r, self.owner, img["file_id"])
+        with self.assertRaises(ValueError):
+            download_original(self.r, self.owner, img["file_id"])
+        left = self.r.db.execute(
+            "SELECT COUNT(*) FROM intake_originals WHERE file_id=?",
+            (img["file_id"],)).fetchone()[0]
+        self.assertEqual(left, 0)
+
+    def test_cbz_pages_viewable_in_natural_order(self):
+        pv, out = self.attach("comic.cbz", make_cbz())
+        self.assertIn("viewable", pv["original_label"])
+        names = [cbz_page(self.r, self.owner, out["file_id"], page=i)
+                 ["filename"] for i in range(3)]
+        self.assertEqual(names, ["page1.png", "page2.png", "page10.png"])
+        first = cbz_page(self.r, self.owner, out["file_id"], page=0,
+                         limit=10)
+        self.assertEqual(first["content_type"], "image/png")
+        self.assertEqual(first["pages"], 3)
+        got, offset = b"", 0
+        while True:
+            part = cbz_page(self.r, self.owner, out["file_id"], page=0,
+                            offset=offset, limit=64)
+            chunk = base64.b64decode(part["data"])
+            got += chunk; offset += len(chunk)
+            if not part["more"]:
+                break
+        self.assertEqual(got, make_png(200, 300))
+        with self.assertRaises(PermissionError):
+            cbz_page(self.r, self.outsider, out["file_id"], page=0)
+        with self.assertRaises(ValueError):
+            cbz_page(self.r, self.owner, out["file_id"], page=99)
+
+    def test_legacy_metadata_only_label_and_backfill(self):
+        data = b"Legacy attachment body text here."
+        _pv, out = self.attach("old.txt", data)
+        self.r.db.execute("DELETE FROM intake_originals WHERE file_id=?",
+                          (out["file_id"],))
+        self.r.db.commit()
+        row = list_files(self.r, self.owner, "room", "ops")[0]
+        self.assertFalse(row["has_original"])
+        self.assertIn("Metadata only", row["original_label"])
+        self.assertIn("not playable/viewable", row["original_label"])
+        with self.assertRaises(ValueError) as cm:
+            download_original(self.r, self.owner, out["file_id"])
+        self.assertIn("metadata only", str(cm.exception))
+        _pv, again = self.attach("old.txt", data)
+        self.assertTrue(again["duplicate"])
+        self.assertTrue(again["has_original"])
+        self.assertEqual(base64.b64decode(download_original(
+            self.r, self.owner, out["file_id"])["data"]), data)
+
+    def test_cross_room_global_cap(self):
+        first = b"Global cap first body text here."
+        self.attach("a.txt", first)
+        self.r.create_room(self.owner, "ops2")
+        old = intake_mod.MAX_GLOBAL_BYTES
+        intake_mod.MAX_GLOBAL_BYTES = len(first) + 10
+        try:
+            with self.assertRaises(ValueError) as cm:
+                self.attach("b.txt", b"Global cap second body, longer.",
+                            target="ops2")
+            self.assertIn("across all rooms", str(cm.exception))
+        finally:
+            intake_mod.MAX_GLOBAL_BYTES = old
+
+    def test_parse_cache_never_outlives_purge(self):
+        sid = upload(self.r, self.owner, "room", "ops", "c.txt",
+                     b"Cache purge body text here.")
+        real = intake_mod.parse
+        def purging_parse(name, data):
+            parsed = real(name, data)
+            with self.r.lock:
+                intake_mod._purge_session(self.r, sid)
+            return parsed
+        intake_mod.parse = purging_parse
+        try:
+            with self.assertRaises(ValueError):
+                preview(self.r, self.owner, sid)
+        finally:
+            intake_mod.parse = real
+        self.assertFalse([k for k in intake_mod._PARSE_CACHE
+                          if k[0] == sid])
+
+    def test_magic_sniff_wins_over_wrong_extension(self):
+        self.assertEqual(parse("a.zip", make_docx())["format"], "docx")
+        self.assertEqual(parse("a.zip", make_cbz())["format"], "cbz")
+        self.assertEqual(parse("a.zip", make_epub())["format"], "epub")
+        self.assertEqual(parse("a.txt", make_pdf())["format"], "pdf")
+        self.assertEqual(parse("a.png", make_jpg())["format"], "jpg")
+        self.assertEqual(parse("shared", b"Plain shared text body here.")
+                         ["format"], "txt")
+        # Alias labels survive sniffing.
+        self.assertEqual(parse("book.azw3", make_mobi())["format"], "azw3")
+        self.assertEqual(parse("song.m4a", make_m4b())["format"], "m4a")
+        self.assertEqual(parse("song.m4b", make_m4b())["format"], "m4b")
 
 
 if __name__ == "__main__":

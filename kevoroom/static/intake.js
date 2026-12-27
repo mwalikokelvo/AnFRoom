@@ -8,7 +8,7 @@
   if (!root) return;
   const tokenKey = "kevoroom-owner-token";
   const ACCEPT = ".pdf,.mobi,.prc,.azw,.azw3,.txt,.text,.epub,.rtf," +
-    ".fb2,.docx,.odt,.html,.htm,.md,.markdown,.cbz,.djvu,.zip," +
+    ".fb2,.fb2.zip,.docx,.odt,.html,.htm,.md,.markdown,.cbz,.djvu,.zip," +
     ".mp3,.m4a,.m4b,.ogg,.opus,.wav,.flac,.jpg,.jpeg,.png,.webp," +
     "application/octet-stream"; // MOBI/FB2 often arrive as octet-stream
   const queue = [];       // {file,state,session,preview,error,row,...}
@@ -66,7 +66,7 @@
     "Drop books, documents, archives, audio or images here, or " +
     "press Enter to pick files");
   drop.append(el("p", "Drop books · documents · archives · audio · images here"),
-              el("p", "PDF MOBI/AZW3 EPUB TXT RTF FB2 DOCX ODT HTML " +
+              el("p", "PDF MOBI/AZW3 EPUB TXT RTF FB2/FB2.ZIP DOCX ODT HTML " +
                       "Markdown CBZ DjVu ZIP · MP3 M4A/M4B OGG Opus " +
                       "WAV FLAC · JPG PNG WebP", "meta"),
               el("p", "or tap / press Enter to pick files. Text and " +
@@ -122,6 +122,81 @@
     return btoa(s);
   }
 
+  function unb64(str) {
+    const bin = atob(str), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  async function fetchRanged(method, args, size) {
+    // Ranged base64 download mirroring the chunked upload; the
+    // assembled Blob never needs a token-bearing URL.
+    const parts = []; let offset = 0, meta = null;
+    while (size == null || offset < size) {
+      const got = await api(method,
+        {...args, offset, limit: 1048576});
+      meta = got;
+      const bytes = unb64(got.data);
+      if (!bytes.length) break;
+      parts.push(bytes); offset += bytes.length;
+      if (!got.more) break;
+    }
+    return {meta, blob: new Blob(parts,
+      {type: meta ? meta.content_type : "application/octet-stream"})};
+  }
+  function blobUrl(box, blob) {
+    if (box._url) URL.revokeObjectURL(box._url);
+    box._url = URL.createObjectURL(blob);
+    return box._url;
+  }
+  async function showOriginal(f, box) {
+    box.replaceChildren(el("p", "Loading original\u2026", "meta"));
+    try {
+      const {meta, blob} = await fetchRanged(
+        "file_intake_download", {file_id: f.id}, f.size);
+      const url = blobUrl(box, blob);
+      box.replaceChildren();
+      const ctype = meta.content_type || "";
+      if (ctype.startsWith("audio/")) {
+        const audio = document.createElement("audio");
+        audio.controls = true; audio.preload = "metadata";
+        audio.src = url; audio.style.width = "100%";
+        audio.setAttribute("aria-label", "Play " + f.filename);
+        box.append(audio);
+      } else if (ctype.startsWith("image/") && f.format !== "djvu") {
+        const img = document.createElement("img");
+        img.src = url; img.alt = f.filename;
+        img.style.maxWidth = "100%";
+        box.append(img);
+      }
+      const dl = el("a", "Download original", "meta");
+      dl.href = url; dl.download = f.filename;
+      box.append(dl);
+    } catch (e) { box.replaceChildren(el("p", e.message, "meta")); }
+  }
+  async function showCbzPage(f, box, page) {
+    box.replaceChildren(el("p", "Loading page\u2026", "meta"));
+    try {
+      const {meta, blob} = await fetchRanged(
+        "file_intake_page", {file_id: f.id, page}, null);
+      const url = blobUrl(box, blob);
+      box.replaceChildren();
+      const img = document.createElement("img");
+      img.src = url; img.style.maxWidth = "100%";
+      img.alt = f.filename + " page " + (meta.page + 1);
+      const nav = el("div", "", "row");
+      const prev = el("button", "Previous page", "ghost");
+      prev.type = "button"; prev.disabled = meta.page <= 0;
+      prev.onclick = () => showCbzPage(f, box, meta.page - 1);
+      const next = el("button", "Next page", "ghost");
+      next.type = "button"; next.disabled = meta.page + 1 >= meta.pages;
+      next.onclick = () => showCbzPage(f, box, meta.page + 1);
+      nav.append(prev, el("span",
+        "Page " + (meta.page + 1) + " of " + meta.pages +
+        " \u00b7 " + meta.filename, "meta"), next);
+      box.append(img, nav);
+    } catch (e) { box.replaceChildren(el("p", e.message, "meta")); }
+  }
+
   function render(item) {
     item.row.replaceChildren();
     const head = el("div", "", "row");
@@ -143,6 +218,8 @@
         p.format.toUpperCase() + " · " + p.chars + " chars" +
         (p.truncated ? " (truncated at cap)" : "") +
         (meta ? " · " + meta : ""), "meta"));
+      if (p.original_label)
+        item.row.append(el("p", p.original_label, "meta"));
       if (p.sections && p.sections.length)
         item.row.append(el("p", "Sections: " + p.sections
           .map((s) => s.title || "(untitled)").join(" · "), "meta"));
@@ -330,6 +407,9 @@
                  el("p", f.format.toUpperCase() + " · " + f.filename +
                          " · " + f.chars + " chars" +
                          (f.truncated ? " (truncated at cap)" : ""), "meta"));
+      if (f.original_label)
+        row.append(el("p", f.original_label, "meta"));
+      const mediaBox = el("div", "", "intake-media");
       const read = el("button", "Read extracted text", "secondary");
       read.type = "button";
       read.onclick = async () => {
@@ -354,8 +434,21 @@
         } catch (e) { say(e.message); }
       };
       const actions = el("div", "", "row");
+      if (f.has_original) {
+        const isAudio = ["mp3", "m4a", "m4b", "ogg", "opus", "wav",
+                         "flac"].includes(f.format);
+        const isImage = ["jpg", "png", "webp"].includes(f.format);
+        const open = el("button",
+          isAudio ? "Play" : isImage ? "View"
+            : f.format === "cbz" ? "View pages"
+            : "Download original", "secondary");
+        open.type = "button";
+        open.onclick = () => f.format === "cbz"
+          ? showCbzPage(f, mediaBox, 0) : showOriginal(f, mediaBox);
+        actions.append(open);
+      }
       actions.append(read, del);
-      row.append(actions); attached.append(row);
+      row.append(actions, mediaBox); attached.append(row);
     }
   }
   attachedMore.onclick = () => loadAttached(true);

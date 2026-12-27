@@ -4,7 +4,10 @@ Stdlib only, original parsers (no new dependency, no copied code).
 Files arrive as base64 chunks over the existing JSON API, so the
 HTTP surface stays JSON-only (multipart/unknown routes still
 refused, pinned by tests/test_import_security.py). Extracted text
-is stored only in private, non-E2EE rooms: an E2EE room stores
+and the original bytes are stored only in private, non-E2EE rooms:
+audio plays, images/CBZ pages view, and every original downloads
+back in ranged base64 chunks (offset/limit) with its content type,
+all behind the same membership/boundary fence. An E2EE room stores
 ciphertext only and this server never holds the room key, so
 plaintext intake into one is refused honestly instead of leaking.
 Public rooms are refused the same way workflow jobs are.
@@ -31,6 +34,42 @@ MAX_INFLIGHT_BYTES = 100 * 1024 * 1024   # declared, per actor
 MAX_FILES_PER_TARGET = 200
 MAX_ROOM_BYTES = 512 * 1024 * 1024       # committed originals, per room
 MAX_ROOM_TEXT = 100_000_000              # committed extracted chars, per room
+MAX_GLOBAL_BYTES = 2 * 1024 * 1024 * 1024  # committed originals, all rooms
+MAX_GLOBAL_TEXT = 400_000_000            # committed extracted chars, all rooms
+MAX_PNG_TEXT = 64 * 1024                 # per PNG text chunk, decompressed
+AUDIO_FORMATS = ("mp3", "m4a", "m4b", "ogg", "opus", "wav", "flac")
+IMAGE_FORMATS = ("jpg", "png", "webp")
+CONTENT_TYPES = {
+    "mp3": "audio/mpeg", "m4a": "audio/mp4", "m4b": "audio/mp4",
+    "ogg": "audio/ogg", "opus": "audio/opus", "wav": "audio/wav",
+    "flac": "audio/flac", "jpg": "image/jpeg", "png": "image/png",
+    "webp": "image/webp", "djvu": "image/vnd.djvu",
+    "cbz": "application/vnd.comicbook+zip", "pdf": "application/pdf",
+    "epub": "application/epub+zip", "zip": "application/zip",
+    "txt": "text/plain; charset=utf-8",
+    # html/md/docx/odt/mobi/rtf/fb2 download as octet-stream: an
+    # original must never render as same-origin markup when opened.
+}
+
+
+def _content_type(fmt):
+    return CONTENT_TYPES.get(fmt, "application/octet-stream")
+
+
+def _original_label(fmt, kept, preview=False):
+    """Honest labelling, shown before Attach and on the attached row."""
+    if not kept:
+        return ("Metadata only \u2014 original not kept, not "
+                "playable/viewable")
+    verb = "will be kept" if preview else "kept"
+    if fmt in AUDIO_FORMATS:
+        return f"Original {verb} \u2014 playable in this room"
+    if fmt in IMAGE_FORMATS or fmt == "cbz":
+        return f"Original {verb} \u2014 viewable in this room"
+    if fmt == "djvu":
+        return (f"Original {verb} \u2014 downloadable "
+                "(no built-in DjVu viewer)")
+    return f"Original {verb} \u2014 downloadable from this room"
 _PARSE_CACHE = {}  # (session_id, sha256) -> parsed; bounded, preview->commit
 FORMATS = ("pdf", "mobi", "azw3", "txt", "epub", "rtf", "fb2",
            "docx", "odt", "html", "md", "cbz", "djvu", "zip",
@@ -80,23 +119,12 @@ def _result(fmt, metadata, sections, cut=False):
 
 
 PARKED = (".cbr", ".cb7", ".chm", ".xps", ".oxps", ".lit", ".pdb",
-          ".doc", ".kfx", ".fb2.zip", ".azw4")
+          ".doc", ".kfx", ".azw4")  # .fb2.zip is a ZIP of FB2: supported
 
-def detect(filename, data):
-    name = (filename or "").lower()
-    for ext in PARKED:
-        if name.endswith(ext):
-            raise IntakeError(
-                f"{ext} is not supported yet (parked); convert to "
-                "EPUB/PDF/DOCX or drop the original supported format")
-    for ext, fmt in _EXT.items():
-        if name.endswith(ext):
-            return fmt
-    if not data:
-        raise IntakeError(
-            "unsupported file type; drop PDF, MOBI/AZW3, EPUB, TXT, "
-            "RTF, FB2, DOCX, ODT, HTML, Markdown, CBZ, DjVu, ZIP, "
-            "MP3/M4A/M4B/OGG/Opus/WAV/FLAC or JPG/PNG/WebP")
+def _magic_fmt(data, ext_fmt=None):
+    """Strong magic bytes win over a wrong/missing extension (DOCX or
+    CBZ named .zip, PDF named .txt). Aliases keep their label: an
+    .azw3 stays azw3, an .m4a with an M4B brand stays m4a."""
     if data[:5] == b"%PDF-":
         return "pdf"
     if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
@@ -107,7 +135,7 @@ def detect(filename, data):
     if data[:5] == b"{\\rtf":
         return "rtf"
     if data[60:68] == b"BOOKMOBI":
-        return "mobi"
+        return ext_fmt if ext_fmt in ("mobi", "azw3") else "mobi"
     if data[:8] == b"AT&TFORM":
         return "djvu"
     if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3",
@@ -116,23 +144,59 @@ def detect(filename, data):
     if data[:4] == b"fLaC":
         return "flac"
     if data[:4] == b"OggS":
+        if ext_fmt in ("ogg", "opus"):
+            return ext_fmt
         return "opus" if b"OpusHead" in data[:4096] else "ogg"
     if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
         return "wav"
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
     if len(data) >= 12 and data[4:8] == b"ftyp":
+        if ext_fmt in ("m4a", "m4b"):
+            return ext_fmt
         brand = data[8:12]
         return "m4b" if brand in (b"M4B ", b"M4P ") else "m4a"
     if data[:3] == b"\xff\xd8\xff":
         return "jpg"
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return "png"
+    return None
+
+
+def detect(filename, data):
+    name = (filename or "").lower()
+    for ext in PARKED:
+        if name.endswith(ext):
+            raise IntakeError(
+                f"{ext} is not supported yet (parked); convert to "
+                "EPUB/PDF/DOCX or drop the original supported format")
+    ext_fmt = next((fmt for ext, fmt in _EXT.items()
+                    if name.endswith(ext)), None)
+    if not data:
+        if ext_fmt:
+            return ext_fmt
+        raise IntakeError(
+            "unsupported file type; drop PDF, MOBI/AZW3, EPUB, TXT, "
+            "RTF, FB2, DOCX, ODT, HTML, Markdown, CBZ, DjVu, ZIP, "
+            "MP3/M4A/M4B/OGG/Opus/WAV/FLAC or JPG/PNG/WebP")
+    magic = _magic_fmt(bytes(data), ext_fmt)
+    if magic:
+        return magic
+    if ext_fmt:
+        return ext_fmt
     head = data[:4096].decode("utf-8", "replace").lstrip().lower()
     if head.startswith(("<!doctype html", "<html")):
         return "html"
     if "fictionbook" in head:
         return "fb2"
+    # Extensionless plain text (share-sheet TXT/Markdown) reads as TXT.
+    if "." not in name.rsplit("/", 1)[-1]:
+        sample = bytes(data[:8192])
+        printable = sum(1 for b in sample
+                        if b in (9, 10, 13) or b >= 32)
+        if sample and b"\x00" not in sample \
+                and printable / len(sample) > 0.95:
+            return "txt"
     raise IntakeError(
         "unsupported file type; drop PDF, MOBI/AZW3, EPUB, TXT, RTF, "
         "FB2, DOCX, ODT, HTML, Markdown, CBZ, DjVu, ZIP, "
@@ -158,6 +222,7 @@ def _detect_zip_kind(data):
     if docs and len(imgs) == len(docs):
         return "cbz"
     return "zip"
+
 
 
 _IMG_EXT_SNIFF = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
@@ -1034,27 +1099,46 @@ def _image_dims(data):
 
 
 def _png_text(data):
-    meta, i = {}, 8
-    while i + 12 <= len(data):
+    """PNG text metadata, hard-capped: decompressobj with an output
+    cap (zlib.decompress(bufsize=) is not a cap -- a 29 KB PNG once
+    expanded to 30M chars). Per-chunk, per-entry and total caps."""
+    meta, i, total = {}, 8, 0
+    while i + 12 <= len(data) and len(meta) < 32 \
+            and total < 2 * MAX_PNG_TEXT:
         size = struct.unpack(">I", data[i:i + 4])[0]
         kind = data[i + 4:i + 8]
-        body = data[i + 8:i + 8 + min(size, 1 << 20)]
+        body = data[i + 8:i + 8 + min(size, MAX_PNG_TEXT + 512)]
+        key = value = None
         if kind == b"tEXt" and b"\x00" in body:
             k, v = body.split(b"\x00", 1)
-            meta[k.decode("latin1").lower()] = v.decode("latin1")
+            key, value = k, v[:MAX_PNG_TEXT].decode("latin1", "replace")
         elif kind == b"zTXt" and b"\x00" in body:
             k, rest = body.split(b"\x00", 1)
-            try:
-                meta[k.decode("latin1").lower()] = zlib.decompress(
-                    rest[1:], bufsize=65536).decode("latin1", "replace")
-            except zlib.error:
-                pass
+            if rest and rest[0] == 0:  # compression method 0 = zlib
+                try:
+                    raw = zlib.decompressobj().decompress(
+                        rest[1:], MAX_PNG_TEXT)
+                    key, value = k, raw.decode("latin1", "replace")
+                except zlib.error:
+                    pass
         elif kind == b"iTXt" and b"\x00" in body:
             k, rest = body.split(b"\x00", 1)
-            parts = rest[2:].split(b"\x00", 2)
-            if len(parts) == 3:
-                meta[k.decode("latin1").lower()] = \
-                    parts[2].decode("utf-8", "replace")
+            # rest: compression flag, method, language\0, translated\0, text
+            if len(rest) >= 2:
+                parts = rest[2:].split(b"\x00", 2)
+                if len(parts) == 3:
+                    raw = parts[2]
+                    if rest[0]:  # compressed iTXt: same output cap
+                        try:
+                            raw = zlib.decompressobj().decompress(
+                                raw, MAX_PNG_TEXT)
+                        except zlib.error:
+                            raw = b""
+                    key, value = k, raw[:MAX_PNG_TEXT].decode(
+                        "utf-8", "replace")
+        if key is not None and value:
+            meta[key[:128].decode("latin1", "replace").lower()] = value
+            total += len(value)
         if kind == b"IEND" or size > len(data):
             break
         i += 12 + size
@@ -1123,16 +1207,13 @@ def parse_image(data, fmt):
             lines.append(f"{key.capitalize()}: {meta[key]}")
     lines.append("OCR is not available in this app, so no text was "
                  "extracted from the image itself; dimensions and "
-                 "embedded metadata are attached as the preview. "
-                 "Intake keeps extracted text/metadata, not the "
-                 "original image bytes.")
+                 "embedded metadata are the preview.")
     return _result(fmt, _meta(**meta),
                    [{"title": "", "text": "\n".join(lines)}])
 
 
 _IMG_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
-def parse_cbz(data):
-    zf = _zip_guarded(data, "CBZ")
+def _cbz_pages(zf):
     pages = [i for i in zf.infolist()
              if not i.is_dir()
              and i.filename.lower().endswith(_IMG_EXT)
@@ -1141,6 +1222,12 @@ def parse_cbz(data):
         return [int(t) if t.isdigit() else t.lower()
                 for t in re.split(r"(\d+)", name)]
     pages.sort(key=lambda i: natural(i.filename))
+    return pages
+
+
+def parse_cbz(data):
+    zf = _zip_guarded(data, "CBZ")
+    pages = _cbz_pages(zf)
     if not pages:
         raise IntakeError("CBZ has no page images")
     lines, kinds, first = [], set(), ""
@@ -1157,9 +1244,10 @@ def parse_cbz(data):
     meta = {"pages": str(len(pages)), "page_formats": ", ".join(
         sorted(kinds)), "first_page": first,
         "ocr": "not available; page inventory only"}
-    text = (f"CBZ comic, {len(pages)} pages. Intake keeps the page "
-            "inventory and metadata, not the page images; OCR is not "
-            "available in this app.\n\n" + "\n".join(lines))
+    text = (f"CBZ comic, {len(pages)} pages. OCR is not available "
+            "in this app; the page inventory is the preview and the "
+            "pages themselves view in the room.\n\n"
+            + "\n".join(lines))
     return _result("cbz", _meta(**meta),
                    [{"title": "Pages", "text": text}],
                    cut=len(pages) > MAX_SECTIONS)
@@ -1213,13 +1301,11 @@ def parse_djvu(data):
                                           if t.strip())}]
     else:
         note = ("Its text layer is bzz-compressed (TXTz), which this "
-                "app cannot decode yet, so only metadata is attached."
+                "app cannot decode yet, so no text was extracted."
                 if compressed_text else
-                "No plain text layer (TXTa) was found, so only "
-                "metadata is attached; OCR is not available.")
-        sections = [{"title": "", "text": head + " " + note +
-                     " Intake keeps extracted text/metadata, not "
-                     "the original page images."}]
+                "No plain text layer (TXTa) was found, so no text "
+                "was extracted; OCR is not available.")
+        sections = [{"title": "", "text": head + " " + note}]
     return _result("djvu", _meta(**meta), sections)
 
 
@@ -1241,8 +1327,7 @@ def _audio_result(fmt, meta, chapters=None):
             lines.append(f"{key.capitalize()}: {meta[key]}")
     lines.append("Transcription is not available in this app; "
                  "metadata" + (" and chapters" if chapters else "")
-                 + " are attached as the preview. Intake keeps "
-                 "extracted text/metadata, not the original audio.")
+                 + " are the preview.")
     sections = [{"title": "", "text": "\n".join(lines)}]
     if chapters:
         sections.append({"title": "Chapters", "text": "\n".join(
@@ -1534,10 +1619,15 @@ def parse_flac(data):
 # --- ZIP archive of documents ------------------------------------------
 MAX_ARCHIVE_DOCS = 50
 def parse_zip_archive(data, depth=0, budget=None):
-    budget = budget if budget is not None else {"docs": 0}
+    # Cumulative extracted-char budget across the whole archive
+    # (nested included): past MAX_TEXT, items get a cap receipt
+    # instead of being parsed/retained -- 50 docs x 2M chars once
+    # held ~100M chars and parsed for tens of seconds.
+    budget = budget if budget is not None else {"docs": 0, "chars": 0}
     zf = _zip_guarded(data, "ZIP archive", allow_encrypted=True)
     receipts, sections = [], []
     readable = 0
+    capped = False
     for info in zf.infolist():
         name = info.filename
         if info.is_dir() or "__MACOSX" in name:
@@ -1563,6 +1653,11 @@ def parse_zip_archive(data, depth=0, budget=None):
             receipts.append(f"{base}: skipped (archive document cap "
                             f"{MAX_ARCHIVE_DOCS} reached)")
             continue
+        if budget["chars"] >= MAX_TEXT:
+            capped = True
+            receipts.append(f"{base}: skipped (archive text cap "
+                            f"{MAX_TEXT} chars reached)")
+            continue
         try:
             raw = _zip_read(zf, name, MAX_FILE)
             if ext == ".zip":
@@ -1579,11 +1674,21 @@ def parse_zip_archive(data, depth=0, budget=None):
             receipts.append(f"{base}: refused ({e})")
             continue
         readable += 1
+        if ext == ".zip":
+            # Nested docs already charged the shared budget.
+            retained, cut_here = inner["text"], inner["truncated"]
+        else:
+            remaining = MAX_TEXT - budget["chars"]
+            retained = inner["text"][:remaining]
+            cut_here = len(retained) < len(inner["text"])
+            budget["chars"] += len(retained)
+            capped = capped or cut_here
         receipts.append(
             f"{base}: attached ({inner['format'].upper()}, "
-            f"{inner['chars']} chars"
-            + (", truncated" if inner["truncated"] else "") + ")")
-        sections.append({"title": base, "text": inner["text"]})
+            f"{len(retained)} chars"
+            + (", truncated (archive text cap)" if cut_here
+               else ", truncated" if inner["truncated"] else "") + ")")
+        sections.append({"title": base, "text": retained})
     if not readable:
         raise IntakeError(
             "ZIP archive has no readable supported documents"
@@ -1593,7 +1698,7 @@ def parse_zip_archive(data, depth=0, budget=None):
     all_sections = [{"title": "Archive contents",
                      "text": "\n".join(receipts)}] + sections
     return _result("zip", _meta(**meta), all_sections,
-                   cut=len(sections) >= MAX_SECTIONS)
+                   cut=capped or len(sections) >= MAX_SECTIONS)
 
 
 PARSERS = {"txt": parse_txt, "rtf": parse_rtf, "fb2": parse_fb2,
@@ -1642,6 +1747,8 @@ def _ensure(room):
     CREATE TABLE IF NOT EXISTS intake_chunks(
       session_id TEXT, idx INTEGER, data BLOB,
       PRIMARY KEY(session_id, idx));
+    CREATE TABLE IF NOT EXISTS intake_originals(
+      file_id TEXT PRIMARY KEY, data BLOB);
     """)
     room.db.commit()
 
@@ -1693,6 +1800,9 @@ def purge_room_plaintext(room, room_id):
             del _PARSE_CACHE[key]
     room.db.execute("DELETE FROM intake_sessions WHERE room_id=?",
                     (room_id,))
+    room.db.execute(
+        "DELETE FROM intake_originals WHERE file_id IN "
+        "(SELECT id FROM intake_files WHERE room_id=?)", (room_id,))
     room.db.execute("DELETE FROM intake_files WHERE room_id=?",
                     (room_id,))
     room.db.commit()
@@ -1721,6 +1831,11 @@ def _target_room(room, actor, target_kind, target_id):
         rm = room._room(row["room_id"])
     else:
         raise ValueError("target must be room, task or workflow")
+    # Authorize BEFORE any purge: a flipped room's plaintext is
+    # purged only on touch by someone authorized for that room.
+    # An outsider's touch refuses and deletes nothing.
+    room._require_active(actor, rm)
+    room._require_member(actor, rm, write=True)
     if rm["visibility"].startswith("public") or rm["e2ee"]:
         purge_room_plaintext(room, rm["id"])
     room._require_not_public(rm, "file intake")
@@ -1730,8 +1845,6 @@ def _target_room(room, actor, target_kind, target_id):
             "server never holds the room key, so intake is refused "
             "here rather than leaking plaintext; drop it in a "
             "private non-encrypted room instead")
-    room._require_active(actor, rm)
-    room._require_member(actor, rm, write=True)
     return rm
 
 
@@ -1883,14 +1996,21 @@ def _stage(room, actor, session_id):
         return s, data, hashlib.sha256(data).hexdigest()
 
 
-def _parse_staged(s, data, sha):
+def _parse_staged(room, s, data, sha):
     cached = _PARSE_CACHE.get((s["id"], sha))
     if cached is not None:
         return cached
     parsed = parse(s["filename"], data)  # outside room.lock
-    if len(_PARSE_CACHE) >= 4:
-        _PARSE_CACHE.clear()
-    _PARSE_CACHE[(s["id"], sha)] = parsed
+    # A fence purge during the unlocked parse must not be undone by
+    # re-caching plaintext for the dead session.
+    with room.lock:
+        alive = room.db.execute(
+            "SELECT 1 FROM intake_sessions WHERE id=?",
+            (s["id"],)).fetchone()
+        if alive:
+            if len(_PARSE_CACHE) >= 4:
+                _PARSE_CACHE.clear()
+            _PARSE_CACHE[(s["id"], sha)] = parsed
     return parsed
 
 
@@ -1911,13 +2031,17 @@ def preview(room, actor, session_id):
     _str_arg(session_id, "session_id", 128)
     s, data, sha = _stage(room, actor, session_id)
     try:
-        parsed = _parse_staged(s, data, sha)
+        parsed = _parse_staged(room, s, data, sha)
     except IntakeError:
         with room.lock:
             _purge_session(room, session_id)
         raise
     _restage(room, actor, session_id, sha)
     return {"filename": s["filename"], "size": s["size"], "sha256": sha,
+            "has_original": True,
+            "content_type": _content_type(parsed["format"]),
+            "original_label": _original_label(
+                parsed["format"], True, preview=True),
             **{k: parsed[k] for k in
                ("format", "metadata", "sections", "chars",
                 "truncated", "preview")}}
@@ -1933,7 +2057,7 @@ def commit(room, actor, session_id, sha256_expected=""):
     if sha256_expected and sha256_expected != sha:
         raise ValueError("file changed since preview; preview again")
     try:
-        parsed = _parse_staged(s, data, sha)
+        parsed = _parse_staged(room, s, data, sha)
     except IntakeError:
         with room.lock:
             _purge_session(room, session_id)
@@ -1951,14 +2075,26 @@ def commit(room, actor, session_id, sha256_expected=""):
             "target_kind=? AND target_id=? AND sha256=?",
             (rm["id"], s["target_kind"], s["target_id"], sha)).fetchone()
         if existing:
+            # Backfill the original for a pre-originals attachment;
+            # its size already counts against every quota.
+            room.db.execute(
+                "INSERT OR IGNORE INTO intake_originals VALUES(?,?)",
+                (existing[0], data2))
+            room.db.commit()
             _purge_session(room, session_id)
             return {"file_id": existing[0], "duplicate": True,
                     "filename": s["filename"], "format": parsed["format"],
-                    "chars": parsed["chars"]}
-        files, room_bytes, room_text = room.db.execute(
+                    "chars": parsed["chars"], "has_original": True,
+                    "content_type": _content_type(parsed["format"]),
+                    "original_label": _original_label(
+                        parsed["format"], True)}
+        files, room_bytes, room_text, global_bytes, global_text = \
+            room.db.execute(
             "SELECT (SELECT COUNT(*) FROM intake_files WHERE room_id=? "
             "AND target_kind=? AND target_id=?), "
-            "COALESCE(SUM(size),0), COALESCE(SUM(chars),0) "
+            "COALESCE(SUM(size),0), COALESCE(SUM(chars),0), "
+            "(SELECT COALESCE(SUM(size),0) FROM intake_files), "
+            "(SELECT COALESCE(SUM(chars),0) FROM intake_files) "
             "FROM intake_files WHERE room_id=?",
             (rm["id"], s["target_kind"], s["target_id"], rm["id"])).fetchone()
         if files >= MAX_FILES_PER_TARGET:
@@ -1970,6 +2106,11 @@ def commit(room, actor, session_id, sha256_expected=""):
             raise ValueError(
                 "room attachment storage quota reached; "
                 "delete an attachment first")
+        if global_bytes + s["size"] > MAX_GLOBAL_BYTES \
+                or global_text + parsed["chars"] > MAX_GLOBAL_TEXT:
+            raise ValueError(
+                "attachment storage quota across all rooms reached; "
+                "delete an attachment first")
         fid = uuid.uuid4().hex[:16]
         room.db.execute(
             "INSERT INTO intake_files VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -1978,6 +2119,8 @@ def commit(room, actor, session_id, sha256_expected=""):
              json.dumps(parsed["metadata"]), json.dumps(parsed["sections"]),
              parsed["text"], parsed["chars"], 1 if parsed["truncated"] else 0,
              actor["id"], int(time.time())))
+        room.db.execute("INSERT INTO intake_originals VALUES(?,?)",
+                        (fid, data2))
         room.db.commit()
         _purge_session(room, session_id)
         from .core import _scan
@@ -1995,7 +2138,10 @@ def commit(room, actor, session_id, sha256_expected=""):
         return {"file_id": fid, "duplicate": False,
                 "filename": s["filename"], "format": parsed["format"],
                 "metadata": parsed["metadata"], "chars": parsed["chars"],
-                "truncated": parsed["truncated"]}
+                "truncated": parsed["truncated"], "has_original": True,
+                "content_type": _content_type(parsed["format"]),
+                "original_label": _original_label(
+                    parsed["format"], True)}
 
 
 def list_files(room, actor, target_kind, target_id, limit=100, offset=0):
@@ -2009,13 +2155,21 @@ def list_files(room, actor, target_kind, target_id, limit=100, offset=0):
         tid = rm["id"] if target_kind == "room" else target_id
         rows = room.db.execute(
             "SELECT id,filename,format,sha256,size,metadata,sections,"
-            "chars,truncated,created_by,created FROM intake_files "
+            "chars,truncated,created_by,created,"
+            "EXISTS(SELECT 1 FROM intake_originals o "
+            "WHERE o.file_id=intake_files.id) AS has_original "
+            "FROM intake_files "
             "WHERE room_id=? AND target_kind=? AND target_id=? "
             "ORDER BY created DESC, id DESC LIMIT ? OFFSET ?",
             (rm["id"], target_kind, tid, limit, offset)).fetchall()
         return [{**dict(r), "metadata": json.loads(r["metadata"]),
                  "sections": json.loads(r["sections"]),
-                 "truncated": bool(r["truncated"])} for r in rows]
+                 "truncated": bool(r["truncated"]),
+                 "has_original": bool(r["has_original"]),
+                 "content_type": _content_type(r["format"]),
+                 "original_label": _original_label(
+                     r["format"], bool(r["has_original"]))}
+                for r in rows]
 
 
 def get_file(room, actor, file_id, offset=0, limit=20000):
@@ -2030,12 +2184,19 @@ def get_file(room, actor, file_id, offset=0, limit=20000):
             raise ValueError("unknown intake file")
         f = dict(row)
         _target_room(room, actor, f["target_kind"], f["target_id"])
+        kept = bool(room.db.execute(
+            "SELECT 1 FROM intake_originals WHERE file_id=?",
+            (file_id,)).fetchone())
         offset = max(0, offset)
         limit = max(1, min(limit, 100_000))
         return {"file_id": f["id"], "filename": f["filename"],
                 "format": f["format"], "metadata": json.loads(f["metadata"]),
                 "sections": json.loads(f["sections"]),
                 "chars": f["chars"], "truncated": bool(f["truncated"]),
+                "has_original": kept,
+                "content_type": _content_type(f["format"]),
+                "original_label": _original_label(f["format"], kept),
+                "size": f["size"],
                 "offset": offset,
                 "text": f["text"][offset:offset + limit],
                 "more": offset + limit < len(f["text"])}
@@ -2057,7 +2218,96 @@ def delete_file(room, actor, file_id):
             raise PermissionError(
                 "only the member who attached it (or the owner) "
                 "can delete this attachment")
+        room.db.execute("DELETE FROM intake_originals WHERE file_id=?",
+                        (file_id,))
         room.db.execute("DELETE FROM intake_files WHERE id=?", (file_id,))
         room.db.commit()
         room._audit(actor["id"], "intake_delete", f["filename"])
         return {"ok": True, "file_id": file_id}
+
+
+def _file_row(room, actor, file_id):
+    """Load + authorize one attachment. Caller holds room.lock.
+    Boundary flip: member touch purges (originals included) and
+    refuses; outsider touch only refuses."""
+    _ensure(room)
+    row = room.db.execute("SELECT * FROM intake_files WHERE id=?",
+                          (file_id,)).fetchone()
+    if not row:
+        raise ValueError("unknown intake file")
+    f = dict(row)
+    _target_room(room, actor, f["target_kind"], f["target_id"])
+    return f
+
+
+def download_original(room, actor, file_id, offset=0, limit=CHUNK):
+    """Ranged original download: base64 chunk at offset/limit with
+    content type, mirroring the chunked upload so the HTTP surface
+    stays JSON-only and no token rides a URL. Same fence as read."""
+    _str_arg(file_id, "file_id", 128)
+    _int_arg(offset, "offset")
+    _int_arg(limit, "limit")
+    offset = max(0, offset)
+    limit = max(1, min(limit, 4 * CHUNK))
+    with room.lock:
+        f = _file_row(room, actor, file_id)
+        row = room.db.execute(
+            "SELECT length(data), substr(data, ?, ?) "
+            "FROM intake_originals WHERE file_id=?",
+            (offset + 1, limit, file_id)).fetchone()
+        if not row:
+            raise ValueError(
+                "metadata only \u2014 the original was not kept for "
+                "this attachment (attached before originals were "
+                "stored); drop the file again to keep it")
+        size, data = row[0], bytes(row[1] or b"")
+        return {"file_id": f["id"], "filename": f["filename"],
+                "format": f["format"],
+                "content_type": _content_type(f["format"]),
+                "size": size, "offset": offset,
+                "data": base64.b64encode(data).decode(),
+                "more": offset + len(data) < size}
+
+
+def cbz_page(room, actor, file_id, page=0, offset=0, limit=CHUNK):
+    """One CBZ page image, ranged base64 like download_original.
+    Content type comes from the page's magic bytes, never its name,
+    so a misnamed page cannot render as markup."""
+    _str_arg(file_id, "file_id", 128)
+    _int_arg(page, "page")
+    _int_arg(offset, "offset")
+    _int_arg(limit, "limit")
+    offset = max(0, offset)
+    limit = max(1, min(limit, 4 * CHUNK))
+    with room.lock:
+        f = _file_row(room, actor, file_id)
+        if f["format"] != "cbz":
+            raise ValueError("not a CBZ attachment")
+        row = room.db.execute(
+            "SELECT data FROM intake_originals WHERE file_id=?",
+            (file_id,)).fetchone()
+        if not row:
+            raise ValueError(
+                "metadata only \u2014 the original was not kept for "
+                "this attachment; drop the file again to view pages")
+        data = bytes(row[0])
+    zf = _zip_guarded(data, "CBZ")
+    pages = _cbz_pages(zf)
+    if not 0 <= page < len(pages):
+        raise ValueError("page out of range")
+    info = pages[page]
+    raw = _zip_read(zf, info.filename, MAX_FILE)
+    kind, w, h = _image_dims(raw)
+    ctype = {"jpg": "image/jpeg", "png": "image/png",
+             "webp": "image/webp", "gif": "image/gif",
+             "bmp": "image/bmp"}.get(kind)
+    if not ctype or not w or not h:
+        raise ValueError("page image is corrupt or unsupported")
+    chunk = raw[offset:offset + limit]
+    with room.lock:
+        _file_row(room, actor, file_id)  # fence held through extraction
+    return {"file_id": f["id"], "page": page, "pages": len(pages),
+            "filename": info.filename.rsplit("/", 1)[-1],
+            "content_type": ctype, "size": len(raw), "offset": offset,
+            "data": base64.b64encode(chunk).decode(),
+            "more": offset + len(chunk) < len(raw)}
