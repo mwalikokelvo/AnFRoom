@@ -60,11 +60,18 @@ def main(argv=None):
     parser.add_argument("--data-dir", default=None)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--version", action="store_true")
+    parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args(argv)
 
     from kevoroom import __version__
     if args.version:
         print("Kevo Room %s" % __version__)
+        return 0
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be 1..65535")
+    if args.self_check:
+        import cryptography  # desktop E2EE crypto must be bundled
+        print("self-check ok: cryptography %s" % cryptography.__version__)
         return 0
 
     folder = Path(args.data_dir) if args.data_dir else data_dir()
@@ -82,7 +89,7 @@ def main(argv=None):
         return 1
     url = "http://127.0.0.1:%d/" % port
     print("Kevo Room %s is running at %s" % (__version__, url))
-    print("Data folder: %s" % folder)
+    print("Data folder: %s" % Path(db_path).parent)
     print("First run: register the owner in the page, keep the token safe.")
     print("Close this window or press Ctrl+C to stop the room.")
     if not args.no_browser:

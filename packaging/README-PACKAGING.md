@@ -1,7 +1,8 @@
 # Kevo Room apps: install and run
 
 Real downloadable apps, built by CI from this repo
-(`.github/workflows/release-build.yml`). Publishing a release is a
+(`.github/workflows/release-build.yml`) or locally on the
+maintainer's VM when CI is unavailable; each release names which. Publishing a release is a
 user tap; the workflow only builds artifacts. Every install starts
 empty: no account, no bundled memory, no telemetry.
 
@@ -41,6 +42,9 @@ empty: no account, no bundled memory, no telemetry.
   run `./KevoRoom-<version>-linux/KevoRoom`.
 - AppImage: `chmod +x KevoRoom-<version>-linux-x86_64.AppImage`
   then run it (FUSE required, or `--appimage-extract-and-run`).
+  Linux builds are x86_64 only and need a recent glibc (built on
+  current Ubuntu); AppImage double-click has no terminal, stop it
+  by closing its console/process from your task manager.
 - Browser opens the room; close the terminal/Ctrl+C to stop.
 - First run: register the owner, keep the token safe.
 - Data lives in `~/.local/share/kevoroom/kevoroom.db`
@@ -71,6 +75,13 @@ any hash checker app before installing.
 - Desktop: `pip install pyinstaller==6.11.1 pillow==11.0.0
   cryptography==44.0.0`, `python packaging/make_icons.py icons`,
   then PyInstaller on `packaging/launcher.py` (see workflow).
-- Android: JDK 17 + Android SDK 34 + Gradle 8.7,
-  `gradle -p packaging/android assembleRelease`. Without the
-  signing secrets the APK is debug-signed and must be labelled so.
+- Android: JDK 17 + Android SDK 34 + Gradle 8.7 + Python 3.12,
+  `gradle -p packaging/android assembleRelease`. Release signing
+  env: `KEVOROOM_KEYSTORE_PATH` (PKCS12 keystore),
+  `KEVOROOM_KEYSTORE_PASS`, `KEVOROOM_KEY_ALIAS`,
+  `KEVOROOM_KEY_PASS`. Without them the APK is debug-signed,
+  labelled `-debug`, and must never be published as the release:
+  a debug-signed install cannot update to the self-signed release
+  (different key), so switching requires uninstall, which deletes
+  the app's private database. Keep the same keystore for every
+  release so updates install over the previous version.

@@ -3,3 +3,14 @@ __pycache__/
 .env
 .env.*
 !.env.example
+dist/
+build/
+icons/
+AppDir/
+pkg/
+*.jks
+*.keystore
+.venv-build/
+.gradle/
+packaging/android/app/build/
+packaging/android/build/

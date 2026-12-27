@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
@@ -114,7 +115,19 @@ public class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        web.setWebViewClient(new WebViewClient());
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        final String origin = originOf(url);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(
+                    WebView view, WebResourceRequest request) {
+                // Pin the shell to the chosen room origin; external
+                // links do not navigate this token-holding WebView.
+                return !originOf(request.getUrl().toString())
+                        .equals(origin);
+            }
+        });
         root.addView(web, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
@@ -155,7 +168,7 @@ public class MainActivity extends Activity {
         connect.setText("Connect to HTTPS host");
         connect.setOnClickListener(v -> {
             String value = field.getText().toString().trim();
-            if (value.startsWith("https://")) {
+            if (isValidHttpsUrl(value)) {
                 prefs.edit().putString(KEY_REMOTE, value).apply();
                 showWeb(value);
             } else {
@@ -172,6 +185,27 @@ public class MainActivity extends Activity {
         });
         root.addView(local);
         setContentView(root);
+    }
+
+    private static String originOf(String url) {
+        try {
+            URL u = new URL(url);
+            int port = u.getPort();
+            return u.getProtocol() + "://" + u.getHost()
+                    + (port >= 0 ? ":" + port : "");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static boolean isValidHttpsUrl(String value) {
+        try {
+            URL u = new URL(value);
+            return "https".equals(u.getProtocol())
+                    && u.getHost() != null && !u.getHost().isEmpty();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private void showMessage(String text) {

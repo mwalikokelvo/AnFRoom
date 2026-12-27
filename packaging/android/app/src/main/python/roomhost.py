@@ -22,9 +22,14 @@ def start(files_dir):
         os.makedirs(files_dir, exist_ok=True)
         db_path = os.path.join(files_dir, "kevoroom.db")
         from kevoroom.server import serve
-        thread = threading.Thread(
-            target=serve, kwargs={"db_path": db_path, "port": 8765},
-            daemon=True)
+        def _run():
+            global _started
+            try:
+                serve(db_path=db_path, port=8765)
+            finally:
+                with _lock:
+                    _started = False
+        thread = threading.Thread(target=_run, daemon=True)
         thread.start()
         _started = True
         return "http://127.0.0.1:8765/"
