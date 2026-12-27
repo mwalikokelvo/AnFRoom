@@ -22,6 +22,10 @@ transport (how a chosen machine is reached) stays with the runner layer.
 from __future__ import annotations
 
 import html
+import ipaddress
+import json
+import os
+import tempfile
 from dataclasses import dataclass, field
 
 # Job kinds a machine can declare. Apple kinds additionally require
@@ -33,6 +37,48 @@ KNOWN_KINDS = APPLE_KINDS | {
 }
 ROLES = {"controller", "worker"}
 
+
+
+# Registry addresses live in the CGNAT private range 100.64.0.0/10 —
+# the same range real mesh VPNs use — but here an address is a stable
+# registry label only. Nothing in this module routes packets to it;
+# reachability stays with whatever transport the runner already has.
+PRIVATE_NET = ipaddress.ip_network("100.64.0.0/10")
+
+
+def _require_id(value, what):
+    if not isinstance(value, str) or not value.strip() or value != value.strip():
+        raise ValueError(f"{what} id must be a nonempty string")
+    return value
+
+
+def _require_bool(value, name):
+    # A serialized "false" must never read as awake/approved.
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be a boolean, got {value!r}")
+    return value
+
+
+def _require_private_address(address):
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        raise ValueError(f"not an IP address: {address!r}") from None
+    if ip not in PRIVATE_NET:
+        raise ValueError(f"address {address} is outside {PRIVATE_NET}")
+    return str(ip)
+
+
+def _validate_fleet(machines):
+    """Unique ids or nothing computes: two machines sharing an id would
+    collapse in the access matrix and conflate in routing/load."""
+    seen = set()
+    for m in machines:
+        _require_id(m.id, "machine")
+        if m.id in seen:
+            raise ValueError(f"duplicate machine id: {m.id}")
+        seen.add(m.id)
+    return machines
 
 @dataclass(frozen=True)
 class Machine:
@@ -46,8 +92,14 @@ class Machine:
     awake: bool = True
     capabilities: frozenset = frozenset()
     load: int = 0                        # jobs already running
+    address: str = ""                    # registry private-address label
 
     def __post_init__(self):
+        _require_id(self.id, "machine")
+        for name in ("apple_silicon", "always_on", "awake"):
+            _require_bool(getattr(self, name), name)
+        if self.address:
+            _require_private_address(self.address)
         if self.role not in ROLES:
             raise ValueError(f"unknown role: {self.role}")
         if self.kind not in {"real", "virtual"}:
@@ -55,6 +107,8 @@ class Machine:
         unknown = set(self.capabilities) - KNOWN_KINDS
         if unknown:
             raise ValueError(f"unknown capabilities: {sorted(unknown)}")
+        if isinstance(self.load, bool) or not isinstance(self.load, int):
+            raise ValueError("load must be an integer")
         if self.load < 0:
             raise ValueError("load cannot be negative")
 
@@ -72,6 +126,9 @@ class Job:
     prefer_always_on: bool = True
 
     def __post_init__(self):
+        _require_id(self.id, "job")
+        _require_bool(self.needs_controller_data, "needs_controller_data")
+        _require_bool(self.prefer_always_on, "prefer_always_on")
         if self.kind not in KNOWN_KINDS:
             raise ValueError(f"unknown job kind: {self.kind}")
 
@@ -97,6 +154,7 @@ def _rejection(job: Job, m: Machine) -> str | None:
 
 def route(job: Job, machines: list[Machine]) -> Decision:
     """Pick the machine for one job, with reasons. Pure and deterministic."""
+    _validate_fleet(machines)
     if not machines:
         return Decision(job.id, None, reasons=["fleet is empty — job queued"])
     rejected, candidates = {}, []
@@ -135,6 +193,7 @@ def route(job: Job, machines: list[Machine]) -> Decision:
 
 def route_all(jobs: list[Job], machines: list[Machine]) -> list[Decision]:
     """Route a batch, counting each placement toward that machine's load."""
+    _validate_fleet(machines)
     load = {m.id: m.load for m in machines}
     decisions = []
     for job in jobs:
@@ -154,6 +213,7 @@ def access_matrix(machines: list[Machine]) -> dict:
     worker -> worker     : none by default
     self                 : full
     """
+    _validate_fleet(machines)
     matrix = {}
     for src in machines:
         row = {}
@@ -171,6 +231,7 @@ def access_matrix(machines: list[Machine]) -> dict:
 
 
 def fleet_summary(machines: list[Machine]) -> dict:
+    _validate_fleet(machines)
     return {
         "total": len(machines),
         "real": sum(1 for m in machines if m.kind == "real"),
@@ -183,6 +244,7 @@ def fleet_summary(machines: list[Machine]) -> dict:
 
 def render_board(machines: list[Machine], decisions: list[Decision]) -> str:
     """Small self-contained HTML board: fleet, placements, access rules."""
+    _validate_fleet(machines)
     s = fleet_summary(machines)
     esc = html.escape
     rows = []
@@ -193,7 +255,8 @@ def render_board(machines: list[Machine], decisions: list[Decision]) -> str:
         rows.append(
             f"<tr class='{'asleep' if not m.awake else ''}'><td><b>{esc(m.id)}</b>"
             f"<br><span>{esc(m.role)} · {esc(m.kind)} · {esc(m.os)}/{esc(m.arch)}"
-            f"{' · Apple silicon' if m.apple_silicon else ''}</span></td>"
+            f"{' · Apple silicon' if m.apple_silicon else ''}"
+            f"{' · ' + esc(m.address) if m.address else ''}</span></td>"
             f"<td>{esc(state)}</td><td>{esc(caps)}</td><td>{m.load}</td></tr>")
     placed = []
     for d in decisions:
@@ -218,3 +281,195 @@ span{{opacity:.7;font-size:.85em}} .asleep{{opacity:.45}} li{{margin:10px 0}}
 <h2>Placements</h2><ul>{''.join(placed) or '<li>No jobs.</li>'}</ul>
 <div class="rule">Access: controller → workers full · worker → controller read-only, approval per read · worker → worker none. Sleeping machines get zero jobs.</div>
 </div></body></html>"""
+
+
+# --- Approval receipts -------------------------------------------------
+# Routing only *flags* approval_required. A read of the controller by a
+# worker additionally needs a receipt bound to that exact job, worker,
+# controller and a short expiry, read-only. The runner must check
+# validate_approval before the read; until a live runner does, this is
+# policy with a checkable token, not proven enforcement (UNVERIFIED).
+
+@dataclass(frozen=True)
+class ApprovalReceipt:
+    job_id: str
+    worker_id: str
+    controller_id: str
+    scope: str = "read-only"
+    issued_at: float = 0.0
+    expires_at: float = 0.0
+    nonce: str = ""
+
+
+def issue_approval(decision: Decision, machines: list[Machine], *,
+                   now: float, ttl_seconds: float = 300,
+                   nonce: str = "") -> ApprovalReceipt:
+    """Mint a per-read receipt for a flagged decision. Refuses when the
+    decision needs no approval, is queued, or the fleet has no single
+    controller to bind to."""
+    _validate_fleet(machines)
+    if not decision.approval_required or not decision.machine_id:
+        raise ValueError("decision does not require approval")
+    controllers = [m for m in machines if m.role == "controller"]
+    if len(controllers) != 1:
+        raise ValueError("approval needs exactly one controller")
+    if ttl_seconds <= 0:
+        raise ValueError("ttl must be positive")
+    return ApprovalReceipt(
+        job_id=decision.job_id, worker_id=decision.machine_id,
+        controller_id=controllers[0].id, scope="read-only",
+        issued_at=float(now), expires_at=float(now) + float(ttl_seconds),
+        nonce=str(nonce))
+
+
+def validate_approval(receipt: ApprovalReceipt, *, job_id: str,
+                      worker_id: str, controller_id: str, now: float,
+                      scope: str = "read") -> tuple:
+    """(ok, reason). Anything unbound, expired or wider than a read is
+    refused — an unapproved read never validates."""
+    if scope != "read" or receipt.scope != "read-only":
+        return False, "approval covers read-only access only"
+    if receipt.job_id != job_id:
+        return False, "approval was issued for a different job"
+    if receipt.worker_id != worker_id:
+        return False, "approval was issued to a different worker"
+    if receipt.controller_id != controller_id:
+        return False, "approval was issued for a different controller"
+    if now < receipt.issued_at:
+        return False, "approval is not yet valid"
+    if now > receipt.expires_at:
+        return False, "approval has expired"
+    return True, "approved read"
+
+
+# --- Node registry + health --------------------------------------------
+# The private-networking equivalent that exists without an account or
+# an install: a durable registry of nodes, each with a stable private
+# address label, heartbeat freshness, and routing that only trusts
+# nodes heard from recently. It is NOT a tunnel — see FLEET.md for the
+# honest limits against a real mesh VPN.
+
+class NodeRegistry:
+    """Register nodes, track heartbeats, hand routing a live fleet."""
+
+    def __init__(self):
+        self._nodes = {}   # id -> {"machine": Machine, "last_seen": float|None}
+
+    def register(self, machine: Machine, *, address: str = "",
+                 now: float | None = None) -> Machine:
+        _require_id(machine.id, "machine")
+        if machine.id in self._nodes:
+            raise ValueError(f"duplicate machine id: {machine.id}")
+        taken = {n["machine"].address for n in self._nodes.values()}
+        addr = address or machine.address
+        if addr:
+            addr = _require_private_address(addr)
+            if addr in taken:
+                raise ValueError(f"address {addr} already registered")
+        else:
+            host = 2
+            while str(PRIVATE_NET.network_address + host) in taken:
+                host += 1
+            addr = str(PRIVATE_NET.network_address + host)
+        stored = Machine(**{**machine.__dict__, "address": addr})
+        self._nodes[machine.id] = {
+            "machine": stored,
+            "last_seen": None if now is None else float(now)}
+        return stored
+
+    def unregister(self, machine_id: str) -> bool:
+        return self._nodes.pop(machine_id, None) is not None
+
+    def get(self, machine_id: str) -> Machine | None:
+        node = self._nodes.get(machine_id)
+        return node["machine"] if node else None
+
+    def ids(self) -> list:
+        return sorted(self._nodes)
+
+    def heartbeat(self, machine_id: str, now: float) -> None:
+        if machine_id not in self._nodes:
+            raise ValueError(f"unknown node: {machine_id}")
+        self._nodes[machine_id]["last_seen"] = float(now)
+
+    def health(self, machine_id: str, now: float, *,
+               stale_after: float = 90, offline_after: float = 600) -> str:
+        """online | stale | offline | unknown (never heard from)."""
+        node = self._nodes.get(machine_id)
+        if node is None:
+            raise ValueError(f"unknown node: {machine_id}")
+        if node["last_seen"] is None:
+            return "unknown"
+        age = float(now) - node["last_seen"]
+        if age <= stale_after:
+            return "online"
+        if age <= offline_after:
+            return "stale"
+        return "offline"
+
+    def machines(self, now: float, **health_kw) -> list:
+        """Fleet for routing: only online nodes are awake. Stale,
+        offline and never-seen nodes get zero jobs, like a sleeper."""
+        out = []
+        for mid in self.ids():
+            m = self._nodes[mid]["machine"]
+            awake = self.health(mid, now, **health_kw) == "online"
+            out.append(Machine(**{**m.__dict__, "awake": awake}))
+        return out
+
+    def idle_nodes(self, now: float, **health_kw) -> list:
+        """Always-on, online, unloaded nodes — spare capacity that may
+        take overflow. Borrowing is of our own machines only."""
+        return [m.id for m in self.machines(now, **health_kw)
+                if m.always_on and m.awake and m.load == 0
+                and m.role == "worker"]
+
+    def to_dict(self) -> dict:
+        return {"nodes": [
+            {**n["machine"].__dict__,
+             "capabilities": sorted(n["machine"].capabilities),
+             "last_seen": n["last_seen"]}
+            for n in (self._nodes[i] for i in self.ids())]}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "NodeRegistry":
+        if not isinstance(data, dict) or not isinstance(data.get("nodes"), list):
+            raise ValueError("registry data must be {'nodes': [...]}")
+        reg = cls()
+        for rec in data["nodes"]:
+            if not isinstance(rec, dict):
+                raise ValueError("node record must be an object")
+            last_seen = rec.get("last_seen")
+            if last_seen is not None and (
+                    isinstance(last_seen, bool)
+                    or not isinstance(last_seen, (int, float))):
+                raise ValueError("last_seen must be a number or null")
+            machine = Machine(
+                id=rec.get("id"), role=rec.get("role", "worker"),
+                kind=rec.get("kind", "real"), os=rec.get("os", "linux"),
+                arch=rec.get("arch", "x86_64"),
+                apple_silicon=rec.get("apple_silicon", False),
+                always_on=rec.get("always_on", False),
+                awake=rec.get("awake", True),
+                capabilities=frozenset(rec.get("capabilities") or ()),
+                load=rec.get("load", 0), address=rec.get("address", ""))
+            reg.register(machine, now=last_seen)
+        return reg
+
+    def save(self, path: str) -> None:
+        """Atomic JSON write (temp file + rename in the same folder)."""
+        folder = os.path.dirname(os.path.abspath(path))
+        fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(self.to_dict(), fh, indent=2, sort_keys=True)
+            os.replace(tmp, path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+
+    @classmethod
+    def load(cls, path: str) -> "NodeRegistry":
+        with open(path, encoding="utf-8") as fh:
+            return cls.from_dict(json.load(fh))

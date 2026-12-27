@@ -1,7 +1,9 @@
 import unittest
 
-from kevoroom.fleet import (Decision, Job, Machine, access_matrix,
-                            fleet_summary, render_board, route, route_all)
+from kevoroom.fleet import (Decision, Job, Machine, NodeRegistry,
+                            access_matrix, fleet_summary, issue_approval,
+                            render_board, route, route_all,
+                            validate_approval)
 
 
 def fleet():
@@ -93,3 +95,113 @@ class FleetRouting(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FleetHardening(unittest.TestCase):
+    """Independent-review holds: identity, malformed state, approvals."""
+
+    def test_duplicate_and_blank_ids_rejected_everywhere(self):
+        dup = [Machine("box", capabilities=frozenset({"ci"})),
+               Machine("box", role="controller",
+                       capabilities=frozenset({"ci"}))]
+        for fn in (lambda: route(Job("j", "ci"), dup),
+                   lambda: route_all([Job("j", "ci")], dup),
+                   lambda: access_matrix(dup),
+                   lambda: fleet_summary(dup),
+                   lambda: render_board(dup, [])):
+            with self.assertRaises(ValueError):
+                fn()
+        for bad in ("", "  ", None, 7):
+            with self.assertRaises(ValueError):
+                Machine(bad)
+            with self.assertRaises(ValueError):
+                Job(bad, "ci")
+
+    def test_serialized_false_is_not_awake_or_approved(self):
+        for kw in ({"awake": "false"}, {"always_on": "true"},
+                   {"apple_silicon": 1}, {"load": True}, {"load": "0"}):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                Machine("x", **kw)
+        with self.assertRaises(ValueError):
+            Job("j", "ci", needs_controller_data="false")
+        with self.assertRaises(ValueError):
+            NodeRegistry.from_dict({"nodes": [
+                {"id": "a", "awake": "false", "address": "100.64.0.2"}]})
+
+    def test_approval_receipt_is_target_bound_and_expiring(self):
+        f = fleet()
+        d = route(Job("j", "ci", needs_controller_data=True), f)
+        r = issue_approval(d, f, now=1000, ttl_seconds=60, nonce="n1")
+        ok, _ = validate_approval(r, job_id="j", worker_id=d.machine_id,
+                                  controller_id="laptop", now=1030)
+        self.assertTrue(ok)
+        for kw in ({"job_id": "other"}, {"worker_id": "mini"},
+                   {"controller_id": "mini"}, {"scope": "write"}):
+            args = dict(job_id="j", worker_id=d.machine_id,
+                        controller_id="laptop", now=1030)
+            args.update(kw)
+            self.assertFalse(validate_approval(r, **args)[0], kw)
+        self.assertFalse(validate_approval(
+            r, job_id="j", worker_id=d.machine_id,
+            controller_id="laptop", now=2000)[0], "expired refused")
+        plain = route(Job("j", "ci"), f)
+        with self.assertRaises(ValueError):
+            issue_approval(plain, f, now=1000)
+
+
+class NodeRegistryTests(unittest.TestCase):
+    def registry(self):
+        reg = NodeRegistry()
+        for m in fleet():
+            reg.register(m, now=1000)
+        return reg
+
+    def test_stable_private_addresses_and_collisions(self):
+        reg = self.registry()
+        addrs = [reg.get(i).address for i in reg.ids()]
+        self.assertEqual(len(set(addrs)), 4)
+        self.assertTrue(all(a.startswith("100.64.") for a in addrs))
+        with self.assertRaises(ValueError):
+            reg.register(Machine("extra"), address=addrs[0])
+        with self.assertRaises(ValueError):
+            reg.register(Machine("extra"), address="192.168.1.5")
+        with self.assertRaises(ValueError):
+            reg.register(Machine("mini"))
+        reg.unregister("win-vm")
+        self.assertNotIn("win-vm", reg.ids())
+
+    def test_health_gates_routing(self):
+        reg = self.registry()
+        self.assertEqual(reg.health("mini", 1010), "online")
+        self.assertEqual(reg.health("mini", 1200), "stale")
+        self.assertEqual(reg.health("mini", 5000), "offline")
+        reg.register(Machine("new", capabilities=frozenset({"ci"})))
+        self.assertEqual(reg.health("new", 1010), "unknown")
+        # Only linux-box heartbeats recently: CI lands there; when it
+        # goes stale too, the job queues instead of misplacing.
+        reg.heartbeat("linux-box", 2000)
+        live = reg.machines(2010)
+        self.assertEqual(route(Job("j", "ci"), live).machine_id, "linux-box")
+        stale = reg.machines(2200)
+        self.assertIsNone(route(Job("j", "ci"), stale).machine_id)
+        with self.assertRaises(ValueError):
+            reg.heartbeat("ghost", 1)
+
+    def test_idle_nodes_and_persistence_round_trip(self):
+        import os, tempfile
+        reg = self.registry()
+        self.assertEqual(sorted(reg.idle_nodes(1010)),
+                         ["linux-box", "mini"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "fleet.json")
+            reg.save(path)
+            back = NodeRegistry.load(path)
+        self.assertEqual(back.ids(), reg.ids())
+        self.assertEqual(back.get("mini").address, reg.get("mini").address)
+        self.assertEqual(back.health("mini", 1010), "online")
+        with self.assertRaises(ValueError):
+            NodeRegistry.from_dict({"nodes": [
+                {"id": "a", "address": "100.64.0.2"},
+                {"id": "b", "address": "100.64.0.2"}]})
+        with self.assertRaises(ValueError):
+            Machine("x", capabilities=frozenset({"subscription-pool"}))
