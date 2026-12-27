@@ -109,8 +109,9 @@ document.addEventListener("DOMContentLoaded",()=>{
   buildListingForm();
   const b=$("lp-build"); if(b)b.addEventListener("click",buildListingPack);
   const c=$("lp-copy"); if(c)c.addEventListener("click",async()=>{
+    const gen=generation;
     if(!$("lp-markdown").value)return;
     try{await navigator.clipboard.writeText($("lp-markdown").value);
-      setStatus("Markdown pack copied.");}
-    catch(e){$("lp-markdown").select();setStatus("Select and copy the Markdown pack.");}});
+      if(gen===generation)setStatus("Markdown pack copied.");}
+    catch(e){if(gen!==generation)return;$("lp-markdown").select();setStatus("Select and copy the Markdown pack.");}});
 });

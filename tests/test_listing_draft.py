@@ -296,5 +296,89 @@ console.log('form ok',ids.length);
         self.assertIn("form ok", result.stdout)
 
 
+    def test_owner_replacement_fences_listing_and_auth_attempts(self):
+        if not shutil.which("node"):
+            self.skipTest("node unavailable")
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        harness = r"""
+const assert = require("assert");
+const fs = require("fs");
+const path = process.argv[1];
+const app = fs.readFileSync(path+"/kevoroom/static/app.js","utf8");
+const listing = fs.readFileSync(path+"/kevoroom/static/listing-pack.js","utf8");
+const cut=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+const harness = `
+const assert=require('assert');
+const nodes=new Map();
+function $(id){if(!nodes.has(id))nodes.set(id,{id,value:"",textContent:"",disabled:false,children:[],dataset:{},setAttribute(){},focus(){},append(...a){this.children.push(...a)},replaceChildren(){this.children=[];this.textContent=""},remove(){},select(){this.selected=true},addEventListener(event,fn){this[event]=fn}});return nodes.get(id)}
+function el(tag,text){return {tag,textContent:text,children:[],append(){},addEventListener(){}}}
+const document={querySelectorAll(selector){if(selector==="[id^=lp-]")return [...nodes.values()].filter(n=>n.id.startsWith("lp-"));return []},addEventListener(event,fn){this.ready=fn}};
+global.document=document;const tokenKey="fixture-owner-key";
+const store=new Map([[tokenKey,"fixture-A"]]);
+const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+let generation=0,pendingOwner=null,paused=null,publicPaused=null,lastDashboard=null,activeView="all",askQuery="",activeAsk="";
+let replayId="fixture-A-recording",replayView={},activeRepo="fixture-A-repo",botTemplates=[1],botsKilled=true,pillGen=0,pillTimer=null,pillTalkPending=false,pillState="idle",pillRecognition=null;
+let renderedReplay=0;const renderReplay=()=>{renderedReplay++};const fill=()=>{},renderGitRepos=()=>{},scrollToId=()=>{};
+let timerCalls=[];const setTimeout=fn=>{timerCalls.push(fn);return fn};const clearTimeout=()=>{};
+const renderViews=()=>{};
+const loads=[];
+const load=async()=>{loads.push(localStorage.getItem(tokenKey));};
+const setStatus=t=>{$("status").textContent=t;};
+let calls=[];
+const fetch=(url,opts)=>new Promise((resolve,reject)=>{calls.push({url,owner:opts.headers.Authorization,ok:data=>resolve({ok:true,json:async()=>data}),fail:message=>reject(new Error(message))})});
+let clipboard;
+const navigator={clipboard:{writeText:()=>new Promise((resolve,reject)=>{clipboard={resolve,reject}})}};
+`+cut("async function api(", "function taskCard(")+cut("function clearDashboard()", "async function decide(")+cut("async function loadReplay(", '$("replay-capture").addEventListener')+cut("async function loadLanes(", "async function loadCommit(")+cut("async function loadCommit(", "\n}\n")+ "\n}"+cut("function renderPill(", "async function pillCall(")+cut("async function pillCall(", '$("pill-go").addEventListener')+cut('$("save").addEventListener', '$("refresh").addEventListener')+listing.slice(listing.indexOf("function lpLines"),listing.indexOf('document.addEventListener("DOMContentLoaded"'))+listing.slice(listing.indexOf('document.addEventListener("DOMContentLoaded"')).replace("  buildListingForm();","")+ `
+(async()=>{
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+for(const id of ['lp-intent','lp-name','lp-pitch','lp-desc','lp-works','lp-notworks','lp-transfers','lp-stack','lp-handover','lp-shots','lp-demo','lp-metric-label','lp-metric-value','lp-metric-source','lp-metric-provider','lp-metric-asof','lp-revenue','lp-revmonths','lp-age','lp-markdown','lp-result','lp-copy','lp-build'])$(id);
+document.ready();
+$("lp-name").value="synthetic A project"; $("lp-markdown").value="synthetic A old pack";$("lp-copy").disabled=false;
+for(const id of ["bots","desk-first-run","desk-what-leaves","ack-counts","commit-detail","replay-meta","replay-blueprint-out","pill-text","pill-lanes"])$(id).textContent="synthetic A panel";
+const oldBuild=buildListingPack();const oldCall=calls.shift();
+const oldGit=loadLanes("fixture-A-repo"),git=calls.shift();
+const oldCommit=loadCommit("fixture-A-repo","synthetic-sha"),commit=calls.shift();
+const oldReplay=loadReplay(null),replay=calls.shift();
+const oldPill=pillSubmit("synthetic A pill"),pill=calls.shift();
+const oldCopy=$("lp-copy").click();
+pillRecognition={stop(){throw Error("synthetic inactive mic")}};
+$("token").value="fixture-B";const switching=$("save").click();
+const B=calls.shift();
+assert.equal(B.owner,"Bearer fixture-B");
+assert.equal(localStorage.getItem(tokenKey),null,"candidate not persisted before owner check");
+assert.equal($("lp-name").value,"");assert.equal($("lp-markdown").value,"");assert($("lp-copy").disabled);
+for(const id of ["bots","desk-first-run","desk-what-leaves","ack-counts","commit-detail","replay-meta","replay-blueprint-out","pill-text","pill-lanes"])assert.notEqual($(id).textContent,"synthetic A panel");
+assert.equal(replayId,null);assert.equal(replayView,null);assert.equal(activeRepo,"");assert.equal(botTemplates.length,0);
+B.ok({role:"owner"});await switching;
+assert.equal(localStorage.getItem(tokenKey),"fixture-B");
+oldCall.ok({markdown:"synthetic A private result",readiness:{ready:true}});
+git.ok({repo:"synthetic A repo"});commit.ok({subject:"synthetic A private commit"});replay.ok({title:"synthetic A recording"});pill.ok({state:"confirm",label:"synthetic A pill",pill:"synthetic A private",lanes:[]});
+await Promise.all([oldGit,oldCommit,oldReplay,oldPill]);
+assert.equal(renderedReplay,0);assert.equal(timerCalls.length,0);assert.equal(calls.length,0);
+assert.equal($("commit-detail").children.length,0);assert.equal($("lanes").children.length,0);assert.notEqual($("pill-text").textContent,"synthetic A private");
+clipboard.reject(new Error("old copy"));await oldBuild;await oldCopy;
+assert.equal($("lp-markdown").value,"");assert($("lp-copy").disabled);assert(!$("lp-markdown").selected);
+assert.notEqual($("status").textContent,"Select and copy the Markdown pack.");
+$("token").value="fixture-C";const C=$("save").click();const c=calls.shift();
+$("token").value="fixture-D";const D=$("save").click();const d=calls.shift();
+c.ok({role:"owner"});await C;assert.equal(localStorage.getItem(tokenKey),null);
+d.fail("synthetic failure");await D;assert.equal(localStorage.getItem(tokenKey),"fixture-B");
+$("token").value="fixture-E";const E=$("save").click();const e=calls.shift();
+$("forget").click(); e.fail("stale failure");await E;assert.equal(localStorage.getItem(tokenKey),null);
+assert.equal($("status").textContent,"Owner token forgotten on this device.");
+$("token").value="fixture-F";const F=$("save").click();const f=calls.shift();
+$("forget").click();f.ok({role:"owner"});await F;assert.equal(localStorage.getItem(tokenKey),null);
+assert.equal($("status").textContent,"Owner token forgotten on this device.");
+console.log("owner switch private boundary PASS");
+})().catch(e=>{console.error(e);process.exitCode=1});
+`;
+eval(harness);
+"""
+        result = subprocess.run(["node", "-e", harness, here],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("owner switch private boundary PASS", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
