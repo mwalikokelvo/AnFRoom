@@ -84,7 +84,8 @@ function fill(id, items, empty, total) {
 function clearDashboard() {
   generation += 1;
   $("update-dialog")?.remove();
-  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup", "retention-out", "bots", "desk-first-run", "desk-what-leaves", "ack-counts", "commit-detail", "replay-meta", "replay-blueprint-out", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect"].forEach((id) => $(id).replaceChildren());
+  "needs flight blocked done presence recipes catalogue moderation activity partner-table counts work-view routines notifications git-repos lanes board seats integrations gate assists optimizer replay-lanes replay-latest replay-notes offline-presence offline-queue key-backup bots desk-first-run desk-what-leaves ack-counts commit-detail replay-meta replay-blueprint-out ack-briefs ack-routines ack-lessons ack-completions ack-scholar ack-intake ack-builder ack-hr ack-room ack-prefect".split(" ").forEach((id) => $(id).replaceChildren());
+  $("retention-out").replaceChildren();
   document.querySelectorAll("[id^=lp-]").forEach((n) => { n.value = n.id === "lp-intent" ? "showcase" : n.id === "lp-metric-source" ? "self_reported" : ""; });
   replayId = replayView = null; activeRepo = ""; botTemplates = []; botsKilled = false;
   $("bots-kill-state").textContent = "Unknown until sign-in."; $("bots-kill").textContent = "Stop all bots";
@@ -491,7 +492,7 @@ async function load(quiet = false) {
     if (!quiet) setStatus("Loading\u2026");
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     const d = await api("dashboard", {day_start: Math.floor(midnight.getTime() / 1000)});
-    if (gen !== generation) return;  // forgotten/cleared while loading
+    if (gen !== generation) return;
     const focused = document.activeElement;
     const focusKey = focused && focused.id ? "#" + focused.id
       : focused && focused.dataset && focused.dataset.view ? "view:" + focused.dataset.view : "";
@@ -534,24 +535,11 @@ async function load(quiet = false) {
       if (gen !== generation) return;
     }
     applySearch();
-    await loadOffline(gen);
-    if (gen !== generation) return;
-    await loadRecipes(gen);
-    if (gen !== generation) return;
-    await loadBots(gen);
-    if (gen !== generation) return;
-    await loadOptimizer(gen);
-    if (gen !== generation) return;
-    await loadDesk(gen);
-    if (gen !== generation) return;
-    await loadTracker(gen);
-    if (gen !== generation) return;
-    await loadPill(gen);
-    if (gen !== generation) return;
-    await loadReplay(gen);
-    if (gen !== generation) return;
-    await loadCatalogue(gen);
-    if (gen !== generation) return;
+    for (const next of [loadOffline, loadRecipes, loadBots, loadOptimizer, loadDesk,
+      loadTracker, loadPill, loadReplay, loadCatalogue]) {
+      await next(gen);
+      if (gen !== generation) return;
+    }
     if (!quiet) setStatus("Loaded " + new Date(d.generated_at * 1000).toLocaleTimeString() + ".");
     $("live-state").textContent = "Live \u00b7 updated " +
       new Date(d.generated_at * 1000).toLocaleTimeString() + " \u00b7 refreshes every 15s";
@@ -617,13 +605,10 @@ renderViews(null);
 $("save").addEventListener("click", async () => {
   const token = $("token").value.trim();
   if (!token) { setStatus("Paste your owner token first."); return; }
-  // A replacement is a new visit even before authentication succeeds.
-  // Only whoami receives the proposed token; background reads stay signed out.
   const previous = pendingOwner ? pendingOwner.previous : localStorage.getItem(tokenKey);
   localStorage.removeItem(tokenKey);
   clearDashboard();
-  const attempt = {previous, gen: generation};
-  pendingOwner = attempt;
+  const attempt = pendingOwner = {previous, gen: generation};
   setStatus("Checking owner sign-in…");
   try {
     const me = await api("whoami", {}, token);
@@ -761,11 +746,10 @@ async function loadReplay(gen, at, incident) {
   try {
     if (!replayId) {
       const list = await api("replay_list", {});
-      if (gen != null && gen !== generation) return;
+      if (gen !== generation) return;
       if (!list.length) { fill("replay-lanes", [], "No recording yet. Capture a room snapshot to replay it."); return; }
       replayId = list[0].recording_id;
     }
-    // Polls must not wipe the scrub position: keep the cursor as `at`.
     if (at == null && replayView && !incident)
       at = Number($("replay-cursor").value);
     const v = incident
@@ -773,7 +757,7 @@ async function loadReplay(gen, at, incident) {
       : await api("replay_view", {recording_id: replayId,
           timeline: $("replay-timeline").value,
           at: at == null ? null : Number(at)});
-    if (gen != null && gen !== generation) return;
+    if (gen !== generation) return;
     renderReplay(v);
   } catch (e) { if (direct && gen === generation) setStatus(e.message); }
 }
@@ -2250,7 +2234,7 @@ $("hw-dispatch").addEventListener("click", async () => {
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
-    work:["workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
+    work:["intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
     more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h"]};
@@ -2350,7 +2334,7 @@ function renderPill(snap) {
   pillState = snap.state;
   if (snap.state !== "listening" && pillRecognition) {
     const rec = pillRecognition; pillRecognition = null;
-    try { rec.stop(); } catch (e) { /* already stopped */ }
+    try { rec.stop(); } catch {}
   }
   $("pill").dataset.state = snap.state;
   $("pill-label").textContent = snap.label;
@@ -2387,7 +2371,7 @@ async function pillCall(method, args) {
   const gen = pillGen;
   try {
     const snap = await api(method, args);
-    if (gen !== pillGen) return null;  // stale response after kill/stop
+    if (gen !== pillGen) return null;
     renderPill(snap); return snap;
   } catch (e) { if (gen === pillGen) setStatus(e.message); return null; }
 }
@@ -2404,8 +2388,6 @@ async function pillSubmit(title) {
     const snap = await api("pill_submit", {title});
     if (gen !== pillGen) return false;
     renderPill(snap);
-    // Safety-check is a named visible state, not a spinner. Timer is
-    // generation-bound: kill/resubmit can never check the wrong lane.
     clearTimeout(pillTimer);
     pillTimer = setTimeout(() => {
       if (gen === pillGen) pillCall("pill_safety_check");
