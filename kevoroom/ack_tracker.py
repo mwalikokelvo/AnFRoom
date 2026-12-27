@@ -252,7 +252,12 @@ def parse_cron(expr):
     out = {}
     for spec, (name, lo, hi, names) in zip(parts, _FIELDS):
         out[name] = _field(spec, name, lo, hi, names)
-        out[name + "_restricted"] = spec != "*"
+        # For day matching, a leading wildcard (including */n) keeps
+        # the AND rule even when its expanded set contains fewer days.
+        if name in ("day-of-month", "day-of-week"):
+            out[name + "_restricted"] = not spec.startswith("*")
+        else:
+            out[name + "_restricted"] = spec != "*"
     return out
 
 
