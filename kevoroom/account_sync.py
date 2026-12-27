@@ -90,6 +90,15 @@ def _dominates(a, b):
             and any(a.get(k, 0) > b.get(k, 0) for k in keys))
 
 
+def _one_vv_increment(old, new):
+    """True if new is old with exactly one writer counter advanced
+    by one (a new writer key counting from 0 -> 1 counts)."""
+    keys = set(old) | set(new)
+    diffs = [(old.get(k, 0), new.get(k, 0)) for k in keys
+             if old.get(k, 0) != new.get(k, 0)]
+    return len(diffs) == 1 and diffs[0][1] == diffs[0][0] + 1
+
+
 def merge_records(existing, incoming):
     """Merge one record pair. Returns (winner, receipt_or_None).
 
@@ -190,6 +199,34 @@ def _validate_wrapped(value):
         raise ValueError("wrappedKey ciphertext has a bad length")
     return {"iv": _canon(value["iv"], 64),
             "ciphertext": _canon(value["ciphertext"], MAX_WRAPPED_B64)}
+
+
+def _validate_reset_records(value):
+    """Re-encrypted records carried IN the reset commit: every
+    namespace, validated record shapes, no duplicate ids. None (field
+    absent) is returned as None; the commit then fails closed if the
+    account holds any record, because swapping credentials without
+    the re-encrypted records would strand them under the old key."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != set(NAMESPACES):
+        raise ValueError(
+            "reset records must cover every namespace "
+            f"({', '.join(NAMESPACES)})")
+    out, total = {}, 0
+    for ns in NAMESPACES:
+        recs = value[ns]
+        if not isinstance(recs, list) or len(recs) > 10_000:
+            raise ValueError(f"reset records for {ns} must be a list "
+                             "of at most 10000")
+        validated = [_validate_record(r) for r in recs]
+        if len({r["id"] for r in validated}) != len(validated):
+            raise ValueError(f"duplicate record id in reset {ns}")
+        out[ns] = validated
+        total += len(validated)
+    if total > 40_000:
+        raise ValueError("too many records in one reset commit")
+    return out
 
 
 def _email(value):
@@ -533,26 +570,97 @@ class AccountSync:
                                     "ciphertext": _b64e(fake + fake[:16])}}
 
     def _commit_reset(self, email, salt, proof, wrapped, recovery_hash,
-                      device_name):
-        """Swap credentials, kill every old session/device, issue one
-        fresh session. recovery_hash=None keeps the stored one."""
-        with self.db:
+                      device_name, records=None, expected_salt=None):
+        """Swap credentials AND re-encrypted records in ONE transaction.
+
+        The reset commit carries the records for every namespace,
+        re-encrypted under the new master key, so a crash or failure
+        anywhere mid-commit rolls everything back: old credentials and
+        old-key records stay intact together, never a mix. The record
+        set must match the stored set exactly (same ids per namespace,
+        same tombstones, version vector advanced by exactly one writer
+        increment) or nothing changes and the client retries from a
+        fresh prepare — a concurrent edit can never be silently
+        dropped or stranded under the old key. A commit without
+        records (older client shape) is accepted only when the account
+        holds no records at all; otherwise it fails closed.
+        recovery_hash=None keeps the stored one."""
+        proof_hash = _scrypt_hash(proof)
+        horizon = int((self._now() + 7 * 24 * 3600) * 1000)
+        if records is not None and any(
+                r["updatedAt"] > horizon
+                for recs in records.values() for r in recs):
+            raise ValueError("updatedAt too far in the future")
+        if self.db.in_transaction:
+            raise RuntimeError("reset commit inside an open transaction")
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            existing = {ns: {r["id"]: r for r in self._records(email, ns)}
+                        for ns in NAMESPACES}
+            held = sum(len(v) for v in existing.values())
+            if records is None and held:
+                self.db.rollback()
+                return 409, {"error":
+                    "this reset did not include the re-encrypted "
+                    "records, so nothing was changed; update the app "
+                    "and retry the reset"}
+            if records is not None:
+                for ns in NAMESPACES:
+                    incoming = {r["id"]: r for r in records[ns]}
+                    if set(incoming) != set(existing[ns]):
+                        self.db.rollback()
+                        return 409, {"error":
+                            "synced records changed during the reset, "
+                            "so nothing was changed; retry the reset"}
+                    for rid, rec in incoming.items():
+                        old = existing[ns][rid]
+                        if (rec["tombstone"] != old["tombstone"]
+                                or rec["updatedAt"] < old["updatedAt"]
+                                or not _one_vv_increment(old["vv"],
+                                                         rec["vv"])):
+                            self.db.rollback()
+                            return 409, {"error":
+                                "synced records changed during the "
+                                "reset, so nothing was changed; "
+                                "retry the reset"}
             if recovery_hash is None:
-                self.db.execute(
+                cur = self.db.execute(
                     "UPDATE accounts SET salt=?, proof_hash=?, "
-                    "wrapped_key=? WHERE email=?",
-                    (salt, _scrypt_hash(proof), json.dumps(wrapped), email))
+                    "wrapped_key=? WHERE email=? AND salt=?",
+                    (salt, proof_hash, json.dumps(wrapped), email,
+                     expected_salt))
             else:
-                self.db.execute(
+                cur = self.db.execute(
                     "UPDATE accounts SET salt=?, proof_hash=?, "
-                    "recovery_hash=?, wrapped_key=? WHERE email=?",
-                    (salt, _scrypt_hash(proof), recovery_hash,
-                     json.dumps(wrapped), email))
+                    "recovery_hash=?, wrapped_key=? "
+                    "WHERE email=? AND salt=?",
+                    (salt, proof_hash, recovery_hash,
+                     json.dumps(wrapped), email, expected_salt))
+            if not cur.rowcount:
+                self.db.rollback()
+                return 409, {"error":
+                    "account credentials changed during the reset, "
+                    "so nothing was changed; retry the reset"}
+            if records is not None:
+                for ns in NAMESPACES:
+                    for rec in records[ns]:
+                        self.db.execute(
+                            "INSERT OR REPLACE INTO records "
+                            "VALUES(?,?,?,?,?,?,?,?,?)",
+                            (email, ns, rec["id"],
+                             json.dumps(rec["vv"]), rec["updatedAt"],
+                             int(rec["tombstone"]), rec["iv"],
+                             rec["ciphertext"], rec.get("deviceId")))
             self.db.execute("DELETE FROM sessions WHERE email = ?", (email,))
             self.db.execute(
                 "UPDATE devices SET revoked=1 WHERE email = ?", (email,))
             token, device_id = self._new_session(email, device_name)
-        return 200, {"token": token, "deviceId": device_id}
+            self.db.commit()
+        except BaseException:
+            self.db.rollback()
+            raise
+        return 200, {"token": token, "deviceId": device_id,
+                     "recordsReencrypted": held}
 
     def _reset(self, body):
         if set(body) <= {"email"}:
@@ -564,11 +672,12 @@ class AccountSync:
             if not any(k in body for k in ("salt", "authProof", "wrappedKey")):
                 return self._reset_recovery_begin(body)
             return self._reset_recovery_commit(body)
-        """Recovery-key re-wrap: proof of recovery key, new password
-        proof/salt, master key re-wrapped under the (same or new)
-        recovery key. Records stay encrypted under the OLD master key;
-        the client re-encrypts every namespace with the new key right
-        after reset (see account-sync.js). All old sessions die here."""
+        """Recovery-key reset commit (KevoRoom shape): proof of the
+        recovery key, new password proof/salt, master key re-wrapped
+        under the (same or new) recovery key, and `records` carrying
+        every namespace re-encrypted under the new key — swapped with
+        the credentials in one transaction (see _commit_reset). All
+        old sessions die here."""
         email = _email(body.get("email"))
         recovery = _proof(body.get("recoveryProof"), "recoveryProof")
         new_proof = _proof(body.get("newAuthProof"), "newAuthProof")
@@ -583,7 +692,9 @@ class AccountSync:
         return self._commit_reset(
             email, _canon(body["newSalt"], 64), new_proof, wrapped,
             _scrypt_hash(new_recovery),
-            _device_name(body.get("deviceName")))
+            _device_name(body.get("deviceName")),
+            records=_validate_reset_records(body.get("records")),
+            expected_salt=row["salt"])
 
     def _reset_recovery_begin(self, body):
         """Lane B first reset call {email, recoveryProof, deviceName}:
@@ -621,7 +732,9 @@ class AccountSync:
             return 401, {"error": "email or recovery key not recognised"}
         return self._commit_reset(
             email, _canon(body["salt"], 64), new_proof, wrapped,
-            _scrypt_hash(recovery), _device_name(body.get("deviceName")))
+            _scrypt_hash(recovery), _device_name(body.get("deviceName")),
+            records=_validate_reset_records(body.get("records")),
+            expected_salt=row["salt"])
 
     def _reset_with_old_proof(self, body):
         """Recovery unwrap yields the old master key, hence the old
@@ -646,7 +759,9 @@ class AccountSync:
         return self._commit_reset(
             email, _canon(body["salt"], 64), new_proof, wrapped,
             _scrypt_hash(recovery) if recovery else None,
-            _device_name(body.get("deviceName")))
+            _device_name(body.get("deviceName")),
+            records=_validate_reset_records(body.get("records")),
+            expected_salt=row["salt"])
 
     def _devices(self, headers):
         email, current = self._auth(headers)

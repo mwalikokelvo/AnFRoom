@@ -65,6 +65,23 @@ def encrypt_record(key, ns, rid, plaintext, vv, updated, tombstone=False):
             "tombstone": tombstone, "iv": b64(iv), "ciphertext": b64(ct)}
 
 
+def reencrypted_records(key, held, writer="dev-reset"):
+    """held: {ns: [record]} -> same set re-encrypted under key,
+    vv advanced by one writer increment (the atomic reset shape)."""
+    out = {}
+    for ns in ("anf", "books", "spanish", "kevoroom"):
+        out[ns] = []
+        for rec in held.get(ns, []):
+            vv = dict(rec["vv"])
+            vv[writer] = vv.get(writer, 0) + 1
+            fresh = encrypt_record(key, ns, rec["id"], MARKER, vv,
+                                   max(rec["updatedAt"], 5000),
+                                   tombstone=rec["tombstone"])
+            fresh["deviceId"] = writer
+            out[ns].append(fresh)
+    return out
+
+
 class AccountSyncTests(unittest.TestCase):
     def setUp(self):
         self.srv = AccountSync()
@@ -484,11 +501,24 @@ class CrossAppShapeTests(unittest.TestCase):
             "salt": self.b64u(new_salt), "authProof": auth_proof(new_key),
             "wrappedKey": wrapped, "deviceName": "phone"})
         self.assertEqual(status, 401)
+        # Old shape (credentials only, records held) fails closed.
         status, out = srv.handle("POST", "/api/account/reset", {}, {
             "email": EMAIL, "oldAuthProof": auth_proof(key),
             "salt": self.b64u(new_salt), "authProof": auth_proof(new_key),
             "wrappedKey": wrapped, "deviceName": "phone"})
+        self.assertEqual(status, 409, out)
+        # Atomic shape: re-encrypted records for every namespace in
+        # the same commit as the new credentials.
+        status, out = srv.handle("POST", "/api/account/reset", {}, {
+            "email": EMAIL, "oldAuthProof": auth_proof(key),
+            "salt": self.b64u(new_salt), "authProof": auth_proof(new_key),
+            "wrappedKey": wrapped, "deviceName": "phone",
+            "records": reencrypted_records(
+                new_key, {"spanish": [dict(rec, vv={dev: 1},
+                                           updatedAt=1000,
+                                           tombstone=False)]})})
         self.assertEqual(status, 200, out)
+        self.assertEqual(out["recordsReencrypted"], 1)
         status, _ = srv.handle("GET", "/api/account/devices",
                                {"Authorization": f"Bearer {token}"})
         self.assertEqual(status, 401)  # old session revoked
@@ -565,13 +595,26 @@ class LaneBShapeTests(unittest.TestCase):
         new_key = master_key("a brand new password", new_salt)
         new_wrap_key = hashlib.pbkdf2_hmac("sha256", recovery, new_salt,
                                            600_000, 32)
+        # Credentials-only commit with records held fails closed.
         status, done = srv.handle("POST", "/api/account/reset", {}, {
             "email": EMAIL, "recoveryProof": recovery_proof(recovery),
             "salt": b64(new_salt), "authProof": auth_proof(new_key),
             "wrappedKey": json.dumps(
                 {"v": 1, **wrap(new_key, new_wrap_key)}),
             "deviceName": "reset phone"})
+        self.assertEqual(status, 409, done)
+        # Atomic commit: records for every namespace ride along.
+        held = {"books": [dict(rec_b, vv={"dev-zzz": 1}, updatedAt=1000,
+                               tombstone=False)]}
+        status, done = srv.handle("POST", "/api/account/reset", {}, {
+            "email": EMAIL, "recoveryProof": recovery_proof(recovery),
+            "salt": b64(new_salt), "authProof": auth_proof(new_key),
+            "wrappedKey": json.dumps(
+                {"v": 1, **wrap(new_key, new_wrap_key)}),
+            "deviceName": "reset phone",
+            "records": reencrypted_records(new_key, held)})
         self.assertEqual(status, 200, done)
+        self.assertEqual(done["recordsReencrypted"], 1)
         status, _ = srv.handle("GET", "/api/account/devices",
                                {"Authorization": f"Bearer {token}"})
         self.assertEqual(status, 401)  # pre-reset sessions revoked
@@ -583,6 +626,162 @@ class LaneBShapeTests(unittest.TestCase):
             "email": EMAIL, "authProof": auth_proof(new_key),
             "deviceName": "new"})
         self.assertEqual(status, 200)
+
+
+class AtomicResetTests(unittest.TestCase):
+    """Reset re-encryption is atomic with the credential swap: a
+    failure mid-commit leaves old credentials + old-key records
+    intact; a successful commit swaps both together."""
+
+    def setUp(self):
+        self.srv = AccountSync()
+        self.salt = secrets.token_bytes(16)
+        self.key = master_key(PASSWORD, self.salt)
+        self.recovery = secrets.token_bytes(32)
+        wrap_key = hashlib.pbkdf2_hmac(
+            "sha256", self.recovery, self.salt, 600_000, 32)
+        status, out = self.srv.handle("POST", "/api/account/register", {}, {
+            "email": EMAIL, "salt": b64(self.salt),
+            "authProof": auth_proof(self.key),
+            "recoveryProof": recovery_proof(self.recovery),
+            "wrappedKey": wrap(self.key, wrap_key),
+            "deviceName": "device A"})
+        self.assertEqual(status, 201, out)
+        self.token, self.dev = out["token"], out["deviceId"]
+        self.held = {}
+        for ns, rid in (("anf", "note:1"), ("books", "book:1"),
+                        ("spanish", "store:x"), ("kevoroom", "identity")):
+            rec = encrypt_record(self.key, ns, rid, MARKER,
+                                 {self.dev: 1}, 1000)
+            self.srv.handle("PUT", f"/api/sync/{ns}",
+                            {"Authorization": f"Bearer {self.token}"},
+                            {"records": [rec]})
+            self.held[ns] = [dict(rec, tombstone=False)]
+        tomb = encrypt_record(self.key, "books", "book:gone", "",
+                              {self.dev: 2}, 2000, tombstone=True)
+        self.srv.handle("PUT", "/api/sync/books",
+                        {"Authorization": f"Bearer {self.token}"},
+                        {"records": [tomb]})
+        self.held["books"].append(dict(tomb, tombstone=True))
+        self.new_salt = secrets.token_bytes(16)
+        self.new_key = master_key("a brand new password", self.new_salt)
+        new_wrap_key = hashlib.pbkdf2_hmac(
+            "sha256", self.recovery, self.new_salt, 600_000, 32)
+        self.wrapped = wrap(self.new_key, new_wrap_key)
+
+    def commit(self, records_marker="atomic"):
+        body = {"email": EMAIL,
+                "recoveryProof": recovery_proof(self.recovery),
+                "newSalt": b64(self.new_salt),
+                "newAuthProof": auth_proof(self.new_key),
+                "newRecoveryProof": recovery_proof(self.recovery),
+                "wrappedKey": self.wrapped, "deviceName": "reset"}
+        if records_marker == "atomic":
+            body["records"] = reencrypted_records(self.new_key, self.held)
+        elif records_marker is not None:
+            body["records"] = records_marker
+        return self.srv.handle("POST", "/api/account/reset", {}, body)
+
+    def stored(self):
+        return {ns: self.srv._records(EMAIL, ns)
+                for ns in ("anf", "books", "spanish", "kevoroom")}
+
+    def login(self, password):
+        _, salt_out = self.srv.handle("POST", "/api/account/salt", {},
+                                      {"email": EMAIL})
+        key = master_key(password, unb64(salt_out["salt"]))
+        return self.srv.handle("POST", "/api/account/login", {}, {
+            "email": EMAIL, "authProof": auth_proof(key),
+            "deviceName": "check"})
+
+    def assert_unchanged(self, before):
+        self.assertEqual(self.stored(), before)
+        status, _ = self.login(PASSWORD)
+        self.assertEqual(status, 200)       # old credentials intact
+        status, _ = self.login("a brand new password")
+        self.assertEqual(status, 401)       # new ones not half-applied
+        status, _ = self.srv.handle(
+            "GET", "/api/account/devices",
+            {"Authorization": f"Bearer {self.token}"})
+        self.assertEqual(status, 200)       # old session not revoked
+
+    def test_old_shape_fails_closed_when_records_held(self):
+        before = self.stored()
+        status, out = self.commit(records_marker=None)
+        self.assertEqual(status, 409, out)
+        self.assert_unchanged(before)
+
+    def test_partial_or_mismatched_records_change_nothing(self):
+        before = self.stored()
+        good = reencrypted_records(self.new_key, self.held)
+        cases = []
+        missing_ns = {k: v for k, v in good.items() if k != "anf"}
+        cases.append(missing_ns)                       # namespace omitted
+        dropped = json.loads(json.dumps(good))
+        dropped["books"] = dropped["books"][:1]
+        cases.append(dropped)                          # record dropped
+        invented = json.loads(json.dumps(good))
+        invented["anf"].append(dict(invented["anf"][0], id="note:new"))
+        cases.append(invented)                         # record invented
+        stale_vv = json.loads(json.dumps(good))
+        stale_vv["anf"][0]["vv"] = {self.dev: 1}
+        cases.append(stale_vv)                         # vv not advanced
+        flipped = json.loads(json.dumps(good))
+        flipped["books"][0]["tombstone"] = True
+        cases.append(flipped)                          # tombstone flipped
+        for records in cases:
+            status, out = self.commit(records_marker=records)
+            self.assertIn(status, (400, 409), out)
+            self.assert_unchanged(before)
+
+    def test_crash_mid_commit_rolls_everything_back(self):
+        before = self.stored()
+        real_new_session = self.srv._new_session
+
+        def crash(email, device_name):
+            raise RuntimeError("simulated crash mid-commit")
+
+        # Crash after credentials + records were written inside the
+        # transaction (session issuance is the last step).
+        self.srv._new_session = crash
+        try:
+            with self.assertRaises(RuntimeError):
+                self.commit()
+        finally:
+            self.srv._new_session = real_new_session
+        self.assert_unchanged(before)
+        # And the same commit then succeeds cleanly on retry.
+        status, out = self.commit()
+        self.assertEqual(status, 200, out)
+
+    def test_successful_commit_swaps_credentials_and_records(self):
+        status, out = self.commit()
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["recordsReencrypted"], 5)
+        status, _ = self.login(PASSWORD)
+        self.assertEqual(status, 401)       # old password dead
+        status, login = self.login("a brand new password")
+        self.assertEqual(status, 200, login)
+        status, _ = self.srv.handle(
+            "GET", "/api/account/devices",
+            {"Authorization": f"Bearer {self.token}"})
+        self.assertEqual(status, 401)       # old sessions revoked
+        stored = self.stored()
+        for ns, recs in stored.items():
+            for rec in recs:
+                self.assertEqual(rec["vv"].get("dev-reset"), 1)
+                if AESGCM and not rec["tombstone"]:
+                    plain = AESGCM(self.new_key).decrypt(
+                        unb64(rec["iv"]), unb64(rec["ciphertext"]),
+                        f"{ns}/{rec['id']}".encode())
+                    self.assertEqual(plain.decode(), MARKER)
+                    with self.assertRaises(InvalidTag):
+                        AESGCM(self.key).decrypt(
+                            unb64(rec["iv"]), unb64(rec["ciphertext"]),
+                            f"{ns}/{rec['id']}".encode())
+        tomb = [r for r in stored["books"] if r["id"] == "book:gone"][0]
+        self.assertTrue(tomb["tombstone"])  # tombstone preserved
+
 
 
 class HttpRoutingTests(unittest.TestCase):

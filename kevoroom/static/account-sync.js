@@ -323,58 +323,74 @@ async function asPasskeyLogin() {
   asStore.set("email", email); asStore.set("wrappedKey", out.wrappedKey);
   asStatus(out.note || "Signed in with passkey.");
 }
-/* Recovery reset: unwrap old master key, set a new password, re-wrap,
-   then re-encrypt every namespace under the new key (records were
-   encrypted under the old one). Export first if anything looks off. */
+/* Recovery reset, atomic: unwrap the old master key, re-encrypt
+   EVERY namespace under the new password's key locally, then send
+   the re-encrypted records and the new credentials in ONE reset
+   commit. The server swaps both in a single transaction, so a crash
+   or failure anywhere leaves the old credentials and old-key records
+   intact together — never a mix. If records changed mid-reset the
+   server refuses (409) and this retries from a fresh prepare. */
 async function asReset() {
   const email = $as("as-email").value.trim().toLowerCase();
   const recovery = asRecoveryBytes($as("as-reset-recovery").value);
   if (recovery.length !== 32) throw new Error("Recovery key looks incomplete.");
   const newPassword = $as("as-reset-password").value;
   if (newPassword.length < 10) throw new Error("New password needs at least 10 characters.");
-  const prep = await asApi("POST", "/api/account/reset/prepare", {
-    email, recoveryProof: await asRawProof(recovery, "anf-recovery-v1"),
-  });
-  const oldKey = await asUnwrap(prep.wrappedKey,
-    await asDeriveKey(recovery, unb64(prep.salt))); // throws if key wrong
+  const recoveryProof = await asRawProof(recovery, "anf-recovery-v1");
   const newSalt = crypto.getRandomValues(new Uint8Array(16));
   const newKey = await asDeriveKey(enc.encode(newPassword), newSalt);
-  const deviceId = asStore.get("deviceId", "device");
-  const queueAll = {};
-  for (const ns of [AS_NS]) {
-    queueAll[ns] = [];
-    for (const rec of prep.records[ns] || []) {
-      const vv = { ...rec.vv }; vv[deviceId] = (vv[deviceId] || 0) + 1;
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const plain = rec.tombstone ? enc.encode("null")
-        : await crypto.subtle.decrypt(
-            { name: "AES-GCM", iv: unb64(rec.iv),
-              additionalData: enc.encode(ns + "/" + rec.id) },
-            oldKey, unb64(rec.ciphertext));
-      const ct = await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv, additionalData: enc.encode(ns + "/" + rec.id) },
-        newKey, plain);
-      queueAll[ns].push({ id: rec.id, vv, updatedAt: Date.now(),
-        tombstone: rec.tombstone, deviceId, iv: b64(iv), ciphertext: b64(ct) });
+  const wrappedKey = await asWrap(newKey, await asDeriveKey(recovery, newSalt));
+  const writer = "dev-" + [...crypto.getRandomValues(new Uint8Array(8))]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  let out = null, reencrypted = 0;
+  for (let attempt = 0; attempt < 3 && !out; attempt++) {
+    const prep = await asApi("POST", "/api/account/reset/prepare", {
+      email, recoveryProof,
+    });
+    const oldKey = await asUnwrap(prep.wrappedKey,
+      await asDeriveKey(recovery, unb64(prep.salt))); // throws if key wrong
+    const records = {};
+    reencrypted = 0;
+    for (const ns of AS_ALL_NS) {
+      records[ns] = [];
+      for (const rec of prep.records[ns] || []) {
+        const vv = { ...rec.vv }; vv[writer] = (vv[writer] || 0) + 1;
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const plain = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: unb64(rec.iv),
+            additionalData: enc.encode(ns + "/" + rec.id) },
+          oldKey, unb64(rec.ciphertext)); // raw bytes: format preserved
+        const ct = await crypto.subtle.encrypt(
+          { name: "AES-GCM", iv, additionalData: enc.encode(ns + "/" + rec.id) },
+          newKey, plain);
+        records[ns].push({ id: rec.id, vv, updatedAt: Date.now(),
+          tombstone: rec.tombstone, deviceId: writer,
+          iv: b64(iv), ciphertext: b64(ct) });
+        reencrypted++;
+      }
+    }
+    try {
+      out = await asApi("POST", "/api/account/reset", {
+        email, recoveryProof,
+        newSalt: b64(newSalt), newAuthProof: await asProof(newKey, "anf-auth-v1"),
+        newRecoveryProof: recoveryProof, wrappedKey, records,
+        deviceName: $as("as-device").value.trim() || "this device",
+      });
+    } catch (e) {
+      if (!/changed during the reset/.test(e.message) || attempt === 2) throw e;
     }
   }
-  const out = await asApi("POST", "/api/account/reset", {
-    email, recoveryProof: await asRawProof(recovery, "anf-recovery-v1"),
-    newSalt: b64(newSalt), newAuthProof: await asProof(newKey, "anf-auth-v1"),
-    newRecoveryProof: await asRawProof(recovery, "anf-recovery-v1"),
-    wrappedKey: await asWrap(newKey, await asDeriveKey(recovery, newSalt)),
-    deviceName: $as("as-device").value.trim() || "this device",
-  });
   asState.key = newKey; asState.email = email;
   asStore.set("token", out.token); asStore.set("deviceId", out.deviceId);
   asStore.set("email", email);
-  asStore.set("queueAll", queueAll); // ciphertext only; flushed by sync
-  asStore.set("records", {});
+  // Local ciphertext queues hold old-key records; they must never be
+  // flushed under the new credentials. Drop them and pull fresh.
+  asStore.del("queue"); asStore.del("queueAll"); asStore.set("records", {});
   await asSync();
-  asStatus("Password reset with recovery key; KevoRoom records were "
-    + "re-encrypted under the new password. Other apps' records stay "
-    + "under the old key until you reset there too — do that in each "
-    + "app, and sign in on other devices with the new password.");
+  asStatus("Password reset with recovery key; " + reencrypted
+    + " synced record(s) across all apps were re-encrypted under the "
+    + "new password in the same step. Sign in on other devices with "
+    + "the new password.");
 }
 async function asSaveSynced() {
   if (!asState.key) throw new Error("Unlock with your password first.");
