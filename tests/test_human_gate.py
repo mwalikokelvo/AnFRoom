@@ -142,6 +142,66 @@ class HumanGateTest(unittest.TestCase):
                            "current_head_sha": C})
         self.assertEqual(status["state"], "escalated")
 
+    def test_registered_ai_role_cannot_act_as_human(self):
+        for role in ("human", "owner"):
+            reg = self.room.register_agent("synthetic-" + role, role,
+                                           ["read", "post", "verify"], kind="ai")
+            actor = self.room.auth(reg["token"])
+            self.room.add_member(self.owner, "ops", reg["agent_id"])
+            a = ask(self.room, self.builder, "ops", "role-" + role, "Choose?")
+            with self.assertRaisesRegex(PermissionError, "human-only"):
+                answer(self.room, actor, a["id"], "yes")
+            for sha in (A, B, C):
+                record_review(self.room, self.reviewer, "ops", "role-" + role,
+                              sha, "changes")
+            with self.assertRaisesRegex(PermissionError, "human-only"):
+                resolve_escalation(self.room, actor, "ops", "role-" + role)
+            self.room.db.execute("UPDATE rooms SET paused=1 WHERE name='ops'")
+            with self.assertRaises(PermissionError):
+                list_asks(self.room, actor, "ops")
+            # Human owner may still answer the decision while paused.
+            self.assertEqual(answer(self.room, self.owner, a["id"], "yes")["state"],
+                             "answered")
+            self.room.db.execute("UPDATE rooms SET paused=0 WHERE name='ops'")
+            rid = self.room._room("ops")["id"]
+            self.room.db.execute("UPDATE members SET status='banned' WHERE room_id=? AND agent_id=?",
+                                 (rid, reg["agent_id"]))
+            with self.assertRaises(PermissionError):
+                list_asks(self.room, actor, "ops")
+
+    def test_encrypted_room_refuses_plaintext_decisions_and_reviews(self):
+        self.room.create_room(self.owner, "locked", e2ee=True)
+        self.room.add_member(self.owner, "locked", self.bot["agent_id"])
+        for actor in (self.owner, self.builder):
+            for operation in (
+                lambda: ask(self.room, actor, "locked", "synthetic", "PRIVATE_FIXTURE"),
+                lambda: list_asks(self.room, actor, "locked"),
+                lambda: record_review(self.room, actor, "locked", "synthetic", A, "pass"),
+                lambda: review_status(self.room, actor, "locked", "synthetic", A),
+                lambda: resolve_escalation(self.room, actor, "locked", "synthetic"),
+            ):
+                with self.assertRaisesRegex(PermissionError, "E2EE"):
+                    operation()
+        rid = self.room._room("locked")["id"]
+        for table in ("decision_asks", "review_streams", "review_heads"):
+            self.assertEqual(self.room.db.execute(
+                f"SELECT COUNT(*) FROM {table} WHERE room_id=?", (rid,)).fetchone()[0], 0)
+        # Synthetic historical row: ID lookups must not return or edit it.
+        self.room.db.execute(
+            "INSERT INTO decision_asks VALUES(?,?,?,?,?,?,?,'pending',NULL,NULL,?,?)",
+            ("old-fixture", rid, "synthetic", "PRIVATE_FIXTURE", "", "[]",
+             self.owner["id"], 0, 0))
+        self.room.db.commit()
+        with self.assertRaisesRegex(PermissionError, "E2EE"):
+            answer(self.room, self.owner, "old-fixture", "yes")
+        with self.assertRaisesRegex(PermissionError, "E2EE"):
+            withdraw(self.room, self.owner, "old-fixture")
+        self.assertEqual(self.room.db.execute(
+            "SELECT state FROM decision_asks WHERE id='old-fixture'").fetchone()[0],
+                         "pending")
+        self.assertFalse(self.room.db.execute(
+            "SELECT 1 FROM audit WHERE detail LIKE '%PRIVATE_FIXTURE%'").fetchone())
+
     def test_public_room_refused(self):
         self.room.create_room(self.owner, "pub", visibility="public-read")
         with self.assertRaises(PermissionError):
