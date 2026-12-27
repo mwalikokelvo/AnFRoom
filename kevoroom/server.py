@@ -1,9 +1,11 @@
 """HTTP + MCP-friendly JSON-RPC surface over the thin core. Stdlib only."""
-import json, os, threading
+import gzip, hashlib, json, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .core import Room
-from .hardening import RateLimiter, verify_github_signature
+from .hardening import RateLimiter, WebPolicy, verify_github_signature
+from .imports import loads_bounded
+from .update_check import UpdateChecker
 
 STATIC = Path(__file__).parent / "static"
 STATIC_FILES = {
@@ -11,6 +13,8 @@ STATIC_FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
+    "/motion.css": ("motion.css", "text/css; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -20,6 +24,26 @@ STATIC_FILES = {
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
        "connect-src 'self'; manifest-src 'self'; worker-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+_STATIC_CACHE = {}
+_TEXT = (".html", ".js", ".css", ".svg", ".webmanifest")
+
+def _static(name):
+    """(raw, gzipped-or-None, etag), cached until the file changes.
+    Shell files are public and identical for everyone, so they are
+    the only responses ever compressed or revalidated: API JSON
+    stays no-store and uncompressed (tokens never ride a cache or a
+    compression oracle)."""
+    path = STATIC / name
+    st = path.stat()
+    hit = _STATIC_CACHE.get(name)
+    if hit and hit[0] == (st.st_mtime_ns, st.st_size):
+        return hit[1]
+    raw = path.read_bytes()
+    gz = gzip.compress(raw, 6) if name.endswith(_TEXT) else None
+    out = (raw, gz, '"' + hashlib.sha256(raw).hexdigest()[:16] + '"')
+    _STATIC_CACHE[name] = ((st.st_mtime_ns, st.st_size), out)
+    return out
 
 TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_claim",
          "complete_task", "verify_task", "request_decision", "decide", "presence",
@@ -61,9 +85,45 @@ TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_cl
          "optimizer_audit",
          "pill_snapshot", "pill_listen", "pill_stop_listening", "pill_submit",
          "pill_safety_check", "pill_confirm", "pill_finish_lane",
-         "pill_stop_lane", "pill_kill",
+         "pill_stop_lane", "pill_kill", "pill_set_action_mode",
+         "pill_tick", "pill_user_takeover", "pill_start_step", "pill_finish_step",
+         "pill_register_numbered", "pill_select_numbered", "pill_hide_numbered",
+         "pill_set_approval_mode", "pill_set_share_names",
+         "pill_provider_changed",
+         "desk_snapshot", "desk_what_leaves", "desk_local_command",
+         "desk_esc", "desk_summon", "desk_first_run", "desk_dedup",
+         "desk_strip_env_preview", "desk_workflow_dry_run",
+         "desk_update_offer", "desk_update_approve_download",
+         "desk_update_downloaded", "desk_deeper_snapshot",
+         "desk_resolve_target", "desk_workflow_import_preview",
+         "desk_capture_decision", "desk_workflow_export",
+         "desk_display_point", "desk_workflow_approve_pending",
+         "desk_audit_append", "desk_audit_verify",
+         "desk_recovery_checkpoint", "desk_recovery_resume",
+         "desk_update_approve_restart",
          "attach_prompt_gate", "validate_prompt_gate", "compile_prompt",
-         "teachback_start", "teachback_check"]
+         "teachback_start", "teachback_check", "harness_compare",
+         "harness_one_line", "harness_selection",
+         "offline_enqueue", "offline_queue", "offline_flush",
+         "offline_ack", "offline_receipts",
+         "key_backup_create", "key_backup_list", "key_backup_update",
+         "token_issue", "token_rotate", "token_revoke",
+         "token_revoke_all", "token_list",
+         "factory_start", "factory_submit", "factory_verdict",
+         "factory_escalate", "factory_decide", "factory_job",
+         "factory_board", "factory_export", "factory_failure",
+         "factory_ci_record", "factory_lesson_promote",
+         "factory_metrics",
+         "council_opinion", "council_challenge", "council_rebut",
+         "council_adjudicate", "council_packet", "council_plan",
+         "council_escape", "council_escape_close",
+         "bots_templates", "bots_list", "bots_create", "bots_update",
+         "bots_test", "bots_enable", "bots_disable", "bots_kill",
+         "bots_heartbeat", "bots_tick", "bots_run", "bots_log",
+         "bots_rollback", "bots_diff", "bots_export", "bots_import",
+         "bots_memory_propose", "bots_memory_promote", "bots_memory",
+         "bots_trust_check", "bots_trust_confirm", "bots_missed_call", "bots_optout",
+         "bots_preapprove"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
@@ -78,10 +138,18 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
         limiter.check(str(client_key), category)
     # Dispatch-level locking for E2EE read paths (and bootstrap registration)
     # so a concurrent revoke/rotation/pause cannot interleave with a read.
-    if method in E2EE_READ_METHODS or method == "register_agent":
-        with room.lock:
-            return _dispatch(room, token, method, args)
-    return _dispatch(room, token, method, args)
+    try:
+        if method in E2EE_READ_METHODS or method == "register_agent":
+            with room.lock:
+                return _dispatch(room, token, method, args)
+        return _dispatch(room, token, method, args)
+    except PermissionError as e:
+        if limiter is not None and str(e) == "bad or revoked token":
+            # Count failures per client (never per presented token):
+            # guessing and leaked-token probing hit 429 quickly, a
+            # partner with a working token never sees this bucket.
+            limiter.check(str(client_key), "auth_failure")
+        raise
 
 def _dispatch(room, token, method, args):
     args = args or {}
@@ -111,7 +179,18 @@ def _dispatch(room, token, method, args):
         "compile_prompt": lambda: __import__("kevoroom.prompting", fromlist=["compile_prompt"]).compile_prompt(args.get("rough", ""), args.get("platform", "other"), args.get("mode", "auto"), args.get("outcome"), args.get("check"), args.get("research"), args.get("examples")),
         "teachback_start": lambda: __import__("kevoroom.teachback", fromlist=["start"]).start(args.get("source", ""), args.get("mode", "anf")),
         "teachback_check": lambda: __import__("kevoroom.teachback", fromlist=["check"]).check(args.get("source", ""), args.get("explanation", ""), args.get("mode", "anf")),
-        "tasks": lambda: room.list_tasks(actor, args.get("room")),
+        "harness_compare": lambda: __import__("kevoroom.harness_runs", fromlist=["compare"]).compare(args.get("runs") or [], args.get("need", "decide-and-prove")),
+        "harness_one_line": lambda: __import__("kevoroom.harness_runs", fromlist=["one_line_change"]).one_line_change(args.get("before") or {}, args.get("after") or {}),
+        "harness_selection": lambda: __import__("kevoroom.harness_runs", fromlist=["selection_gate"]).selection_gate(args.get("parent") or {}, args.get("candidate") or {}),
+        "offline_enqueue": lambda: __import__("kevoroom.store_forward", fromlist=["enqueue"]).enqueue(room, actor, args["recipient"], args.get("body", ""), args.get("client_id", ""), args.get("priority", "normal"), args.get("ttl_hours", 72), args.get("hop_limit", 3)),
+        "offline_queue": lambda: __import__("kevoroom.store_forward", fromlist=["queue"]).queue(room, actor, limit=args.get("limit", 100), offset=args.get("offset", 0)),
+        "offline_flush": lambda: __import__("kevoroom.store_forward", fromlist=["flush"]).flush(room, actor),
+        "offline_ack": lambda: __import__("kevoroom.store_forward", fromlist=["ack"]).ack(room, actor, args["entry_id"]),
+        "offline_receipts": lambda: __import__("kevoroom.store_forward", fromlist=["receipts"]).receipts(room, actor, args["entry_id"]),
+        "key_backup_create": lambda: __import__("kevoroom.store_forward", fromlist=["backup_create"]).backup_create(room, actor, args.get("label", ""), args.get("fingerprint", "")),
+        "key_backup_list": lambda: __import__("kevoroom.store_forward", fromlist=["backup_list"]).backup_list(room, actor),
+        "key_backup_update": lambda: __import__("kevoroom.store_forward", fromlist=["backup_update"]).backup_update(room, actor, args["card_id"], args["step"], args.get("done", True), args.get("check_groups")),
+        "tasks": lambda: room.list_tasks(actor, args.get("room"), args.get("limit"), args.get("offset", 0)),
         "claim_task": lambda: room.claim_task(actor, args["task_id"], args.get("lease_minutes", 60)),
         "heartbeat_claim": lambda: room.heartbeat_claim(actor, args["task_id"], args.get("lease_minutes", 60)),
         "release_claim": lambda: room.release_claim(actor, args["task_id"]),
@@ -119,8 +198,38 @@ def _dispatch(room, token, method, args):
         "verify_task": lambda: room.verify_task(actor, args["task_id"], args.get("approve", True)),
         "request_decision": lambda: room.request_decision(actor, args["room"], args["question"], args.get("recommendation", ""), args.get("options"), args.get("approver_id")),
         "decide": lambda: room.decide(actor, args["decision_id"], args["outcome"]),
+        "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private")),
+        "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
+        "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
+        "council_opinion": lambda: room.council_opinion(actor, args["task_id"], args.get("lens"), args.get("stance"), args.get("head_sha"), findings=args.get("findings"), evidence=args.get("evidence", ""), identity=args.get("identity"), usage=args.get("usage"), blind=bool(args.get("blind"))),
+        "council_challenge": lambda: room.council_challenge(actor, args["task_id"], args.get("head_sha"), args.get("findings"), evidence=args.get("evidence", ""), lens=args.get("lens", "general"), identity=args.get("identity"), usage=args.get("usage")),
+        "council_rebut": lambda: room.council_rebut(actor, args["task_id"], args.get("parent_id"), evidence=args.get("evidence", ""), findings=args.get("findings"), stance=args.get("stance", "disputes"), identity=args.get("identity"), usage=args.get("usage")),
+        "council_adjudicate": lambda: room.council_adjudicate(actor, args["task_id"], args.get("parent_id"), args.get("outcome"), evidence=args.get("evidence", ""), identity=args.get("identity")),
+        "council_packet": lambda: room.council_packet(actor, args["task_id"], mode=args.get("mode", "second_opinion"), recipient_identity=args.get("recipient_identity"), parent_id=args.get("parent_id")),
+        "council_plan": lambda: room.council_plan(actor, args.get("available_identities"), args.get("risk", "normal"), args.get("sensitivity", "private")),
+        "council_escape": lambda: room.council_escape(actor, args["task_id"], args.get("head_sha"), args.get("what"), args.get("evidence", "")),
+        "council_escape_close": lambda: room.council_escape_close(actor, args.get("escape_id"), args.get("regression_ref"), args.get("fix_sha")),
+        "factory_escalate": lambda: room.factory_escalate(actor, args["task_id"], args.get("questions")),
+        "factory_decide": lambda: room.factory_decide(actor, args["task_id"], args.get("action"), args.get("note", "")),
+        "factory_job": lambda: room.factory_job(actor, args["task_id"]),
+        "factory_board": lambda: room.factory_board(actor),
+        "factory_export": lambda: room.factory_export(actor, args["task_id"]),
+        "factory_failure": lambda: room.factory_failure(actor, args["task_id"], args.get("what_failed"), args.get("evidence", "")),
+        "factory_ci_record": lambda: room.factory_ci_record(actor, args["task_id"], args.get("head_sha"), args.get("result"), args.get("minutes")),
+        "factory_lesson_promote": lambda: room.factory_lesson_promote(actor, args.get("lesson_text")),
+        "factory_metrics": lambda: room.factory_metrics(actor),
         "set_pause": lambda: room.set_pause(actor, args["scope"], args.get("target_id"), args.get("paused", True)),
         "revoke_agent": lambda: room.revoke_agent(actor, args["agent_id"]),
+        "token_issue": lambda: room.token_issue(
+            actor, args["agent_id"], args.get("kind", "partner"),
+            args.get("label", ""), args.get("expires_days")),
+        "token_rotate": lambda: room.token_rotate(
+            actor, args["agent_id"], args.get("token_id"),
+            args.get("grace_seconds", 0), args.get("kind"),
+            args.get("label"), args.get("expires_days")),
+        "token_revoke": lambda: room.token_revoke(actor, args["token_id"]),
+        "token_revoke_all": lambda: room.token_revoke_all(actor, args["agent_id"]),
+        "token_list": lambda: room.token_list(actor, args.get("agent_id")),
         "export": lambda: room.export(actor),
         "audit": lambda: room.audit_log(actor),
         "allowance": lambda: room.allowance(actor),
@@ -325,13 +434,107 @@ def _dispatch(room, token, method, args):
         "pill_listen": lambda: room.pill_listen(
             actor, args.get("mode", "push_to_talk"), args.get("consent", False)),
         "pill_stop_listening": lambda: room.pill_stop_listening(actor),
-        "pill_submit": lambda: room.pill_submit(actor, args.get("title", "")),
+        "pill_submit": lambda: room.pill_submit(actor, args.get("title", ""), steps=args.get("steps")),
         "pill_safety_check": lambda: room.pill_safety_check(actor),
         "pill_confirm": lambda: room.pill_confirm(actor, args.get("approve")),
         "pill_finish_lane": lambda: room.pill_finish_lane(
             actor, args["lane_id"], args.get("ok")),
         "pill_stop_lane": lambda: room.pill_stop_lane(actor, args["lane_id"]),
         "pill_kill": lambda: room.pill_kill(actor),
+        "pill_set_action_mode": lambda: room.pill_set_action_mode(
+            actor, args.get("mode"), args.get("allow_drive", False)),
+        "pill_tick": lambda: room.pill_tick(actor),
+        "pill_user_takeover": lambda: room.pill_user_takeover(actor),
+        "pill_start_step": lambda: room.pill_start_step(actor, args.get("index")),
+        "pill_finish_step": lambda: room.pill_finish_step(
+            actor, args.get("index"), args.get("ok")),
+        "pill_register_numbered": lambda: room.pill_register_numbered(
+            actor, args.get("window_id"), args.get("controls")),
+        "pill_select_numbered": lambda: room.pill_select_numbered(
+            actor, args.get("number")),
+        "pill_hide_numbered": lambda: room.pill_hide_numbered(actor),
+        "pill_set_approval_mode": lambda: room.pill_set_approval_mode(
+            actor, args.get("mode")),
+        "pill_set_share_names": lambda: room.pill_set_share_names(
+            actor, args.get("share")),
+        "pill_provider_changed": lambda: room.pill_provider_changed(
+            actor, args.get("provider")),
+        "desk_snapshot": lambda: room.desk_snapshot(actor),
+        "desk_what_leaves": lambda: room.desk_what_leaves(
+            actor, args.get("provider")),
+        "desk_local_command": lambda: room.desk_local_command(
+            actor, args.get("text", ""), args.get("last_action"),
+            args.get("seconds_since", 999)),
+        "desk_esc": lambda: room.desk_esc(actor),
+        "desk_summon": lambda: room.desk_summon(actor),
+        "desk_first_run": lambda: room.desk_first_run(
+            actor, args.get("controls")),
+        "desk_dedup": lambda: room.desk_dedup(
+            actor, args.get("frame", ""), args.get("window_id"),
+            args.get("force", False)),
+        "desk_strip_env_preview": lambda: room.desk_strip_env_preview(
+            actor, args.get("names")),
+        "desk_workflow_dry_run": lambda: room.desk_workflow_dry_run(
+            actor, args.get("workflow"), args.get("variables")),
+        "desk_update_offer": lambda: room.desk_update_offer(
+            actor, args.get("version"), args.get("sha256")),
+        "desk_update_approve_download": lambda:
+            room.desk_update_approve_download(
+                actor, args.get("approve"), args.get("version"),
+                args.get("sha256")),
+        "desk_deeper_snapshot": lambda: room.desk_deeper_snapshot(actor),
+        "desk_resolve_target": lambda: room.desk_resolve_target(
+            actor, args.get("controls"), args.get("query")),
+        "desk_workflow_import_preview": lambda:
+            room.desk_workflow_import_preview(actor, args.get("payload")),
+        "desk_capture_decision": lambda: room.desk_capture_decision(
+            actor, args.get("mode"), args.get("changed"),
+            args.get("dedup_send", True), args.get("listening", False)),
+        "desk_workflow_export": lambda: room.desk_workflow_export(
+            actor, args.get("workflow")),
+        "desk_display_point": lambda: room.desk_display_point(
+            actor, args.get("point"), args.get("display")),
+        "desk_workflow_approve_pending": lambda:
+            room.desk_workflow_approve_pending(actor, args.get("approve")),
+        "desk_audit_append": lambda: room.desk_audit_append(
+            actor, args.get("action", ""), args.get("detail", "")),
+        "desk_audit_verify": lambda: room.desk_audit_verify(
+            actor, args.get("expected_entries"),
+            args.get("expected_head")),
+        "desk_recovery_checkpoint": lambda: room.desk_recovery_checkpoint(
+            actor, args.get("index"), args.get("status")),
+        "desk_recovery_resume": lambda: room.desk_recovery_resume(
+            actor, args.get("total_steps")),
+        "desk_update_downloaded": lambda: room.desk_update_downloaded(
+            actor, args.get("sha256")),
+        "desk_update_approve_restart": lambda:
+            room.desk_update_approve_restart(
+                actor, args.get("approve"), args.get("version"),
+                args.get("sha256")),
+        "bots_templates": lambda: room.bots_templates(actor),
+        "bots_list": lambda: room.bots_list(actor),
+        "bots_create": lambda: room.bots_create(actor, args.get("definition")),
+        "bots_update": lambda: room.bots_update(actor, args["bot_id"], args.get("definition")),
+        "bots_test": lambda: room.bots_test(actor, args["bot_id"], args.get("candidate_calls"), args.get("untrusted_text", "")),
+        "bots_enable": lambda: room.bots_enable(actor, args["bot_id"], args.get("version_hash", "")),
+        "bots_disable": lambda: room.bots_disable(actor, args["bot_id"]),
+        "bots_kill": lambda: room.bots_kill(actor, args.get("on", True)),
+        "bots_heartbeat": lambda: room.bots_heartbeat(actor),
+        "bots_tick": lambda: room.bots_tick(actor),
+        "bots_run": lambda: room.bots_run(actor, args["bot_id"], args.get("planned_calls"), args.get("input_text", ""), args.get("source", "manual"), args.get("tokens", 0), args.get("elapsed_seconds", 0)),
+        "bots_log": lambda: room.bots_log(actor, args["bot_id"]),
+        "bots_rollback": lambda: room.bots_rollback(actor, args["bot_id"], args.get("version", 1)),
+        "bots_diff": lambda: room.bots_diff(args.get("old"), args.get("new")),
+        "bots_export": lambda: room.bots_export(actor, args["bot_id"]),
+        "bots_import": lambda: room.bots_import(actor, args.get("payload")),
+        "bots_memory_propose": lambda: room.bots_memory_propose(actor, args["bot_id"], args.get("room", ""), args.get("text", ""), args.get("source", "")),
+        "bots_memory_promote": lambda: room.bots_memory_promote(actor, args["item_id"]),
+        "bots_memory": lambda: room.bots_memory(actor, args["bot_id"], args.get("room", "")),
+        "bots_trust_check": lambda: room.bots_trust_check(actor, args["bot_id"]),
+        "bots_trust_confirm": lambda: room.bots_trust_confirm(actor, args["bot_id"], args.get("version_hash", ""), args.get("preview_hash", "")),
+        "bots_missed_call": lambda: room.bots_missed_call(actor, args["bot_id"], args.get("number", "")),
+        "bots_optout": lambda: room.bots_optout(actor, args.get("number", ""), args.get("text", "STOP")),
+        "bots_preapprove": lambda: room.bots_preapprove(actor, args["bot_id"], args.get("version_hash", ""), args.get("numbers")),
     }
     if method not in fn: raise ValueError(f"unknown method {method}")
     return fn[method]()
@@ -353,20 +556,81 @@ def handle_github_webhook(room, raw_body, headers, environ=None):
     if not secret or not room_id or not agent_id:
         raise PermissionError("github webhook not configured")
     get = headers.get if hasattr(headers, "get") else lambda k, d=None: d
-    if not verify_github_signature(secret, raw_body,
-                                   get("X-Hub-Signature-256", "")):
-        raise PermissionError("bad webhook signature")
+    signature = get("X-Hub-Signature-256", "")
+    if not verify_github_signature(secret, raw_body, signature):
+        # Rotation overlap, only when the owner explicitly configures
+        # it: the previous secret is honoured until an epoch deadline
+        # at most 24h out. No deadline, a past one, or a far-future
+        # one (a forgotten "temporary" secret) all fail closed. The
+        # default exposed-key flow sets no previous secret at all, so
+        # the old secret dies at restart.
+        import time as _time
+        previous = env.get("KEVOROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS", "")
+        try:
+            until = int(env.get(
+                "KEVOROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS_UNTIL", "0"))
+        except ValueError:
+            until = 0
+        now = int(_time.time())
+        if not (previous and now < until <= now + 24 * 3600
+                and verify_github_signature(previous, raw_body, signature)):
+            raise PermissionError("bad webhook signature")
     event_type = get("X-GitHub-Event", "")
     delivery_id = get("X-GitHub-Delivery", "")
     if not event_type or not delivery_id:
         raise ValueError("webhook event/delivery headers required")
-    payload = json.loads(raw_body.decode("utf-8"))
+    # Signed, so the sender is trusted, but the payload still gets
+    # the same depth/node/NaN caps as every other outside body.
+    payload = loads_bounded(raw_body)
+    if not isinstance(payload, dict):
+        raise ValueError("webhook payload must be an object")
     with room.lock:
         actor = room._agent(agent_id)
         if actor["revoked"]:
             raise PermissionError("webhook sync agent revoked")
         return room.github_event(actor, room_id, event_type, payload, delivery_id,
                                  expected_repo=expected_repo)
+
+def _scheduler_cycle(room):
+    """One scheduler pass, each subsystem isolated: a poison
+    automation can no longer silently block routines every cycle.
+    Failures are audited named, never swallowed; the server lives."""
+    try:
+        row = room.db.execute(
+            "SELECT id FROM agents WHERE role='owner' AND revoked=0 "
+            "ORDER BY created LIMIT 1").fetchone()
+    except Exception:
+        return {"ran": [], "errors": ["owner lookup failed"]}
+    if not row:
+        return {"ran": [], "errors": []}
+    owner = room._agent(row[0])
+    ran, errors = [], []
+    for name, fn in (("automation", lambda: room.automation_tick(owner)),
+                     ("routines", lambda: room.routines_tick(owner)),
+                     ("optimizer", lambda: _optimizer_overnight(room, owner))):
+        try:
+            fn(); ran.append(name)
+        except Exception as e:
+            errors.append(name)
+            try:
+                room.db.rollback()
+                room._audit(owner["id"], "scheduler_error",
+                            f"{name}: {type(e).__name__}: {e}"[:400])
+            except Exception:
+                pass  # DB itself broken; /health says so, loop survives
+    return {"ran": ran, "errors": errors}
+
+
+def health(room):
+    """Honest health: the database must actually answer. A locked,
+    full, or corrupt DB is 503, never a cheerful 200."""
+    try:
+        room.db.execute("SELECT 1 FROM agents LIMIT 1").fetchone()
+    except Exception:
+        return 503, {"ok": False, "service": "kevo-room",
+                     "error": "database unavailable"}
+    return 200, {"ok": True, "service": "kevo-room"}
+
 
 def start_scheduler(room, interval_seconds, stop_event=None):
     """Interval automation_tick wiring. Owner actor; emergency stop inside
@@ -375,17 +639,7 @@ def start_scheduler(room, interval_seconds, stop_event=None):
     stop_event = stop_event or threading.Event()
     def loop():
         while not stop_event.wait(interval):
-            try:
-                row = room.db.execute(
-                    "SELECT id FROM agents WHERE role='owner' AND revoked=0 "
-                    "ORDER BY created LIMIT 1").fetchone()
-                if row:
-                    owner = room._agent(row[0])
-                    room.automation_tick(owner)
-                    room.routines_tick(owner)
-                    _optimizer_overnight(room, owner)
-            except Exception:
-                pass  # tick failures are audited inside automation; never kill server
+            _scheduler_cycle(room)
     thread = threading.Thread(target=loop, daemon=True, name="kevoroom-scheduler")
     thread.start()
     return thread, stop_event
@@ -425,54 +679,217 @@ def _optimizer_overnight(room, owner, environ=None):
     with room.lock:
         return optimizer_tick(room, owner, sources, safe_keys=safe)
 
-def make_handler(room, limiter=None):
+def make_handler(room, limiter=None, policy=None, update_checker=None):
+    update_checker = update_checker or UpdateChecker()
     limiter = limiter or RateLimiter()
+    policy = policy or WebPolicy()  # bad allowlist config fails at startup
     class H(BaseHTTPRequestHandler):
+        # HTTP/1.1 keep-alive (every response carries Content-Length):
+        # the default HTTP/1.0 paid a fresh connection per asset and
+        # per 15s poll. timeout drops idle/stalled sockets.
+        protocol_version = "HTTP/1.1"
+        timeout = 30
+        # Overall body deadline, not just the per-recv socket timeout:
+        # a slow drip (a byte every 29s) would otherwise hold a thread
+        # for hours inside a 1 MB Content-Length.
+        body_deadline = 30
+        _cors_origin = None
         def log_message(self, *a): pass
-        def _headers(self, code, ctype, length):
+        def send_error(self, code, message=None, explain=None):
+            # Stdlib errors (501 unimplemented method, bad request
+            # line) send "Connection: close" but never set this flag:
+            # under keep-alive an unread body would be parsed as the
+            # next request on the same socket.
+            self.close_connection = True
+            super().send_error(code, message, explain)
+        def _headers(self, code, ctype, length, cache="no-store", extra=()):
             self.send_response(code); self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(length))
+            if self._cors_origin:
+                # Exact configured origin only; never "*", never
+                # credentials (auth is a Bearer header, not cookies).
+                self.send_header("Access-Control-Allow-Origin", self._cors_origin)
+                self.send_header("Vary", "Origin")
             self.send_header("Content-Security-Policy", CSP)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache)
+            # extra is always (name, value) pairs -- one type, passed by
+            # keyword, so ETag/304 and 429 Retry-After cannot collide
+            # with the cache argument again.
+            for k, v in extra:
+                self.send_header(k, str(v))
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
             self.end_headers()
-        def _send(self, code, obj):
+        def _send(self, code, obj, extra=()):
             b = json.dumps(obj).encode()
-            self._headers(code, "application/json", len(b)); self.wfile.write(b)
+            self._headers(code, "application/json", len(b), extra=extra)
+            self.wfile.write(b)
+        def _check(self, method, path):
+            # Per-request state: a keep-alive connection must not let
+            # a refused request inherit the last one's CORS origin.
+            self._cors_origin = None
+            bearer = self.headers.get("Authorization", "").startswith("Bearer ") \
+                and bool(self.headers.get("Authorization", "")[7:].strip())
+            bootstrap = path == "/api/register_agent" and not room.db.execute(
+                "SELECT 1 FROM agents WHERE role='owner'").fetchone()
+            self._cors_origin = policy.check(
+                method, path, self.headers, has_bearer=bearer,
+                bootstrap_open=bootstrap)
+        def _close_if_unread_body(self):
+            # GET/OPTIONS never read a body; if one arrived, keep-alive
+            # would parse it as the next request.
+            if self.headers.get("Transfer-Encoding") or \
+                    (self.headers.get("Content-Length") or "0").strip() != "0":
+                self.close_connection = True
+        def do_OPTIONS(self):
+            self._close_if_unread_body()
+            try:
+                self._check("OPTIONS", self.path.split("?", 1)[0])
+                if not self._cors_origin:
+                    raise PermissionError("origin not allowed")
+                self.send_response(204)
+                self.send_header("Access-Control-Allow-Origin", self._cors_origin)
+                self.send_header("Access-Control-Allow-Methods", "GET, POST")
+                self.send_header("Access-Control-Allow-Headers",
+                                 "Authorization, Content-Type")
+                self.send_header("Access-Control-Max-Age", "600")
+                self.send_header("Vary", "Origin")
+                self.send_header("Content-Length", "0")
+                if self.close_connection:
+                    self.send_header("Connection", "close")
+                self.end_headers()
+            except PermissionError as e:
+                self._send(403, {"error": str(e)})
         def do_GET(self):
+            self._close_if_unread_body()
             path = self.path.split("?", 1)[0]
-            if path == "/health": self._send(200, {"ok": True, "service": "kevo-room"})
+            try:
+                self._check("GET", path)
+            except PermissionError as e:
+                self._send(403, {"error": str(e)}); return
+            if path == "/health": self._send(*health(room))
+            elif path == "/update-check":
+                # The notice belongs to the owner-only room dashboard,
+                # not to public room visitors or unauthenticated clients.
+                headers = self.headers.get_all("Authorization") or []
+                token = headers[0][7:].strip() if len(headers) == 1 and \
+                    headers[0].startswith("Bearer ") else ""
+                try:
+                    if not token:
+                        raise PermissionError("owner only")
+                    with room.lock:
+                        room._require_owner(room.auth(token))
+                except PermissionError:
+                    self._send(403, {"error": "not authorized"}); return
+                # Release metadata is cached for 6h, but access is checked
+                # on every request before reaching the checker.
+                self._send(200, update_checker.check())
             elif path in STATIC_FILES:
                 name, ctype = STATIC_FILES[path]
-                b = (STATIC / name).read_bytes()
-                self._headers(200, ctype, len(b)); self.wfile.write(b)
+                raw, gz, etag = _static(name)
+                # no-cache = revalidate every load (shell security
+                # fixes still land immediately), 304 when unchanged
+                # instead of re-sending the whole shell each time.
+                if self.headers.get("If-None-Match") == etag:
+                    self._headers(304, ctype, 0, cache="no-cache",
+                                  extra=(("ETag", etag),)); return
+                extra = [("ETag", etag), ("Vary", "Accept-Encoding")]
+                b = raw
+                if gz and "gzip" in self.headers.get("Accept-Encoding", ""):
+                    b = gz; extra.append(("Content-Encoding", "gzip"))
+                self._headers(200, ctype, len(b), cache="no-cache",
+                              extra=extra)
+                self.wfile.write(b)
             else: self._send(404, {"error": "not found"})
+        def _reject_method(self):
+            # Body (if any) is never read: under HTTP/1.1 keep-alive it
+            # would be parsed as the next request, so close.
+            self.close_connection = True
+            self._send(405, {"error": "method not allowed"})
+        do_PUT = do_PATCH = do_DELETE = _reject_method
+        def _read_body(self, n):
+            end = time.monotonic() + self.body_deadline
+            chunks, got = [], 0
+            while got < n:
+                left = end - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError("request body too slow")
+                self.connection.settimeout(left)
+                chunk = self.rfile.read1(min(65536, n - got))
+                if not chunk:
+                    break
+                chunks.append(chunk); got += len(chunk)
+            self.connection.settimeout(self.timeout)
+            raw = b"".join(chunks)
+            if len(raw) != n:
+                raise ValueError("request body shorter than Content-Length")
+            return raw
         def do_POST(self):
+            body_read = False
             try:
+                self._check("POST", self.path.split("?", 1)[0])
                 if self.headers.get("Transfer-Encoding"):
                     raise ValueError("chunked requests not supported")
+                if len(self.headers.get_all("Content-Length") or []) > 1:
+                    # Two lengths is a smuggling shape behind a tunnel
+                    # proxy, even when both agree.
+                    raise ValueError("duplicate Content-Length")
+                encoding = (self.headers.get("Content-Encoding") or "").strip().lower()
+                if encoding and encoding != "identity":
+                    raise ValueError("encoded request bodies not supported")
                 try:
                     n = int(self.headers.get("Content-Length", 0))
                 except ValueError:
                     raise ValueError("bad Content-Length")
                 if n < 0 or n > 1_000_000: raise ValueError("request too large")
-                raw = self.rfile.read(n)
+                if n and self.path != "/webhooks/github":
+                    # JSON only, no uploads: a declared non-JSON type
+                    # (multipart, form, octet-stream) is refused. An
+                    # absent type stays allowed for plain partners;
+                    # the signed webhook keeps GitHub's own setting.
+                    ctype = (self.headers.get("Content-Type") or "")
+                    ctype = ctype.split(";", 1)[0].strip().lower()
+                    if ctype and ctype != "application/json":
+                        raise ValueError("request body must be application/json")
+                raw = self._read_body(n); body_read = True
                 client = self.client_address[0] if self.client_address else "local"
                 if self.path == "/webhooks/github":
                     limiter.check(client, "webhook")
                     self._send(200, handle_github_webhook(room, raw, self.headers))
                     return
-                body = json.loads(raw or b"{}")
+                if self.path != "/mcp" and not self.path.startswith("/api/"):
+                    self._send(404, {"error": "not found"}); return
+                # Throttle and (when a Bearer is presented) authenticate
+                # BEFORE parsing: an unauthenticated 1 MB body used to
+                # reach the JSON parser unthrottled. A legacy body token
+                # cannot be checked pre-parse, so it relies on this
+                # bucket plus the bounded parser. Bootstrap registration
+                # has no owner to authenticate against yet.
+                limiter.check(client, "body")
+                bearer = self.headers.get("Authorization", "")\
+                    .removeprefix("Bearer ").strip()
+                bootstrap = self.path == "/api/register_agent" and not \
+                    room.db.execute(
+                        "SELECT 1 FROM agents WHERE role='owner'").fetchone()
+                if bearer and not bootstrap:
+                    try:
+                        room.auth(bearer)
+                    except PermissionError as e:
+                        if str(e) == "bad or revoked token":
+                            limiter.check(client, "auth_failure")
+                        raise
+                body = loads_bounded(raw or b"{}")
                 if not isinstance(body, dict): raise ValueError("body must be an object")
-                token = (self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
-                         or body.get("token"))
+                token = bearer or body.get("token")
                 if self.path == "/mcp":
                     m, p = body.get("method"), body.get("params") or {}
                     if not isinstance(p, dict): raise ValueError("params must be an object")
                     if m == "tools/list":
+                        room.auth(token)  # a Bearer shape is not auth
                         result = {"tools": [{"name": t} for t in TOOLS]}
                     elif m == "tools/call":
                         result = dispatch(room, token, p["name"], p.get("arguments"),
@@ -483,15 +900,57 @@ def make_handler(room, limiter=None):
                     self._send(200, dispatch(room, token, self.path[5:],
                                              body.get("args", body),
                                              limiter=limiter, client_key=client))
-                else: self._send(404, {"error": "not found"})
+            except (TimeoutError, ConnectionError):
+                # Slow drip past the deadline, or the peer vanished
+                # mid-body: close; a reply would race a dead socket.
+                self.close_connection = True
             except PermissionError as e:
+                if not body_read:  # e.g. _check 403: unread body, close
+                    self.close_connection = True
                 code = 429 if "rate limit" in str(e) else 403
-                self._send(code, {"error": str(e)})
+                extra = (("Retry-After", e.retry_after),) \
+                    if code == 429 and getattr(e, "retry_after", None) else ()
+                self._send(code, {"error": str(e)}, extra=extra)
             except (ValueError, KeyError, TypeError) as e:
+                # Chunked / bad or oversized Content-Length land here
+                # with the body unread: close, never keep-alive.
+                if not body_read:
+                    self.close_connection = True
                 self._send(400, {"error": str(e) or "bad request"})
             except Exception:
+                if not body_read:
+                    self.close_connection = True
                 self._send(500, {"error": "internal error"})
     return H
+
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a hard connection cap. Keep-alive
+    connections idle at most the handler timeout, so 64 is generous
+    for a private room and a connection flood cannot mint threads
+    without bound; over the cap the socket is closed, not queued."""
+    daemon_threads = True
+    max_connections = 64
+
+    def __init__(self, *args, **kwargs):
+        self._slots = threading.BoundedSemaphore(self.max_connections)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            request.close()
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost"}
 
@@ -517,4 +976,4 @@ def serve(db_path=None, host="127.0.0.1", port=None):
         start_scheduler(room, interval)
         print(f"Automation scheduler tick every {interval}s")
     print(f"Kevo Room on http://{host}:{port} (health: /health, api: /api/<method>, mcp: /mcp)")
-    ThreadingHTTPServer((host, port), make_handler(room)).serve_forever()
+    BoundedThreadingHTTPServer((host, port), make_handler(room)).serve_forever()

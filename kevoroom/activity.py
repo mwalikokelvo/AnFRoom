@@ -13,7 +13,7 @@ STATES = ("waiting", "working", "blocked", "done")
 _TASK_STATE = {
     "Proposed": ("waiting", "proposed, not queued yet"),
     "Queued": ("waiting", "queued, unclaimed"),
-    "Needs Kelvin": ("waiting", "waiting on the user"),
+    "Needs User": ("waiting", "waiting on the user"),
     "In review": ("waiting", "waiting for review"),
     "Claimed": ("working", "claimed"),
     "In flight": ("working", "in flight"),
@@ -68,7 +68,7 @@ def activity_items(room, now=None, actor=None):
         items.append({
             "id": r["id"], "kind": "decision", "title": r["question"],
             "state": "waiting", "reason": "decision waiting on the user",
-            "status": "Needs Kelvin", "room": r["room"], "repo": "",
+            "status": "Needs User", "room": r["room"], "repo": "",
             "agent": "", "at": r["created"],
             "age_seconds": _age(now, r["created"]), "lease_expires": 0,
         })
@@ -107,10 +107,19 @@ def activity_items(room, now=None, actor=None):
             if r["task_id"]:
                 conv_by_task[r["task_id"]] = r["id"]
         step_by_conv = {}
-        for r in room.db.execute(
-                "SELECT conv_id,current_step,status FROM runs "
-                "ORDER BY started DESC"):
-            step_by_conv.setdefault(r["conv_id"], (r["current_step"], r["status"]))
+        # Board conversations only (<=200 task rows): all unarchived
+        # conversations could also blow SQLite's variable limit and
+        # silently lose enrichment via the except below.
+        wanted = sorted({conv_by_task[i["id"]] for i in items
+                         if i["id"] in conv_by_task})
+        if wanted:  # was: every run ever, on every dashboard poll
+            marks = ",".join("?" * len(wanted))
+            for r in room.db.execute(
+                    "SELECT conv_id,current_step,status FROM runs "
+                    f"WHERE conv_id IN ({marks}) ORDER BY started DESC",
+                    wanted):
+                step_by_conv.setdefault(r["conv_id"],
+                                        (r["current_step"], r["status"]))
         for item in items:
             cid = conv_by_task.get(item["id"], "")
             item["conversation_id"] = cid
@@ -128,7 +137,7 @@ def activity_items(room, now=None, actor=None):
         item["next_action"] = item.get("current_step") or _NEXT[item["state"]]
         item["urgency"] = {"waiting": 0, "blocked": 1, "working": 2,
                            "done": 3}[item["state"]]
-        if item["status"] == "Needs Kelvin":
+        if item["status"] == "Needs User":
             item["urgency"] = -1
             item["next_action"] = "Decide / answer the user's ask"
     # Waiting longest first (the human's queue), then working, blocked, done.

@@ -2257,6 +2257,20 @@
    "capability": "Craft Anything clean-room study loop concepts",
    "date": "2026-12-14",
    "evidence": "Thin core kevoroom/corrections.py check_against_original: similarity+token-overlap proof harness, scores only, tests; no proprietary clone/install",
+   "gate": {
+    "check": "tests green; near-copy fixture too_close, original fixture pass; texts never stored/echoed",
+    "examples": [
+     "check-against-original proof"
+    ],
+    "interview": {
+     "note": "Clear: user directed harvest; mechanisms only, never clone proprietary look/code",
+     "status": "clear"
+    },
+    "outcome": "Own-app builds prove originality against studied originals before Done",
+    "research": [
+     "AgenticSkills harvest Dec 14-15 2026; completeness audit doc Dec 15"
+    ]
+   },
    "next_action": "Use as proof step in UI rounds with screenshot proof; approval cards stay human",
    "owner": "kevo",
    "reuse_candidates": [
@@ -2264,21 +2278,7 @@
     "AnFBooks competitor study"
    ],
    "source": "AgenticSkills harvest Dec 14-15 2026 (workspace agentic-skills-study/REPORT.md)",
-   "status": "built",
-   "gate": {
-    "outcome": "Own-app builds prove originality against studied originals before Done",
-    "check": "tests green; near-copy fixture too_close, original fixture pass; texts never stored/echoed",
-    "examples": [
-     "check-against-original proof"
-    ],
-    "research": [
-     "AgenticSkills harvest Dec 14-15 2026; completeness audit doc Dec 15"
-    ],
-    "interview": {
-     "note": "Clear: user directed harvest; mechanisms only, never clone proprietary look/code",
-     "status": "clear"
-    }
-   }
+   "status": "built"
   },
   {
    "allocation": [
@@ -3149,19 +3149,19 @@
    "date": "2026-12-15",
    "evidence": "AnFSpanish #68 stories, #69 listen-all fix, #70 home loop/cards/analytics, #72 explain merged Dec 15 2026; 2021 novel text not bundled; device UNVERIFIED",
    "gate": {
-    "outcome": "Learner reads/listens graded stories at level with questions, glossary, home loop",
     "check": "verify-graded-stories + verify-home-loop green in CI; device UNVERIFIED until user look",
     "examples": [
      "A1 story with glossary",
      "listen-all across level switch"
     ],
-    "research": [
-     "TwinText/Viaje a Madrid examples Dec 15 2026; original content only"
-    ],
     "interview": {
      "note": "Clear: user chose graded stories first Dec 15 2026; novel text must not be bundled",
      "status": "clear"
-    }
+    },
+    "outcome": "Learner reads/listens graded stories at level with questions, glossary, home loop",
+    "research": [
+     "TwinText/Viaje a Madrid examples Dec 15 2026; original content only"
+    ]
    },
    "next_action": "User device look + release on tap; remainder queued separately",
    "owner": "kevo",
@@ -3175,25 +3175,25 @@
    "allocation": [
     "AnFSpanish"
    ],
-   "capability": "Stories remainder: per-story download/offline state, recommendations, games from own words",
+   "capability": "Stories remainder: recommendations, games from own words",
    "date": "2026-12-15",
-   "evidence": "Audit Dec 15 2026: #68-#70 shipped library/listen/home/cards/analytics; offline state, suggested-next and own-words games not evidenced in merged PRs",
+   "evidence": "Per-story offline state shipped AnFSpanish #75 merged 2026-12-16 (API verified Dec 17); suggested-next and own-words games still not evidenced",
    "gate": {
-    "outcome": "Learner sees downloaded/offline state per story, gets level-fit suggestions, plays games built from own saved words",
-    "check": "Offline fixture: downloaded story opens with network off, state honest; suggestions level-fit; game words only from learner list; screenshot proof",
+    "check": "Suggestions level-fit; game words only from learner list; screenshot proof",
     "examples": [
      "downloaded badge + offline open",
      "game from my words"
     ],
-    "research": [
-     "AnFSpanish #68/#70 merged scope; completeness audit doc Dec 15"
-    ],
     "interview": {
      "note": "Clear: remainder of user-chosen graded-stories direction Dec 15 2026; interview at build",
      "status": "clear"
-    }
+    },
+    "outcome": "Learner gets level-fit suggestions and plays games built from own saved words (offline state already shipped #75)",
+    "research": [
+     "AnFSpanish #68/#70 merged scope; completeness audit doc Dec 15"
+    ]
    },
-   "next_action": "Build offline state first, then suggestions, then own-words games",
+   "next_action": "Suggestions, then own-words games; offline is done, do not rebuild",
    "owner": "kevo",
    "reuse_candidates": [
     "AnFBooks offline packs"
@@ -3412,6 +3412,1846 @@
    ],
    "source": "Capability-max audit Dec 15 2026: underused Kevo capabilities applied to apps/queue (CAPABILITY_MAX.md)",
    "status": "queued"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Pill action modes dry-run/guide/background/drive + step timings + confirm countdown expiry-stops",
+   "date": "2026-12-16",
+   "evidence": "kevoroom/pill.py ActionModes tests; dry-run default, guide never acts, drive explicit+takeover, 30s countdown expiry never approves; FREEFALL.md",
+   "gate": {
+    "check": "Tests: dry/guide act on nothing, drive needs explicit enable, takeover stops foreground only, countdown expiry stops never approves, step durations recorded",
+    "examples": [
+     "Dry-run onboarding plans on real screen, clicks nothing",
+     "Background acts, pointer stays put; Drive takeover on touch"
+    ],
+    "interview": {
+     "note": "Standing direction: mine littlest lessons, implement safe thin slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "Owner picks how much the agent may act: plan-only, guide-only, background pointer-stays, or drive with takeover; steps timed; confirm countdown visible",
+    "research": [
+     "Freefall primary repo/README verified live Dec 16 2026, FREEFALL.md"
+    ]
+   },
+   "next_action": "Mode switch UI + AnF wiring screenshot proof, real-device UNVERIFIED",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF pill",
+    "hands-free driving mode"
+   ],
+   "source": "Freefall harvest Dec 16 2026 (mechanisms only, original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Numbered control selection (48 badges, 20s expiry, ambiguity skipped) + provider-change approval/name-sharing reset",
+   "date": "2026-12-16",
+   "evidence": "kevoroom/numbered.py + pill wiring, tests/test_numbered.py 15 tests; OPENSKY.md; real accessibility wiring UNVERIFIED",
+   "gate": {
+    "check": "Tests: 48 cap, duplicate/overlap/editable/password skipped, 20s expiry, consume on select, hide/stop/window-change clears, names hidden from model by default, provider reset, model cannot change settings",
+    "examples": [
+     "Say the badge number for Send instead of guessing its coordinates",
+     "Switch provider and reduced approval + name sharing reset to safe defaults"
+    ],
+    "interview": {
+     "note": "Standing direction: mine littlest lessons, implement safe thin slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "User picks an on-screen control by badge number; selection preview always needs explicit approval; consent resets when provider changes",
+    "research": [
+     "OpenSky primary repo verified Dec 16-17 2026, OPENSKY.md",
+     "kevoroom/pill.py action modes + confirm flow"
+    ]
+   },
+   "next_action": "AnF accessibility lookup + badge overlay with screenshot/device proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF hands-free list picking",
+    "approval-mode state"
+   ],
+   "source": "OpenSky harvest Dec 16-17 2026 (mechanisms only, original code, no install)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Local workflow replay wait/expect + variables, pointer-drift, screen dedup, what-leaves table UI/API, env-key stripping, first-run no-account test, exact local commands, Esc stop/hide, update ask-before-download",
+   "date": "2026-12-16",
+   "evidence": "kevoroom/desk.py + core/server dispatch + Desk what-leaves UI, tests/test_desk.py 16 tests; OPENSKY.md remainder; screenshot replica workspace proof; live acting/accessibility/device UNVERIFIED",
+   "gate": {
+    "check": "Core tests green (tests/test_desk.py): dry-run plans, approval parks incl. read-first second clause, signed workflow+variables, resume never re-runs earlier steps, env allowlist, bound update approvals; what-leaves screenshot replica; device proof still owed in next_action",
+    "examples": [
+     "Replay a saved workflow with wait/expect steps, confirm before send",
+     "First run with no account proves the local route offline"
+    ],
+    "interview": {
+     "note": "Standing direction: mine littlest lessons, implement safe thin slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "Repeated tasks replay locally through the safety gate; user sees what leaves per provider; child apps inherit no keys; local route proven before any account",
+    "research": [
+     "OpenSky primary repo verified Dec 16-17 2026, OPENSKY.md"
+    ]
+   },
+   "next_action": "AnF device wiring: executor, accessibility lookup, badge overlay, screenshot/device proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "optimizer audit",
+    "guardrails scanner",
+    "tier router"
+   ],
+   "source": "OpenSky harvest Dec 16-17 2026",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Accessibility-tree-first targeting (invoke>click>screenshot), capture policy, provider matrix, local grammar, workflow share/import, update channel, crash recovery, DPI transform, keyboard path, audit chain",
+   "date": "2026-12-16",
+   "evidence": "kevoroom/desk.py deeper mine + dispatch, tests/test_desk.py 23 tests; OPENSKY.md deeper mine; native a11y/invoke/device UNVERIFIED",
+   "gate": {
+    "check": "Core tests green: invoke/click/screenshot routes, ambiguity fallback, capture gating, grammar follow-up window, import dry-run-only, recovery never re-acts, DPI transform, audit chain tamper detection; device proof owed in next_action",
+    "examples": [
+     "Replay a saved workflow with wait/expect steps, confirm before send",
+     "First run with no account proves the local route offline"
+    ],
+    "interview": {
+     "note": "Standing direction: mine littlest lessons, implement safe thin slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "Targets resolve locally before screenshots; sharing/recovery/update paths stay owner-approved and auditable",
+    "research": [
+     "OpenSky primary repo verified Dec 16-17 2026, OPENSKY.md"
+    ]
+   },
+   "next_action": "AnF device side: real accessibility tree per OS, native invoke, multi-monitor capture, temp cleanup, changed-pixel feedback; screenshot/device proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "optimizer audit",
+    "guardrails scanner",
+    "tier router"
+   ],
+   "source": "OpenSky deeper harvest Dec 16-17 2026 (mechanisms only, original code, no install)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Target-bound allow-once approval (window/display/fingerprint, focus re-check per key), uncertain-press halt, area-local visible-effect, headless fresh-code approval, gateway URL/key hygiene, login-never-listens, clipboard restore, follow-up context, cost estimator",
+   "date": "2026-12-16",
+   "evidence": "kevoroom/deskguard.py, tests/test_deskguard.py 12 tests; OPENSKY-EXHAUSTIVE.md; device UNVERIFIED",
+   "gate": {
+    "check": "tests/test_deskguard.py 12 tests green locally + CI Ubuntu/Windows",
+    "examples": [
+     "Focus moves during approval: keys never reach other window",
+     "Piping yes to CLI approves nothing; fresh code required"
+    ],
+    "interview": {
+     "note": "Standing direction Dec 16: do not hold back, mine littlest lessons, build safe slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "Approved batch acts only on previewed window/display/target; drift cancels remainder; headless approval cannot be piped",
+    "research": [
+     "OpenSky exhaustive re-study OPENSKY-EXHAUSTIVE.md",
+     "#76 numbered + #77 desk cross-check"
+    ]
+   },
+   "next_action": "AnF wiring: window/display/fingerprint observations + device proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF pill confirm",
+    "headless partner runs"
+   ],
+   "source": "OpenSky exhaustive harvest (mechanisms only, original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "AnFSpanish",
+    "shared"
+   ],
+   "capability": "OpenSky exhaustive remainder: practice coach, design-rules test gate, i18n phrase depth, workflow inspect/name-filter, capture lifecycle, pointer tolerance settings, latency method, supply-chain checks",
+   "date": "2026-12-16",
+   "evidence": "OPENSKY-EXHAUSTIVE.md queued section with reasons",
+   "gate": {
+    "check": "Per-slice tests + screenshot/device proof named in OPENSKY-EXHAUSTIVE.md",
+    "examples": [
+     "Practice task 3 teaches ask-me-first",
+     "Design test fails on raw color / heading over six words"
+    ],
+    "interview": {
+     "note": "Standing direction Dec 16: do not hold back, mine littlest lessons, build safe slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "Each remainder slice built gated with device/screenshot proof where UI",
+    "research": [
+     "OpenSky exhaustive re-study OPENSKY-EXHAUSTIVE.md",
+     "#76 numbered + #77 desk cross-check"
+    ]
+   },
+   "next_action": "Pick practice coach + design-rules gate first (shared)",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "all apps UI gate",
+    "Spanish i18n"
+   ],
+   "source": "OpenSky exhaustive harvest",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Desktop control-plane core: revision envelope fencing, physical takeover deadband, HUD-excluded capture fail-closed, read-only degradation, repeat-loop guard, brain/motor/verify routing, doctor/bench shapes, MCP confirm-unreachable, ROI flicker diff",
+   "date": "2026-12-16",
+   "evidence": "kevoroom/controlplane.py, tests/test_controlplane.py 30 tests; DESKDIVE.md; device UNVERIFIED",
+   "gate": {
+    "check": "tests/test_controlplane.py 30 tests green locally + CI Ubuntu/Windows",
+    "examples": [
+     "Stale coordinates after resize are refused, never clicked",
+     "Owner grabs mouse mid-task: automation pauses, held keys released"
+    ],
+    "interview": {
+     "note": "Standing direction Dec 16: do not hold back, mine littlest lessons, build safe slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "Supervised desktop actions are envelope-fenced, takeover pauses instantly, confirm stays local-owner-only, weak backends degrade read-only",
+    "research": [
+     "DeskDive primary repo verified Dec 16-17 2026, DESKDIVE.md",
+     "Freefall #75 modes + OpenSky #76-79 cross-check"
+    ]
+   },
+   "next_action": "AnF wiring: real capture HUD-exclusion proof, takeover detection, overlay, device proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF pill confirm",
+    "tier router",
+    "numbered controls"
+   ],
+   "source": "DeskDive harvest (mechanisms only, original code, no install)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "DeskDive remainder: eased pointer travel, screenshot-history pruning, duplex speech onset, session backend memory, doctor/bench CLI, multi-monitor scoping, size-budget gate",
+   "date": "2026-12-16",
+   "evidence": "DESKDIVE.md queued section with reasons per slice",
+   "gate": {
+    "check": "Per-slice tests plus device proof named in DESKDIVE.md queued section",
+    "examples": [
+     "Pointer eases to target instead of teleporting",
+     "Zero-key doctor run names one fix per failed check"
+    ],
+    "interview": {
+     "note": "Standing direction Dec 16: do not hold back, mine littlest lessons, build safe slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "Each remainder slice built gated with device or screenshot proof where it touches hardware",
+    "research": [
+     "DeskDive primary repo verified Dec 16-17 2026, DESKDIVE.md"
+    ]
+   },
+   "next_action": "AnF device slices in DESKDIVE.md order, hardware proof first",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "controlplane core",
+    "pill lanes",
+    "instant commands"
+   ],
+   "source": "DeskDive harvest (mechanisms only, original code, no install)",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Swarm budget guard: mandatory token/cost/step/agent caps, reserve-then-settle, hard stop, visible lanes",
+   "date": "2026-12-17",
+   "evidence": "kevoroom/swarm.py SwarmBudget + tests; SWARM.md",
+   "gate": {
+    "check": "tests/test_swarm.py budget tests",
+    "examples": [
+     "Parallel reservations cannot spend same headroom",
+     "Unknown usage charges full reservation"
+    ],
+    "interview": {
+     "note": "Standing direction: do not hold back, mine littlest lessons, build safe slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "No swarm runs without caps; crossing one halts lanes with reason named",
+    "research": [
+     "Hermes Agent + Unsloth swarm video Dec 17 2026, SWARM.md; lanes.py pill board"
+    ]
+   },
+   "next_action": "Wire into partner dispatch with UI meter screenshot proof; live run UNVERIFIED",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "lanes board",
+    "overnight jobs",
+    "optimizer"
+   ],
+   "source": "Hermes/Unsloth swarm video (mechanisms only, original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Loopback local-endpoint connector: inference-only token, API auto-detect, model discovery with RAM fit, zero-token test",
+   "date": "2026-12-17",
+   "evidence": "kevoroom/swarm.py LocalEndpoint + tests; SWARM.md",
+   "gate": {
+    "check": "tests/test_swarm.py endpoint tests",
+    "examples": [
+     "24.47 GiB model refused on 8.3 GB",
+     "localhost and LAN refused"
+    ],
+    "interview": {
+     "note": "Standing direction: do not hold back, mine littlest lessons, build safe slice, queue rest gated",
+     "status": "clear"
+    },
+    "outcome": "Local endpoint connects loopback-only and refuses models the machine cannot hold",
+    "research": [
+     "Hermes Agent + Unsloth swarm video Dec 17 2026, SWARM.md; lanes.py pill board"
+    ]
+   },
+   "next_action": "AnF settings against real laptop server, device proof UNVERIFIED",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "three-tier router",
+    "model hub"
+   ],
+   "source": "Hermes/Unsloth swarm video (mechanisms only, original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Taught-procedure replay core: semantic recorded steps, deterministic zero-model-call replay, per-element drift detection, repair-only-changed owner-accepted proposal, approval before submit/send/pay every run, variables only (typed values never stored), teach contract excluding secret fields, token savings meter against recorded first run",
+   "date": "2026-12-17",
+   "evidence": "kevoroom/procedure.py on desk.py #77/#79 signing/classifier, tests/test_procedure.py; FREECOMPUTERUSE.md; real browser/page/model UNVERIFIED",
+   "gate": {
+    "check": "tests/test_procedure.py green locally + CI Ubuntu/Windows: mock model raises if called on unchanged page, one call for one renamed button, submit parks every run including after repair",
+    "examples": [
+     "Unchanged page replays with new values at 0 model calls; publishing still parks for approval",
+     "Renamed button: one model call, proposal acted on only after owner accepts, old label kept as alternative"
+    ],
+    "interview": {
+     "note": "Standing direction Dec 15-17 2026: mine littlest lessons, build the safe slice, multitasking lanes, approvals only where the user must decide; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "A task shown once replays locally for free, asks the model only about what changed, and never submits, sends or pays without the user",
+    "research": [
+     "FreeComputerUse repo read via the GitHub api Dec 17 2026: readme, teach and benchmark docs, security model, releases, issues, tree, licence; harvest doc in this repo",
+     "desk.py workflow replay #77/#79 cross-check: signing, classifier, secret scan reused; submit verb was missing and is fixed"
+    ]
+   },
+   "next_action": "AnF wiring: executor + probe + teach capture + pill prompts, laptop device proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF hands-free routines",
+    "wake and leave-by slice",
+    "savings-meter honesty rule for cached model work in AnFBooks/AnFSpanish"
+   ],
+   "source": "FreeComputerUse harvest Dec 17 2026 (mechanisms only, original code, no install/clone)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "KevoRoom"
+   ],
+   "capability": "Procedure remainder: AnF executor/probe/teach capture, find-a-procedure from spoken request (English/Spanish/French, missing variables only), written-steps parser, version history with restore and success rate, upload file-alias parameters, keep-a-completed-run, demonstrate-one-step, origin approval and private-address guard for browser acting",
+   "date": "2026-12-17",
+   "evidence": "Queued Dec 17 2026 from FREECOMPUTERUSE.md; core built in kevoroom/procedure.py, device UNVERIFIED",
+   "gate": {
+    "check": "Laptop proof: taught procedure replays on a real page at 0 model calls, renamed control repairs with one call and owner tap, secret field pauses, submit parks",
+    "examples": [
+     "User shows a routine once, later asks for it by voice with new values",
+     "Page in another language stops for the user instead of re-planning unasked"
+    ],
+    "interview": {
+     "note": "Clear from standing direction to build safe slices and queue the rest gated; real-site choices and any live account use stay with the user at build time",
+     "status": "clear"
+    },
+    "outcome": "Hands-free local routines the user taught once, replayed free on the laptop, with every consequential step still theirs",
+    "research": [
+     "Harvest doc verified facts, rejected list and limits, Dec 17 2026",
+     "Hands-free design doc plus desk and controlplane safety surfaces"
+    ]
+   },
+   "next_action": "AnF executor/probe slice behind the pill confirm, synthetic local pages first, then laptop proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "numbered controls",
+    "control-plane envelope fencing",
+    "tier router for the repair model"
+   ],
+   "source": "FreeComputerUse harvest Dec 17 2026 (mechanisms only, original code, no install/clone)",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Audit safe core: sharing verbs EN/ES/FR, challenge pause, screenshot masking, trash-first delete, basket-terminal cart, consent-default-No, rate ledger, identity and license contracts",
+   "date": "2026-12-17",
+   "evidence": "kevoroom/safecore.py + desk sharing verbs + foldmap typed ports, tests green Dec 17 2026; live/device UNVERIFIED",
+   "gate": {
+    "check": "tests/test_safecore.py green: three-language sharing, unmaskable secret blocks, Enter never consents, within-tier failover only",
+    "examples": [
+     "anyone with the link needs approval",
+     "basket total said, checkout stays the user's"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "19 deterministic safety contracts shared once, each app takes its slice; unknown is unverified and no default consents",
+    "research": [
+     "AUDIT_DEC17.md",
+     "kevoroom/desk.py, swarm.py, deskguard.py existing scope"
+    ]
+   },
+   "next_action": "Wire slices into AnF acting side; user device look",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Dec 17 2026 audit, AUDIT_DEC17.md built 1-19",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "KevoRoom"
+   ],
+   "capability": "Audit queued desktop: own agent cursor, inline preview, keychain, print-config/stdout, worker isolation, FCU origin fixtures",
+   "date": "2026-12-17",
+   "evidence": "AUDIT_DEC17.md queued; typed ports built once foldmap #85 landed",
+   "gate": {
+    "check": "Device proof: cursor distinct from user's, preview matches act, keychain round-trip, FCU fixtures green",
+    "examples": [
+     "screenshot or fixture proof before Done",
+     "UNVERIFIED until device"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Agent acts visibly with its own cursor and preview, secrets in OS keychain, workers isolated, origins fixture-tested",
+    "research": [
+     "AUDIT_DEC17.md",
+     "study docs in repo for each lane"
+    ]
+   },
+   "next_action": "AnF-side acting surfaces with screenshot proof; keychain needs user machine",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Dec 17 2026 audit",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "AnF"
+   ],
+   "capability": "Audit queued Aya slices: teleprompter, shelf, ics, fullscreen glance, reorder pages, capture banner, pomodoro, currency/world clock",
+   "date": "2026-12-17",
+   "evidence": "AUDIT_DEC17.md queued",
+   "gate": {
+    "check": "Desktop+mobile screenshot proof per slice; ics opens in a real calendar; clock/currency honest about staleness",
+    "examples": [
+     "screenshot or fixture proof before Done",
+     "UNVERIFIED until device"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Notch/island utilities the user actually reaches for, original code and art",
+    "research": [
+     "AUDIT_DEC17.md",
+     "study docs in repo for each lane"
+    ]
+   },
+   "next_action": "One slice at a time, screenshot proof each",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Dec 17 2026 audit",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Audit queued research and routing: deep research citations + RSS, bandit within tier, KV context verify",
+   "date": "2026-12-17",
+   "evidence": "AUDIT_DEC17.md queued",
+   "gate": {
+    "check": "Every claim in fixture maps to a source; bandit test refuses cross-tier; poisoned KV fixture detected",
+    "examples": [
+     "screenshot or fixture proof before Done",
+     "UNVERIFIED until device"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Research answers carry checkable citations; routing learns inside its tier; cached context verified before trust",
+    "research": [
+     "AUDIT_DEC17.md",
+     "study docs in repo for each lane"
+    ]
+   },
+   "next_action": "Citations fixture first; bandit never crosses privacy tier",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Dec 17 2026 audit",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Audit queued sessions and study: resume/fork, study checkpoints, devil's advocate, reel render",
+   "date": "2026-12-17",
+   "evidence": "AUDIT_DEC17.md queued; reel studio core #68 built, render is the slice",
+   "gate": {
+    "check": "Kill-and-resume fixture loses nothing; rendered file plays; checkpoint marks UNVERIFIED honestly",
+    "examples": [
+     "screenshot or fixture proof before Done",
+     "UNVERIFIED until device"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Work resumes or forks without loss, study checkpoints honest, a devil's advocate pass before big calls, reels actually render",
+    "research": [
+     "AUDIT_DEC17.md",
+     "study docs in repo for each lane"
+    ]
+   },
+   "next_action": "Resume/fork on real session store; render on user machine",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Dec 17 2026 audit",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "AnFSpanish",
+    "AnFBooks",
+    "KevoRoom"
+   ],
+   "capability": "Audit queued app slices: Spanish speak-to-type, Books voice search/notes, Open Library monthly/yearly, guard ops + corrections inbox",
+   "date": "2026-12-17",
+   "evidence": "AUDIT_DEC17.md queued; OL trending #141 built",
+   "gate": {
+    "check": "Device: spoken Spanish lands as text, voice search finds the book, shelf dates real, corrections inbox round-trips",
+    "examples": [
+     "screenshot or fixture proof before Done",
+     "UNVERIFIED until device"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Voice works where the user reads and learns; shelves by month/year; guard and corrections operable, not just present",
+    "research": [
+     "AUDIT_DEC17.md",
+     "study docs in repo for each lane"
+    ]
+   },
+   "next_action": "Per-app slices in their own repos, device verdict",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Dec 17 2026 audit",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "KevoRoom"
+   ],
+   "capability": "Audit queued intake and bookkeeping: Context7/REA/treg allowlists, partial-transcript recovery, long-pause replay, auth redaction in traces",
+   "date": "2026-12-17",
+   "evidence": "AUDIT_DEC17.md queued; allowlists are learned intake, verify before trusting",
+   "gate": {
+    "check": "Fixture traces redacted to zero secrets; partial transcript recovers; allowlist entry without evidence refused",
+    "examples": [
+     "screenshot or fixture proof before Done",
+     "UNVERIFIED until device"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Allowlisted sources verified not assumed; transcripts survive cuts and long pauses; traces never carry auth material",
+    "research": [
+     "AUDIT_DEC17.md",
+     "study docs in repo for each lane"
+    ]
+   },
+   "next_action": "Verify each allowlist source; trace fixtures with fake auth material",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Dec 17 2026 audit",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "KevoRoom"
+   ],
+   "capability": "Guard pilot: 25-rule shadow-first manifest, catastrophic-only blocking",
+   "date": "2026-12-17",
+   "evidence": "KevoRoom #67 merged 2026-12-15 (GitHub API verified Dec 17); second independent reviewer still owed, rollout queued",
+   "gate": {
+    "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
+    "examples": [
+     "merged PR as evidence, not a claim"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Guard pilot: 25-rule shadow-first manifest, catastrophic-only blocking - built and merged, registered late rather than left stranded",
+    "research": [
+     "GitHub API PR record Dec 17 2026",
+     "repo docs for the slice"
+    ]
+   },
+   "next_action": "Rollout AnFSpanish, AnFBooks, AnF split; second reviewer",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom"
+   ],
+   "capability": "Reel studio core: original style, storyboard, captions",
+   "date": "2026-12-17",
+   "evidence": "KevoRoom #68 merged 2026-12-15 (API verified Dec 17); render queued, device UNVERIFIED",
+   "gate": {
+    "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
+    "examples": [
+     "merged PR as evidence, not a claim"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Reel studio core: original style, storyboard, captions - built and merged, registered late rather than left stranded",
+    "research": [
+     "GitHub API PR record Dec 17 2026",
+     "repo docs for the slice"
+    ]
+   },
+   "next_action": "Reel render slice",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Voice guide core: parser, confirmation, pointing labels",
+   "date": "2026-12-17",
+   "evidence": "KevoRoom #64 merged 2026-12-15 (API verified Dec 17); live voice UNVERIFIED",
+   "gate": {
+    "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
+    "examples": [
+     "merged PR as evidence, not a claim"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Voice guide core: parser, confirmation, pointing labels - built and merged, registered late rather than left stranded",
+    "research": [
+     "GitHub API PR record Dec 17 2026",
+     "repo docs for the slice"
+    ]
+   },
+   "next_action": "AnF wiring + device look",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Five-repos harvest: original cores, gated queue",
+   "date": "2026-12-17",
+   "evidence": "KevoRoom #65 merged 2026-12-15 (API verified Dec 17)",
+   "gate": {
+    "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
+    "examples": [
+     "merged PR as evidence, not a claim"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Five-repos harvest: original cores, gated queue - built and merged, registered late rather than left stranded",
+    "research": [
+     "GitHub API PR record Dec 17 2026",
+     "repo docs for the slice"
+    ]
+   },
+   "next_action": "Land gated slices per repo",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnFBooks"
+   ],
+   "capability": "Open Library trending shelf + borrow deep-link",
+   "date": "2026-12-17",
+   "evidence": "AnFBooks #141 merged 2026-12-15 (API verified Dec 17); monthly/yearly queued, device UNVERIFIED",
+   "gate": {
+    "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
+    "examples": [
+     "merged PR as evidence, not a claim"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Open Library trending shelf + borrow deep-link - built and merged, registered late rather than left stranded",
+    "research": [
+     "GitHub API PR record Dec 17 2026",
+     "repo docs for the slice"
+    ]
+   },
+   "next_action": "Monthly/yearly shelves; device look",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnFSpanish"
+   ],
+   "capability": "Ten-chapter original graded novel A1/A2/B1 with questions, glossary, offline",
+   "date": "2026-12-17",
+   "evidence": "AnFSpanish #77 merged 2026-12-16 (API verified Dec 17); device UNVERIFIED, no release yet",
+   "gate": {
+    "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
+    "examples": [
+     "merged PR as evidence, not a claim"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Ten-chapter original graded novel A1/A2/B1 with questions, glossary, offline - built and merged, registered late rather than left stranded",
+    "research": [
+     "GitHub API PR record Dec 17 2026",
+     "repo docs for the slice"
+    ]
+   },
+   "next_action": "User device look; release on tap",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnFSpanish"
+   ],
+   "capability": "Personal book import: own TXT/EPUB/PDF on device only, bilingual pairing",
+   "date": "2026-12-17",
+   "evidence": "AnFSpanish #78 and #79 merged 2026-12-17 (API verified); extraction only, on-device only, user's real PDF UNVERIFIED",
+   "gate": {
+    "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
+    "examples": [
+     "merged PR as evidence, not a claim"
+    ],
+    "interview": {
+     "note": "Clear from record: user standing build instruction and Dec 17 2026 audit direction; device/account slices stay gated",
+     "status": "clear"
+    },
+    "outcome": "Personal book import: own text/epub/pdf on device only, bilingual pairing - built and merged, registered late rather than left stranded",
+    "research": [
+     "GitHub API PR record Dec 17 2026",
+     "repo docs for the slice"
+    ]
+   },
+   "next_action": "User's actual book on phone is the verdict",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Foldable codebase map + dry-run simulation: AST map to estimated token budget, secret-like text redacted (not a guarantee), unfold on demand, simulate parks approval and unlisted actions",
+   "date": "2026-12-17",
+   "evidence": "kevoroom/foldmap.py + tests/test_foldmap.py; FOLDMAP.md",
+   "gate": {
+    "check": "tests/test_foldmap.py",
+    "examples": [
+     "approval floor never lowered; unlisted actions park",
+     "executed_for_real always False",
+     "secret-like text redacted, not a guarantee"
+    ],
+    "interview": {
+     "note": "Standing direction: do not hold back, mine littlest lessons, build safe slice",
+     "status": "clear"
+    },
+    "outcome": "Partner sees system shape in few tokens, unfolds one module, rehearses on made-up data without credentials",
+    "research": [
+     "WeaveMind/Weft primary study Dec 17 2026, FOLDMAP.md; 20x marketing not safety, O'Saasy not OSI"
+    ]
+   },
+   "next_action": "Canvas journal screenshot, fold_map in partner briefs, JS/Rust maps, device UNVERIFIED",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "partner briefs",
+    "clean-core audit",
+    "automation builder"
+   ],
+   "source": "WeaveMind video (mechanisms only, original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "shared"
+   ],
+   "capability": "Desk-flow core: six-clock timing, per-app notes, capture scope, partial-transcript intake, streamed command lines, typed decider floor, one acting slot, locality inheritance, companion honesty",
+   "date": "2026-12-17",
+   "evidence": "kevoroom/deskflow.py, tests/test_deskflow.py 29 tests; FREEFALL-EXHAUSTIVE.md missed-count audit; device UNVERIFIED",
+   "gate": {
+    "check": "tests/test_deskflow.py green: missing clock stays empty, cut or rejected line never acts, decider timeout asks, local planner forces local routes",
+    "examples": [
+     "A reply cut short clicks no half coordinate",
+     "Local session with an inherited cloud key sends no screenshot out"
+    ],
+    "interview": {
+     "note": "Standing direction: exhaustive re-study, build safe gaps, queue rest gated, honest counts",
+     "status": "clear"
+    },
+    "outcome": "Desktop actions are timed honestly, scoped per app, gated by a deterministic floor, and local stays local end to end",
+    "research": [
+     "Freefall exhaustive re-study Dec 17 2026, FREEFALL-EXHAUSTIVE.md",
+     "Coverage check against pill, desk, deskguard, controlplane, safecore, procedure"
+    ]
+   },
+   "next_action": "AnF wiring: real clocks, capture scope, speech intake and input slot on the laptop, device proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF pill",
+    "voice intake",
+    "tier router"
+   ],
+   "source": "Freefall exhaustive harvest (mechanisms only, original code, no install)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "KevoRoom"
+   ],
+   "capability": "Freefall remainder: structured confirm and mode UI, speech and microphone device slices, paste provenance, prompt-injection provenance tiers",
+   "date": "2026-12-17",
+   "evidence": "FREEFALL-EXHAUSTIVE.md queued with reasons, 17 of 68 lessons; device UNVERIFIED",
+   "gate": {
+    "check": "Screenshot proof for UI slices and real laptop or phone proof for speech, capture and input slices before done",
+    "examples": [
+     "Confirm card shows who, where, amount and full text with time to read it",
+     "Dead microphone shows no-audio, never a listening face"
+    ],
+    "interview": {
+     "note": "Standing direction: build safe gaps now, queue device and UI work gated with reasons",
+     "status": "clear"
+    },
+    "outcome": "The user can read what is being approved, and speech, paste and untrusted text have proven device behaviour",
+    "research": [
+     "Freefall exhaustive re-study Dec 17 2026, FREEFALL-EXHAUSTIVE.md"
+    ]
+   },
+   "next_action": "Gated slices: structured confirm UI, AnF speech device proof, paste and injection provenance",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF pill",
+    "guard hooks",
+    "corrections inbox"
+   ],
+   "source": "Freefall exhaustive harvest (mechanisms only, original code, no install)",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF"
+   ],
+   "capability": "Honest choice core: motion vocabulary, picker cost honesty, mode chips, needs-you, spend envelope, thread/briefing/board, hardware arithmetic",
+   "date": "2026-12-17",
+   "evidence": "honest_choice.py + tests; 28 of 49 lessons core-built, UI UNVERIFIED",
+   "gate": {
+    "check": "Core tests green; UI/device proof before done",
+    "examples": [
+     "Unverified checkmark refused",
+     "Paid row shows absolute cost and checked date"
+    ],
+    "interview": {
+     "note": "Standing direction: build safe gaps, queue device/UI gated",
+     "status": "clear"
+    },
+    "outcome": "Honest choice, needs-you and motion the user can trust",
+    "research": [
+     "Honest choice Dec 17 harvest doc, four video studies"
+    ]
+   },
+   "next_action": "UI slices with screenshot/clip proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "swarm budget",
+    "gitread board",
+    "AnF hardware hub",
+    "lanes"
+   ],
+   "source": "Dec 17 video batch (mechanisms only, original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF"
+   ],
+   "capability": "Honest choice remainder: dictation fallback, A/B playheads, inspirations, picks, KV budget, false-refusal eval, device motion",
+   "date": "2026-12-17",
+   "evidence": "harvest doc 20 queued gated, 1+31 rejected",
+   "gate": {
+    "check": "Core tests green; UI/device proof before done",
+    "examples": [
+     "Unverified checkmark refused",
+     "Paid row shows absolute cost and checked date"
+    ],
+    "interview": {
+     "note": "Standing direction: build safe gaps, queue device/UI gated",
+     "status": "clear"
+    },
+    "outcome": "Honest choice, needs-you and motion the user can trust",
+    "research": [
+     "Honest choice Dec 17 harvest doc, four video studies"
+    ]
+   },
+   "next_action": "Gated UI/device slices per doc",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "swarm budget",
+    "gitread board",
+    "AnF hardware hub",
+    "lanes"
+   ],
+   "source": "Dec 17 video batch (mechanisms only, original code)",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Design gate core: problem-first brief, tokens, all states, contrast, screenshot proof, honest css audit",
+   "date": "2026-12-17",
+   "evidence": "KevoRoom PR #89, DESIGN_GATE.md 34 items 0 missed of those obtained; review found omission bypass and a vacuous own-css pass, both fixed with regressions; visual UNVERIFIED until user real-device judgement, library only, not yet wired into server or PR checks",
+   "gate": {
+    "check": "Design gate tests green in CI: omission and malformed briefs fail, var and rem css is really audited, visual stays UNVERIFIED",
+    "examples": [
+     "Original common-table identity, calm real apps over mockups",
+     "Our own styles.css failing the gate honestly instead of a vacuous pass"
+    ],
+    "interview": {
+     "note": "Clear from record: user Dec 13 UI quality gate and Dec 17 exhaustive-study rule; taste questions already open in UI.md, no stall, mono utility font left as his call",
+     "status": "clear"
+    },
+    "outcome": "No app UI passes review pretty-but-unusable or unseen: problem first, one primary action, tokens, every state, screenshot proof",
+    "research": [
+     "34 public UI/UX items studied Dec 17 2026, principles paraphrased only, nothing copied",
+     "UI.md Dec 13 root cause and quality gate"
+    ]
+   },
+   "next_action": "Wire into room server / PR checks and token cleanup (queued entry); user real-device taste verdict",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF briefing and themes",
+    "AnFBooks book page",
+    "AnFSpanish lesson page"
+   ],
+   "source": "Dec 17 2026 public UI/UX study, DESIGN_GATE.md (mechanisms only, original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "AnF",
+    "AnFBooks",
+    "AnFSpanish"
+   ],
+   "capability": "Design gate remainder: server and PR wiring, own token cleanup, per-app page slices with screenshot proof",
+   "date": "2026-12-17",
+   "evidence": "DESIGN_GATE.md queued slices; own css fails today (3 font families, 22 off-scale spacing values, 2 unjustified absolutes); device look UNVERIFIED, no risky UI rewrite forced",
+   "gate": {
+    "check": "Per slice: gate green in CI, before and after desktop and mobile screenshots, user taste verdict before done",
+    "examples": [
+     "Book page with cover, progress and pinned play, list fallback kept",
+     "Coming-up briefing with thumb controls and reduced-motion proof"
+    ],
+    "interview": {
+     "note": "Clear from record: standing UI gate and build rules; each slice interviews on taste only where a real choice is open",
+     "status": "clear"
+    },
+    "outcome": "Gate enforced by the machine, our own css passing it, and each app page slice judged on real screenshots",
+    "research": [
+     "DESIGN_GATE.md allocation table, 34 items",
+     "UI.md screenshot proof rule Dec 13 2026"
+    ]
+   },
+   "next_action": "KevoRoom wiring and token cleanup first; AnFBooks after voice verdict, AnFSpanish after current round",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "visual-grounding UI proof",
+    "ui-skills accessibility audit",
+    "unslop checklist gate"
+   ],
+   "source": "Dec 17 2026 public UI/UX study, DESIGN_GATE.md",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Motion UI shared core: tokens, async button, rolling numbers, make-room lists, exits, reduced motion, springs, carry contract, gate proof",
+   "date": "2026-12-17",
+   "evidence": "MOTION_UI.md: 141 lessons, 136 encoded in core/gate/proof standard, 5 queued, 31 rejected routes, 0 knowingly missed; demos' measured failures (3.38:1 green, 35px control, 700ms stagger, stale count) fail our gate in tests; replica screenshots only, device feel UNVERIFIED",
+   "gate": {
+    "check": "Motion tests green in CI: refusals hold, token drift between Python and JS fails, post-state counts asserted, visual stays UNVERIFIED",
+    "examples": [
+     "A count correct in the same beat instead of a stale header",
+     "Outcome words with the result instead of a check held for theatre"
+    ],
+    "interview": {
+     "note": "Clear from record: user Dec 17 exhaustive-study rule and standing UI gate; device taste verdict still his, no stall on the shared core",
+     "status": "clear"
+    },
+    "outcome": "Motion that never lies: data commits first, counts correct in-beat, success only verified, reduced motion designed, one shared core for all apps",
+    "research": [
+     "Nine silent motion videos measured frame by frame Dec 17 2026, 141 lessons, principles only",
+     "MOTION_UI.md accounting; #88 motion vocabulary and #89 design gate read first"
+    ]
+   },
+   "next_action": "Per-app slices in the queued entry; user real-device taste verdict",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF repair and reminders",
+    "AnFBooks cover and import",
+    "AnFSpanish review and progress"
+   ],
+   "source": "Dec 17 2026 nine-video motion study, MOTION_UI.md (mechanisms only, original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "AnFBooks",
+    "AnFSpanish",
+    "KevoRoom"
+   ],
+   "capability": "Motion per-app slices: AnF low-power and repair, AnFBooks cover carry pilot, AnFSpanish progress and review, KevoRoom queue pill and confirms, native and haptics",
+   "date": "2026-12-17",
+   "evidence": "MOTION_UI.md queued slices and 5 queued lessons (caption-sync content, list hierarchy, task card ask plus outcome, haptics, device taste); carry is contract only; frame timing on 8 GB laptop and phone UNVERIFIED",
+   "gate": {
+    "check": "Per slice: gate motion proof green, A/B same fixture twice, reduced setting on, post-state counts, desktop and mobile proof, user device verdict before done",
+    "examples": [
+     "Book cover carried into detail with placeholder when no art, exact scroll back",
+     "Remote queue rows waiting behind a pill instead of sliding under the eye"
+    ],
+    "interview": {
+     "note": "Clear from record: user Dec 17 exhaustive-study rule and standing UI gate; device taste verdict still his, no stall on the shared core",
+     "status": "clear"
+    },
+    "outcome": "Each app ships only its motion slice, proven on real hardware, reading and answer loops and the alarm path left still or plain",
+    "research": [
+     "Nine silent motion videos measured frame by frame Dec 17 2026, 141 lessons, principles only",
+     "MOTION_UI.md accounting; #88 motion vocabulary and #89 design gate read first"
+    ]
+   },
+   "next_action": "KevoRoom queue pill and confirms or AnFBooks carry pilot first, after voice verdict; no release on motion alone",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "design gate wiring",
+    "visual-grounding UI proof",
+    "first-run readiness steps"
+   ],
+   "source": "Dec 17 2026 nine-video motion study, MOTION_UI.md",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Demo motion theatre: timer checkmarks, blur lists, swipe-only actions, casino numbers, 3D tilt, motion libraries",
+   "date": "2026-12-17",
+   "evidence": "31 routes named with reasons in motion_ui.REJECTED; measured demo failures include a morph 1.1s later than a text swap, 34-36px sole control, 3.38:1 success green, 700ms stagger and a stale count",
+   "next_action": "none; gate refuses these shapes, revisit only with device evidence and a safer route",
+   "owner": "kevo",
+   "reuse_candidates": [],
+   "source": "Dec 17 2026 nine-video motion study, MOTION_UI.md",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Ten-video batch core: involvement router, glossary, evidence and release proof, security ledger, job lifecycle, dictation trio, coding lane",
+   "date": "2026-12-17",
+   "evidence": "BATCH_DEC17_TEN.md: 262 lessons, 50 covered, 180 gaps consolidated, 32 rejected; 75 core contracts in 5 modules, 23 tests; adversarial self-review fixed 3 holes, no independent reviewer; device and audio UNVERIFIED, library only not server-wired",
+   "gate": {
+    "check": "Batch tests green in CI Ubuntu and Windows: cheap verb cannot smuggle delete, 0px claim fails 8px fact, vendor benchmark stays a claim, SSRF numeric hosts refused, substitution disclosed",
+    "examples": [
+     "Search never takes live control; teach mode the user clicks",
+     "A release hash observed on the target, not claimed by the builder"
+    ],
+    "interview": {
+     "note": "Clear from record: user Dec 17 exhaustive-study and do-not-hold-back rules, standing app rules; no new interview needed for core contracts",
+     "status": "clear"
+    },
+    "outcome": "Background unless the user is needed, checkable vocabulary, claims separated from evidence, coverage named, jobs that fail honestly, dictation that never commands",
+    "research": [
+     "Ten videos inspected Dec 17 2026, visuals and captions, audio UNVERIFIED",
+     "Existing pill lanes desk procedure controlplane swarm foldmap design_gate guard read first; only gaps built"
+    ]
+   },
+   "next_action": "Queued per-app and native slices (next entry); wire into room server with screenshot proof",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF pill and dictation",
+    "AnFBooks karaoke and narration queue",
+    "AnFSpanish shadowing"
+   ],
+   "source": "Dec 17 2026 ten-video batch, BATCH_DEC17_TEN.md (mechanisms paraphrased, original code, audio UNVERIFIED)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "AnFBooks",
+    "AnFSpanish",
+    "KevoRoom"
+   ],
+   "capability": "Ten-video remainder: 18 native and per-app slices (dictation, teach overlay, karaoke UI, inspector, ledger population, briefing cards)",
+   "date": "2026-12-17",
+   "evidence": "BATCH_DEC17_TEN.md queued list with reasons; core contracts built, every device surface UNVERIFIED",
+   "gate": {
+    "check": "Per slice: tests green, desktop and mobile screenshot proof where UI, user real-device verdict before done; karaoke word level only with real timings",
+    "examples": [
+     "Narration queue after the voice verdict, not before",
+     "Security ledger read-only per repo, execution separately approved"
+    ],
+    "interview": {
+     "note": "Clear from record: standing build rules; taste and connector-scope questions asked per slice where a real choice is open",
+     "status": "clear"
+    },
+    "outcome": "Each app ships only its slice on the shared contracts, proven on a real device",
+    "research": [
+     "the Dec 17 batch doc allocation and reasons",
+     "Design gate and voice verdict constraints on record"
+    ]
+   },
+   "next_action": "AnF dictation and overlay when laptop proof is possible; Books after voice verdict; DAP/ACP deferred with no consumer",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "visual-grounding UI proof",
+    "design gate wiring"
+   ],
+   "source": "Dec 17 2026 ten-video batch, BATCH_DEC17_TEN.md (mechanisms paraphrased, original code, audio UNVERIFIED)",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Ten-video rejected routes: 35B on 8GB, pipe-to-shell, no-licence paid-key studio, non-commercial weights, continuous cloud screen video, paid audits, faked timings",
+   "date": "2026-12-17",
+   "evidence": "BATCH_DEC17_TEN.md: 32 rejected in inspections; 35B 1-bit roughly 10-11 GB against 8.3 GB machine, five of nine free repos not truly free, vendor benchmarks inconsistent",
+   "next_action": "Revisit only on bigger hardware or a licence change, with fresh primary evidence",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "local dictation gold, built as contracts",
+    "audit method leads-not-proof, built as ledger"
+   ],
+   "source": "Dec 17 2026 ten-video batch, BATCH_DEC17_TEN.md (mechanisms paraphrased, original code, audio UNVERIFIED)",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "shared",
+    "KevoRoom",
+    "AnF"
+   ],
+   "capability": "Honest video provider catalogue + BYO quota ledger: credits-not-videos math, rights/private/stale gates, manual prompt pack, no evasion",
+   "date": "2026-12-17",
+   "evidence": "VIDEO_PROVIDERS.md: 0 of 8 claims true as stated; tests green; signed-in quotas UNVERIFIED, no account created",
+   "gate": {
+    "check": "tests green; commercial/private refusals in code; UI screenshot proof when wired",
+    "examples": [
+     "Vidu 40 credits rendered as four 5s clips, never 50 videos",
+     "Pavo unpublished quota never unlimited"
+    ],
+    "interview": {
+     "note": "Clear from record: local first, no spending, no quota evasion, own accounts only",
+     "status": "clear"
+    },
+    "outcome": "Reel studio plans clips on real quotas and rights, local first",
+    "research": [
+     "primary pricing/terms/privacy for all eight, Dec 17 2026",
+     "reel_studio core on main"
+    ]
+   },
+   "next_action": "Reel-studio UI picker + ledger wiring gated",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "spend envelope",
+    "reel studio export disclosure"
+   ],
+   "source": "Dec 17 2026 free-video carousel, primary sources only",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Free-video rejected routes: quota evasion, multi-account, unofficial automation APIs, lookalike payments, unpublished-quota pipelines",
+   "date": "2026-12-17",
+   "evidence": "Terms ban evasion/scripted mass where obtained; Pavo lookalike identity UNVERIFIED; Vids unofficial APIs exist",
+   "gate": {
+    "check": "catalogue refusals tested",
+    "examples": [
+     "Vidu 40 credits rendered as four 5s clips, never 50 videos",
+     "Pavo unpublished quota never unlimited"
+    ],
+    "interview": {
+     "note": "Clear from record: local first, no spending, no quota evasion, own accounts only",
+     "status": "clear"
+    },
+    "outcome": "No pipeline built on banned or invented quotas",
+    "research": [
+     "primary pricing/terms/privacy for all eight, Dec 17 2026",
+     "reel_studio core on main"
+    ]
+   },
+   "next_action": "Revisit only with published quotas and clear terms",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "Vheer terms as rights benchmark"
+   ],
+   "source": "Dec 17 2026 free-video carousel",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Privacy defense core: surveillance refusal, passkey-first auth choice, private typing, screen privacy, camera indicator, public-typing and share checklists, design-gate privacy states",
+   "date": "2026-12-17",
+   "evidence": "PRIVACY_DEFENSE.md; kevoroom/privacy_defense.py reuses procedure.is_secret_field, 24 tests incl. refusal and fail-closed unknowns; device UNVERIFIED",
+   "gate": {
+    "check": "Unit tests green incl. surveillance refusal however dressed, unknown never a pass, core checklist items cannot be na; device proof per slice before done",
+    "examples": [
+     "Passkey beside a phishable fallback warns; a public machine gets a refusal, never a checklist pass",
+     "Masked field, hold-only reveal that remasks, camera indicator driven by real frames"
+    ],
+    "interview": {
+     "note": "Clear from record: standing build rules, defenses only, honest limits; taste questions per app slice where a real choice is open",
+     "status": "clear"
+    },
+    "outcome": "Secrets are typed rarely, masked always, and never given to a camera, mic or shared screen by accident; no inference about people ever",
+    "research": [
+     "the privacy defense doc: video inspection (N=1, audio UNVERIFIED), peer-reviewed side-channel conditions, passkey and platform defense docs",
+     "Repo state Dec 17: deskflow capture scope, safecore masking, procedure classifier, listening state, design gate; display and auth side missing"
+    ]
+   },
+   "next_action": "Per-app wiring slices with device proof; second independent reviewer owed",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "capture banner and lifecycle entries",
+    "per-source privacy panel",
+    "masking verification procedure"
+   ],
+   "source": "Dec 17 2026 typing-privacy video batch, PRIVACY_DEFENSE.md (mechanisms paraphrased, original code, audio UNVERIFIED)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "AnFBooks",
+    "AnFSpanish",
+    "KevoRoom"
+   ],
+   "capability": "Privacy defense per-app slices: AnF indicator/gate/idle lock and owner-drawn redaction, Books generic notifications and FLAG_SECURE secret screens, Spanish private fields and share-check, KevoRoom PWA blur/re-lock and checklist UI",
+   "date": "2026-12-17",
+   "evidence": "PRIVACY_DEFENSE.md queued list with proof per slice; every device surface UNVERIFIED",
+   "gate": {
+    "check": "Per slice: tests green, real-device proof named in the queued slices list (frames, recents, lock screen, tab-hide), user verdict",
+    "examples": [
+     "Passkey beside a phishable fallback warns; a public machine gets a refusal, never a checklist pass",
+     "Masked field, hold-only reveal that remasks, camera indicator driven by real frames"
+    ],
+    "interview": {
+     "note": "Clear from record: standing build rules, defenses only, honest limits; taste questions per app slice where a real choice is open",
+     "status": "clear"
+    },
+    "outcome": "Each app ships only its slice on the shared contracts, proven on a real device",
+    "research": [
+     "the privacy defense doc: video inspection (N=1, audio UNVERIFIED), peer-reviewed side-channel conditions, passkey and platform defense docs",
+     "Repo state Dec 17: deskflow capture scope, safecore masking, procedure classifier, listening state, design gate; display and auth side missing"
+    ]
+   },
+   "next_action": "KevoRoom PWA blur first (no device dependency), then phone slices when proof is possible",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "design gate PR wiring",
+    "safecore masking plan"
+   ],
+   "source": "Dec 17 2026 typing-privacy video batch, PRIVACY_DEFENSE.md (mechanisms paraphrased, original code, audio UNVERIFIED)",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Privacy rejected routes: typing reconstruction, lip reading, gaze/hand/acoustic/thermal/reflection inference, surveillance, keylogging, OCR-of-secrets scans, pattern unlock, safe verdicts, scare copy",
+   "date": "2026-12-17",
+   "evidence": "PRIVACY_DEFENSE.md: claim N=1 unproven magnitude, lab conditions stated; refusal encoded in request_decision with tests, not just prose",
+   "next_action": "Never revisit the inference routes; revisit only defense evidence as platform APIs change",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "demo literacy checklist, built",
+    "owner-confirmed share-check, built"
+   ],
+   "source": "Dec 17 2026 typing-privacy video batch, PRIVACY_DEFENSE.md (mechanisms paraphrased, original code, audio UNVERIFIED)",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Monetization-later parked gate: validation evidence tiers, honest net MRR, churn/CAC/distribution arithmetic, lock-in and demo-claim checks",
+   "date": "2026-12-17",
+   "evidence": "MONETIZATION_LATER.md; kevoroom/monetization_gate.py, 18 tests; no SaaS/signup/spending",
+   "gate": {
+    "check": "Unit tests green: parked by default, AI idea stays hypothesis, gross never income, unknown churn/export never passes",
+    "examples": [
+     "$29 x 100 renders $2,900 gross, $2,704.70 after Solo fees, tax and acquisition still named owed",
+     "No code export fails the lock-in gate however fast the demo"
+    ],
+    "interview": {
+     "note": "Clear from record Dec 15: monetization parked until business plan and own platform; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "A future monetization decision starts from paying evidence, net arithmetic and ownership facts, never a video",
+    "research": [
+     "Codunk terms/docs/creators/cookies Dec 17 2026, video frames/captions; pricing credit counts and runtime UNVERIFIED",
+     "Repo: honest_choice spend envelope and free-tier check reused as neighbours, validation/churn/lock-in were missing"
+    ]
+   },
+   "next_action": "Nothing until the user unparks with a business plan and own platform",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "spend envelope, built",
+    "free-tier traps, built",
+    "tip jar honesty"
+   ],
+   "source": "Dec 17 2026 Codunk video study, MONETIZATION_LATER.md (primary terms/docs, original code, audio UNVERIFIED)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Rejected: building a business on locked-in no-code SaaS (platform owns code, no export/migration, non-refundable, unreviewable AI output), AI-idea as validation, price x customers as income",
+   "date": "2026-12-17",
+   "evidence": "Terms section 11 vs stale blog claims; fees, payout holds, suspension and liability terms in MONETIZATION_LATER.md",
+   "next_action": "Revisit only a vendor whose primary terms pass the lock-in gate",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "demo claim check, built"
+   ],
+   "source": "Dec 17 2026 Codunk video study, MONETIZATION_LATER.md (primary terms/docs, original code, audio UNVERIFIED)",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Token lifecycle + Host/Origin validation: rotate/revoke/revoke-all with zero-default grace, hashed id-prefixed tokens, expiry, auth-failure limits, webhook secret overlap, Host allowlist anti-rebinding, exact-origin CORS, no-Origin Bearer partner API",
+   "date": "2026-12-17",
+   "evidence": "HARDENING.md; kevoroom/tokens.py + hardening.WebPolicy, 20 tests; live partners/laptop/tunnel UNVERIFIED",
+   "gate": {
+    "check": "Unit tests green: old token dead at once by default and after grace, revoked/revoke-all fail, hash-only storage, owner-only, rebinding and cross-origin refused, partner Bearer without Origin works",
+    "examples": [
+     "Exposed partner key: one rotate command kills every valid token and prints one replacement",
+     "A rebinding hostname aimed at 127.0.0.1 gets 403 before any handler runs"
+    ],
+    "interview": {
+     "note": "Clear from record: gated security gaps, an exposed webhook key needs a rotation path, laptop loopback design; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "A leaked partner or webhook key is killed in one owner step, and no web page can reach the loopback room by rebinding or cross-origin",
+    "research": [
+     "Repo: single lifetime agents.token_hash, env-only GitHub HMAC, loopback bind, no Host/Origin checks, no WebSocket or CORS surface, UI and runner already Bearer",
+     "PR #74 inspected first: agent-graph only, no overlap"
+    ]
+   },
+   "next_action": "Owner rotates the exposed key at its service and in the room; configure tunnel hostname in KEVOROOM_ALLOWED_HOSTS before live tunnel use; device/live verification",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF local server Host/Origin",
+    "AnFBooks local server",
+    "security ledger validators"
+   ],
+   "source": "Dec 17 2026 gated gaps round, HARDENING.md (original code)",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Name-checklist gate: dated sourced name records, 8-check public checklist, descriptive-tail/contained-mark/speech warnings, private/public-branding/commercial escalation, 90-day staleness, attorney-record-only commercial path",
+   "date": "2026-12-17",
+   "evidence": "NAME_CHECK.md; kevoroom/name_gate.py, 20 tests; six current names seeded with Dec 17 evidence, anfbooks.com unknown registrant flagged; not legal advice, UI wiring UNVERIFIED",
+   "gate": {
+    "check": "Unit tests green: clear and available refused as statuses and unconfirmed claims, surface beats intention, stale or missing refuse public, unknowns never pass commercial, all six current names refused for store, merch, paid and launch",
+    "examples": [
+     "Kevo private recorded with the registered lock-app collision named; KevoRoom public repo needs the user's explicit acknowledgement",
+     "AnFSpanish, cleanest of the set, still refused in a store without an attorney record"
+    ],
+    "interview": {
+     "note": "Clear from record: private/sideloaded, never public stores, no spending, monetization parked; anfbooks.com registrant flagged as a question, not assumed",
+     "status": "clear"
+    },
+    "outcome": "A name never drifts from private to public to commercial on a 404 or an empty search; each step needs the evidence it requires",
+    "research": [
+     "Dec 17 2026 three public lanes: registry domain records, GitHub handles and social search; Apple US and Play index stores; trademark mirrors and primary opposition records. Interactive trademark and international searches not run, unknowns named",
+     "Repo neighbours: monetization parked gate, design gate, privacy defense unknown-never-passes"
+    ]
+   },
+   "next_action": "User answers whether anfbooks.com is theirs; counsel only if a public/commercial day ever comes",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "monetization parked gate, built",
+    "ship check before public surfaces",
+    "per-app record consult, not gate copies"
+   ],
+   "source": "Dec 17 2026 name check (RDAP, GitHub, Apple/Play, USPTO mirrors/TTABVUE; WIPO/USPTO interactive UNVERIFIED), NAME_CHECK.md",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Rejected: name squatting, impersonation, trademark-evading misspellings, purchase/signup/reservation/auto-org automation, treating 404 or none-found as clear/available, using the registered symbol",
+   "date": "2026-12-17",
+   "evidence": "Refused in code with tests in kevoroom/name_gate.py; no purchase, signup or reservation was made or automated",
+   "next_action": "None; a genuinely coined name plus counsel is the only public/commercial path",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "evasion check, built"
+   ],
+   "source": "Dec 17 2026 name check, NAME_CHECK.md",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Local-first reel pipeline core: ffprobe spec, local Whisper contract with cloud refused by default, plan-first EDL with pause pads, flagged fillers and retake review, two-pass loudnorm, ASS karaoke captions in the safe zone, preview-then-final FFmpeg export gated on approval and music licence",
+   "date": "2026-12-17",
+   "evidence": "REEL_PIPELINE.md; kevoroom/reel_pipeline.py, 45 tests including review-blocker regressions (filter injection, overwrite spellings, real caption wrapping, computed self-eval); generated argv rendered a synthetic clip on FFmpeg 8.1.2 and worst-case text pixels measured inside the safe zone at 1080x1920; real speech, Whisper accuracy, phone look and laptop speed UNVERIFIED",
+   "gate": {
+    "check": "Unit tests green: 60-80ms pads, fillers flagged never auto-cut, source overwrite refused, approval and render-on-yes enforced, ASS timing and safe zone, Spanish accents preserved, captions remapped to edited timeline, unlicensed music blocks, cloud STT refused by default",
+    "examples": [
+     "Spanish clip: pues flagged low-confidence and kept, accents verbatim in karaoke captions, pause cut without clipping speech",
+     "Preview watched first; final render exists only on the user's yes"
+    ],
+    "interview": {
+     "note": "Clear from record: local-first, no spending or signups, licensed music only, original code, private/sideloaded, the user posts; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "A talking clip becomes a captioned vertical reel on the user's own machine, plan approved before any cut, original untouched, nothing uploaded",
+    "research": [
+     "Dec 17 2026 primary sources: HyperFrames repo, licence and telemetry config; video-use repo and mandatory cloud transcription; Remotion licence tiers; Antigravity quotas and telemetry; skills installer supply chain. Full verdicts in the reel pipeline doc",
+     "Repo neighbours: reel studio style, subtitles and licence checklist; design gate contrast; privacy share check; video providers"
+    ]
+   },
+   "next_action": "AnF execution slice and a real clip judged by the user's ears and eyes",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF execution and preview",
+    "AnFSpanish caption check"
+   ],
+   "source": "Dec 17 2026 reel carousel study, REEL_PIPELINE.md",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "AnFSpanish"
+   ],
+   "capability": "Reel execution slices: AnF runs ffprobe, SHA-pinned Whisper and FFmpeg with progress, cancel and preview player; AnFSpanish caption-check slice for learner clips",
+   "date": "2026-12-17",
+   "evidence": "Queued in REEL_PIPELINE.md; core built, execution and device proof UNVERIFIED",
+   "gate": {
+    "check": "Real clip on the laptop and phone: transcript accuracy judged, captions in sync after cuts, loudness measured near -14 LUFS, render time recorded; model download SHA-verified on the user's tap",
+    "examples": [
+     "One real Spanish clip end to end without audio leaving the device",
+     "Preview rejected and revised by reply, then approved"
+    ],
+    "interview": {
+     "note": "Clear from record: local-first, no spending or signups, licensed music only, original code, private/sideloaded, the user posts; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "The user records, sees the plan, approves, watches a preview and gets a final file, all locally",
+    "research": [
+     "Dec 17 2026 primary sources: HyperFrames repo, licence and telemetry config; video-use repo and mandatory cloud transcription; Remotion licence tiers; Antigravity quotas and telemetry; skills installer supply chain. Full verdicts in the reel pipeline doc",
+     "Repo neighbours: reel studio style, subtitles and licence checklist; design gate contrast; privacy share check; video providers"
+    ]
+   },
+   "next_action": "Build AnF wiring when a real clip is ready to judge it",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "reel_pipeline core, built"
+   ],
+   "source": "Dec 17 2026 reel carousel study, REEL_PIPELINE.md",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Rejected: installing HyperFrames, video-use, Remotion or Antigravity for reels, unpinned npx skills, shell-trusted third-party skill prompts, mandatory cloud transcription, vendor telemetry beacons, silent filler or retake removal, unlicensed music beds, auto-posting",
+   "date": "2026-12-17",
+   "evidence": "Refused in code and REEL_PIPELINE.md with dated primary-source verdicts; nothing installed, no signup, no spending, no audio uploaded",
+   "next_action": "None unless the user asks, and then only pinned, hashed, telemetry-off, no sign-in, no cloud audio",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "tool verdict table in REEL_PIPELINE.md"
+   ],
+   "source": "Dec 17 2026 reel carousel study, REEL_PIPELINE.md",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Always-on plumbing core: idempotent event inbox with leased claims, code-owned wall-clock DST-safe timers with missed-occurrence grace, parked approvals storing exact arguments plus hash where the owner's yes executes that call, outbox with SILENT and an uncertain crash window never auto-resent, independent keep-or-revert eval verdicts, grounded-number turn checks, live/skeleton/fake-only status honesty",
+   "date": "2026-12-17",
+   "evidence": "ALWAYS_ON.md; kevoroom/alwayson.py plus Room facade, 27 tests (duplicate once and mismatch flagged, DST spring/fall/gap/ambiguous in IANA and built-in table, years of downtime never disables a series, stale one-shot expires named, tampered arguments refused, expired approval, retry with no double send, uncertain never auto-resent, self-grading refused, skipped judge blocked, fake evidence never live); fake clocks and fakes only, live partners/channels/morning UNVERIFIED",
+   "gate": {
+    "check": "Unit tests green as listed in evidence; one waiting list instead of approval drip; no executor or sender bundled",
+    "examples": [
+     "09:00 briefing stays 09:00 across DST and a week offline becomes one late brief, not seven",
+     "A yes executes the parked call exactly; changed arguments refuse"
+    ],
+    "interview": {
+     "note": "Clear from record: original code only, local-first, no spending or signups, approvals batched not dripped, proposer never grades its own change, unknown stays UNVERIFIED; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "Partner work survives redelivery, crashes, DST and downtime without double-firing, double-sending, or a model grading itself",
+    "research": [
+     "Dec 17 2026 Sean/Waku study: primary repo via API (architecture, evals, status, security, approvals table, release gate), channel uploads inventoried with coverage stated, not exhaustive; dedup against automation, routines, desk, deskguard, lanes, joblife and core verify in ALWAYS_ON.md"
+    ]
+   },
+   "next_action": "Wire the ticker and waiting list into the server, then a live partner morning judged by the user",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF wake schedule core",
+    "AnFBooks and AnFSpanish grounded checks"
+   ],
+   "source": "Dec 17 2026 Sean/Waku study, ALWAYS_ON.md",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "AnF",
+    "KevoRoom"
+   ],
+   "capability": "Always-on wiring and AnF slices: server ticker and waiting-list UI, OS alarm backstop under the wake slice, deterministic memory vetoes, tools-off final answer with time and no-progress stops, turn checks in the morning report",
+   "date": "2026-12-17",
+   "evidence": "Queued in ALWAYS_ON.md; core built, wiring, wake-from-sleep and device proof UNVERIFIED",
+   "gate": {
+    "check": "Real morning on the user's laptop under real load; veto tests from dated bugs; wake-from-sleep proven or phone alarm stays the named backstop",
+    "examples": [
+     "Laptop asleep overnight, briefing at the set wall time or an honest missed note",
+     "A recalled fact is not re-saved as a new memory"
+    ],
+    "interview": {
+     "note": "Clear from record: original code only, local-first, no spending or signups, approvals batched not dripped, proposer never grades its own change, unknown stays UNVERIFIED; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "The user is woken and briefed on time by local code, and memory poison is vetoed deterministically",
+    "research": [
+     "Dec 17 2026 Sean/Waku study: primary repo via API (architecture, evals, status, security, approvals table, release gate), channel uploads inventoried with coverage stated, not exhaustive; dedup against automation, routines, desk, deskguard, lanes, joblife and core verify in ALWAYS_ON.md"
+    ]
+   },
+   "next_action": "Server ticker first, then AnF memory vetoes",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "alwayson core, built"
+   ],
+   "source": "Dec 17 2026 Sean/Waku study, ALWAYS_ON.md",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "AnFBooks",
+    "AnFSpanish"
+   ],
+   "capability": "Grounded AI answers and Spanish trigger testing: every number in a summary or answer appears in the source text or is named ungrounded, n/a honest; Spanish intent and trigger matching tested in Spanish with and without accents, voseo and regional forms",
+   "date": "2026-12-17",
+   "evidence": "Queued in ALWAYS_ON.md; grounded_numbers core built and tested in KevoRoom, per-app wiring and device proof UNVERIFIED",
+   "gate": {
+    "check": "Per-app tests: invented page or chapter number caught, n/a when no numbers; Spanish trigger suite green with accents absent",
+    "examples": [
+     "Summary claims 99 chapters, source has 12: named, not shipped",
+     "Unaccented Spanish command still triggers the right slice"
+    ],
+    "interview": {
+     "note": "Clear from record: original code only, local-first, no spending or signups, approvals batched not dripped, proposer never grades its own change, unknown stays UNVERIFIED; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "AI answers about the user's own books never invent figures, and Spanish commands work in Spanish",
+    "research": [
+     "Dec 17 2026 Sean/Waku study: primary repo via API (architecture, evals, status, security, approvals table, release gate), channel uploads inventoried with coverage stated, not exhaustive; dedup against automation, routines, desk, deskguard, lanes, joblife and core verify in ALWAYS_ON.md"
+    ]
+   },
+   "next_action": "Build when each app's AI answer surface is next touched",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "alwayson grounded_numbers"
+   ],
+   "source": "Dec 17 2026 Sean/Waku study, ALWAYS_ON.md",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Rejected: hosted memory and team spaces, credits or paid tiers, external scorers and cloud memory defaults, gateways open by default, unasked coding delegate, trusting self-declared read-only hints, self-modification without eval or approval, release gate opening on a skipped judge, same-family judging as independence, dashboard monolith or copied look, unmeasured graph triage on 8 GB",
+   "date": "2026-12-17",
+   "evidence": "Refused in ALWAYS_ON.md and in code where applicable (skipped judge blocked, self-grading refused, unknown zones refused); nothing installed, no signup, no spending",
+   "next_action": "None unless the user asks, and then only local, measured and gated",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "refused list in ALWAYS_ON.md"
+   ],
+   "source": "Dec 17 2026 Sean/Waku study, ALWAYS_ON.md",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "KevoRoom",
+    "shared"
+   ],
+   "capability": "Factory review rounds: surface-routed lenses (code always, security sensitive, ux+ui only UI, n/a named), red checks refused before review, SHA-pinned verdicts, wait-all with pending named, max 2 reworks then an auto needs-human card with exact questions, escalation surfaces to the owner even on all PASS, markdown job export, server tools and lens-chip cards wired in the same PR",
+   "date": "2026-12-17",
+   "evidence": "FACTORY.md; kevoroom/factory.py plus Room facade, server TOOLS and card UI, 12 tests (routing and typo, red refused, stale SHA, self-review refused, wait-all 3 of 4, duplicate refused, cap then card, all-PASS signing escalates, unmet wins, builder ask resumes without lens bypass, plain verify bypass refused, public refused, board/export/dashboard/tools, existing paths unchanged); live partners and real-device UI UNVERIFIED",
+   "gate": {
+    "check": "Unit tests green as listed in evidence; factory never merges; Gate, green CI and owner unchanged",
+    "examples": [
+     "3 of 4 lenses in is still in_review with ui named pending",
+     "A signing job every lens passes still goes to the owner"
+    ],
+    "interview": {
+     "note": "Clear from record: original code only, no bypass, releases and spending stay the owner's, unknown stays UNVERIFIED, wire in the same PR; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "Independent review recorded per lens per job, with wait-all, a rework cap and an owner card, instead of one boolean claimed in PR text",
+    "research": [
+     "Dec 17 2026 software-factory study and gap audit: pattern as ideas only (GPL source, nothing copied), existing core verify, Gate, design gate, always-on verdicts, decisions and board read first; one structural gap named"
+    ]
+   },
+   "next_action": "Run one real multi-round job with partner reviewers, then link the pinned SHA to the Gate proposal",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "AnF, AnFBooks and AnFSpanish surface routing later; UI touched means screenshot lens"
+   ],
+   "source": "Dec 17 2026 software-factory study, FACTORY.md",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom"
+   ],
+   "capability": "Factory companions, named out of scope: parked-approval executor wiring, always-on server routes, intake agent, cost and time per job, concurrency scheduler, cross-family reviewer enforcement, auto-assigning reviewers, per-app slices, COORDINATION single-writer process change (owner decision)",
+   "date": "2026-12-17",
+   "evidence": "FACTORY.md out-of-scope list; enforcement first, agents already exist",
+   "gate": {
+    "check": "Unit tests green as listed in evidence; factory never merges; Gate, green CI and owner unchanged",
+    "examples": [
+     "3 of 4 lenses in is still in_review with ui named pending",
+     "A signing job every lens passes still goes to the owner"
+    ],
+    "interview": {
+     "note": "Clear from record: original code only, no bypass, releases and spending stay the owner's, unknown stays UNVERIFIED, wire in the same PR; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "Independent review recorded per lens per job, with wait-all, a rework cap and an owner card, instead of one boolean claimed in PR text",
+    "research": [
+     "Dec 17 2026 software-factory study and gap audit: pattern as ideas only (GPL source, nothing copied), existing core verify, Gate, design gate, always-on verdicts, decisions and board read first; one structural gap named"
+    ]
+   },
+   "next_action": "Slice after one real factory job proves the round machine",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "alwayson parked approvals",
+    "runner worktrees"
+   ],
+   "source": "Dec 17 2026 software-factory study, FACTORY.md",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Rejected: auto-merge on confidence, bypass-permissions modes, LAN factory dashboard, same-family-only review sold as independence, local merge to main, a file board every agent writes, copying GPL factory code, prompts or look",
+   "date": "2026-12-17",
+   "evidence": "Refused in FACTORY.md and in code where applicable (factory never merges, no bypass through verify or owner approve); nothing copied",
+   "next_action": "None unless the user asks, and then only gated",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "refused list in FACTORY.md"
+   ],
+   "source": "Dec 17 2026 software-factory study, FACTORY.md",
+   "status": "rejected"
+  },
+  {
+   "allocation": [
+    "KevoRoom"
+   ],
+   "capability": "Incoming request queue core: verbatim outside requests with declared app and kind, deterministic ready or needs-details with named missing fields and fixed questions, follow-up re-triage, owner queue, partner drafts parked hash-exact so only the owner yes can queue a reply, reserved outbox path",
+   "date": "2026-12-17",
+   "evidence": "Built in REQUESTS.md slice, library plus facade, invented fixtures and fake clocks in tests; no real issue, email, adapter, route, UI or sender, live use UNVERIFIED",
+   "gate": {
+    "check": "Tests: filled template ready, empty template exact missing list, unknown never ready, intake and drafts send nothing, non-owner yes and reserved path refused, owner yes queues one exact row",
+    "examples": [
+     "Specific request ready for review, vague can-you-help needs details, the reel's fixture pair rebuilt as tests",
+     "Untouched AnFBooks template named missing field by field instead of guessed"
+    ],
+    "interview": {
+     "note": "Clear from record: the user said add it now Dec 17 2026 after the design was stated; original code only, no auto-reply, owner approves every reply, no channel on speculation, unknown stays UNVERIFIED; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "An outside bug report, idea or question is kept verbatim, triaged explainably without guessing, and answered only with text the owner approved exactly",
+    "research": [
+     "Dec 17 2026 sent reel and uploads sweep (not exhaustive: 20 reels at summary level, 0 watched in full) plus repo audit through #100: alwayson, core, prompting, github_sync, public rooms, registry, and the other apps' issue templates read; dedup in REQUESTS.md"
+    ]
+   },
+   "next_action": "Independent review, then wiring only when a real channel needs it",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "alwayson approvals and outbox, reused"
+   ],
+   "source": "Dec 17 2026 sent reel, uploads sweep and codebase audit, REQUESTS.md",
+   "status": "built"
+  },
+  {
+   "allocation": [
+    "KevoRoom"
+   ],
+   "capability": "Request queue wiring: GitHub issues adapter first and apps email second with their own auth review, owner queue UI, ready request to Prompt Pyramid gated task, export and retention decisions for personal data",
+   "date": "2026-12-17",
+   "evidence": "Queued in REQUESTS.md; core built, adapters, UI, export, retention and real requests UNVERIFIED",
+   "gate": {
+    "check": "Adapter tests with recorded invented deliveries, duplicate and secret refusal, auth review, screenshot proof for any UI, one real request end to end before calling it live",
+    "examples": [
+     "A GitHub bug template arrives ready with its original intact",
+     "A vague email waits as needs details with the questions named"
+    ],
+    "interview": {
+     "note": "Clear from record: the user said add it now Dec 17 2026 after the design was stated; original code only, no auto-reply, owner approves every reply, no channel on speculation, unknown stays UNVERIFIED; no new interview claimed",
+     "status": "clear"
+    },
+    "outcome": "Real issues and apps email arrive in the owner queue with provenance, and no reply leaves without the owner yes on the exact text",
+    "research": [
+     "Dec 17 2026 sent reel and uploads sweep (not exhaustive: 20 reels at summary level, 0 watched in full) plus repo audit through #100: alwayson, core, prompting, github_sync, public rooms, registry, and the other apps' issue templates read; dedup in REQUESTS.md"
+    ]
+   },
+   "next_action": "GitHub issues adapter when the user wants a live channel",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "github_sync provenance, requests core"
+   ],
+   "source": "Dec 17 2026 sent reel, uploads sweep and codebase audit, REQUESTS.md",
+   "status": "queued"
+  },
+  {
+   "allocation": [
+    "shared"
+   ],
+   "capability": "Rejected: auto-replies and got-your-message templates, model or keyword guessing of request kind, priority scores nothing supports, Telegram adapter on speculation, requests as leased worker jobs, silent redaction of verbatim originals, ready-to-task shortcuts around the gate",
+   "date": "2026-12-17",
+   "evidence": "Refused in REQUESTS.md and in code where applicable (reserved reply path, unknown never ready, secret-like original refused whole); nothing installed, no signup, no spending",
+   "next_action": "None unless the user asks, and then only owner-approved and gated",
+   "owner": "kevo",
+   "reuse_candidates": [
+    "refused list in REQUESTS.md"
+   ],
+   "source": "Dec 17 2026 sent reel, uploads sweep and codebase audit, REQUESTS.md",
+   "status": "rejected"
   }
  ],
  "note": "Seeded from real studies/reports/queues in ~/workspace. Evidence cites PRs/reports; anything not device-proven is marked UNVERIFIED. Statuses: learned/queued/built/proven/failed/rejected.",
@@ -3474,8 +5314,13 @@
    "date": "2026-12-13",
    "rule": "0.1.67 gate is a release criterion, not a queue blocker (User Dec 13, 2026 18:35 PST): queued improvements proceed in parallel with gate work; release still only when AnF functions properly and on User tap; safety/legal boundaries unchanged (no piracy/paywall bypass, vault never bundled, federation/laptop installs need User go-ahead)",
    "source": "User Dec 13 2026"
+  },
+  {
+   "date": "2026-12-16",
+   "rule": "Always fix all red checks in all repos, in the future always, without being asked each time; a deliberately held draft gets fixed when ready, sliced, not merged as-is",
+   "source": "User Dec 15-16 2026 standing rule"
   }
  ],
- "updated": "2026-12-15",
+ "updated": "2026-12-17",
  "version": 1
 }

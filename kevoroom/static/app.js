@@ -5,6 +5,7 @@ let paused = null;
 let publicPaused = null;
 let generation = 0;
 let lastDashboard = null;
+let checkedUpdateGeneration = -1;
 let activeView = "all";
 let askQuery = "";
 let loading = false;
@@ -42,7 +43,35 @@ function taskCard(t) {
   const bits = [t.status, t.room, t.repo, t.owner_name ? "Owner: " + t.owner_name : ""].filter(Boolean);
   c.append(el("p", bits.join(" \u00b7 "), "meta"));
   if (t.evidence) c.append(el("p", "Evidence: " + t.evidence));
+  if (t.factory) c.append(factoryChips(t.factory));
   return c;
+}
+function factoryChips(f) {
+  // Text, never colour-only: each lens names its state, n/a included.
+  const box = el("div", "", "factory");
+  const row = el("div", "", "row");
+  Object.entries(f.lenses).forEach(([lens, state]) => {
+    const chip = el("span", lens + ": " + state, "count-chip");
+    row.append(chip);
+  });
+  box.append(row);
+  box.append(el("p", "Factory " + f.state + " \u00b7 round " + f.round +
+    " \u00b7 rework " + f.reworks + " of " + f.max_reworks +
+    " \u00b7 criteria " + f.criteria_met.length + "/" + f.criteria.length +
+    (f.pending.length ? " \u00b7 waiting on " + f.pending.join(", ") : ""), "meta"));
+  return box;
+}
+async function factoryDecide(taskId, action) {
+  let note = "";
+  if (action === "rework") {
+    note = prompt("Send it back with a note -- what must change?") || "";
+    if (!note.trim()) { setStatus("Rework needs a written note."); return; }
+  } else if (!confirm("Approve this factory job? The merge Gate, green CI and your tap still stand.")) return;
+  try {
+    await api("factory_decide", {task_id: taskId, action, note});
+    setStatus("Factory decision recorded: " + action + ".");
+    await load();
+  } catch (e) { setStatus(e.message); }
 }
 function fill(id, items, empty, total) {
   const box = $(id); box.replaceChildren();
@@ -53,7 +82,8 @@ function fill(id, items, empty, total) {
 }
 function clearDashboard() {
   generation += 1;
-  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer"].forEach((id) => $(id).replaceChildren());
+  $("update-dialog")?.remove();
+  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "offline-presence", "offline-queue", "key-backup"].forEach((id) => $(id).replaceChildren());
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
@@ -79,6 +109,22 @@ function decisionCard(d) {
   if (d.recommendation) c.append(el("p", "Recommendation: " + d.recommendation));
   c.append(el("p", d.room, "meta"));
   const row = el("div", "", "row");
+  if (d.factory && d.factory.card) {
+    const f = d.factory, card = f.card;
+    c.append(factoryChips(f));
+    c.append(el("p", "Why: " + card.why));
+    if (card.criteria_unmet.length)
+      c.append(el("p", "Not met: " + card.criteria_unmet.join("; ")));
+    Object.entries(card.findings).forEach(([lens, items]) =>
+      c.append(el("p", lens + " findings: " + items.join("; "))));
+    card.questions.forEach((q) => c.append(el("p", q)));
+    const yes = el("button", "Approve"); yes.type = "button";
+    yes.addEventListener("click", () => factoryDecide(f.task_id, "approve"));
+    const no = el("button", "Rework with note", "secondary"); no.type = "button";
+    no.addEventListener("click", () => factoryDecide(f.task_id, "rework"));
+    row.append(yes, no); c.append(row);
+    return c;
+  }
   const yes = el("button", "Approve"); yes.type = "button";
   yes.addEventListener("click", () => decide(d.id, "Approved"));
   const no = el("button", "Reject", "secondary"); no.type = "button";
@@ -101,6 +147,108 @@ function presenceCard(p) {
   body.append(el("p", bits.join(" \u00b7 "), "meta"));
   c.append(body);
   return c;
+}
+// Offline relay: held messages, last-heard tiers, key-backup cards.
+// State words come from the server; the UI never upgrades an attempt
+// into a delivery claim.
+function offlineEntryCard(e, mine) {
+  const c = el("article", "", "card");
+  const who = mine ? "To " + e.recipient : "From " + e.sender;
+  c.append(el("h3", who + " — " + e.state +
+    (e.priority === "urgent" ? " · urgent" : "")));
+  c.append(el("p", e.body));
+  const bits = ["attempts " + e.attempts, "relay tries left " + e.hops_left];
+  if (e.next_try_in !== null && e.next_try_in !== undefined)
+    bits.push(e.next_try_in > 0 ? "next try in " + e.next_try_in + "s"
+                                : "ready to try");
+  c.append(el("p", bits.join(" · "), "meta"));
+  const row = el("div", "", "row");
+  if (!mine && e.state === "delivered") {
+    const ack = el("button", "Acknowledge receipt");
+    ack.type = "button";
+    ack.addEventListener("click", async () => {
+      try {
+        await api("offline_ack", {entry_id: e.id});
+        setStatus("Acknowledged. The sender's receipt chain is closed.");
+        await load(true);
+      } catch (err) { setStatus(err.message); }
+    });
+    row.append(ack);
+  }
+  const rec = el("button", "Receipts", "secondary");
+  rec.type = "button";
+  rec.addEventListener("click", async () => {
+    try {
+      const out = await api("offline_receipts", {entry_id: e.id});
+      const lines = out.receipts.map((r) =>
+        r.event + " by " + r.actor + " — " + r.detail);
+      setStatus("Receipt chain " + (out.chain_valid ? "valid" : "BROKEN") +
+        ": " + lines.join(" → "));
+    } catch (err) { setStatus(err.message); }
+  });
+  row.append(rec);
+  c.append(row);
+  return c;
+}
+function backupCard(card) {
+  const c = el("article", "", "card");
+  c.append(el("h3", card.label + " — " + card.status));
+  c.append(el("p", card.fingerprint, "meta"));
+  const labels = {written: "Written on paper",
+                  separate: "Stored away from this device",
+                  verified: "Verified from the paper copy"};
+  Object.entries(card.steps).forEach(([step, done]) => {
+    const row = el("div", "", "row");
+    row.append(el("span", (done ? "✓ " : "○ ") + labels[step]));
+    if (!done && card.next_step === step) {
+      const b = el("button", step === "verified" ? "Verify" : "Mark done",
+                   "secondary");
+      b.type = "button";
+      b.addEventListener("click", async () => {
+        const args = {card_id: card.id, step, done: true};
+        if (step === "verified") {
+          args.check_groups = prompt(
+            "Read the first and last fingerprint groups off the paper copy:") || "";
+          if (!args.check_groups.trim()) return;
+        }
+        try {
+          const out = await api("key_backup_update", args);
+          setStatus("Backup card " + out.label + ": " + out.status + ".");
+          await load(true);
+        } catch (err) { setStatus(err.message); }
+      });
+      row.append(b);
+    }
+    c.append(row);
+  });
+  return c;
+}
+async function loadOffline(gen) {
+  try {
+    const q = await api("offline_queue");
+    if (gen !== generation) return;
+    const pres = $("offline-presence"); pres.replaceChildren();
+    q.presence.forEach((p) => {
+      const chip = el("span", "", "count-chip");
+      chip.append(el("strong", p.name),
+        document.createTextNode(" " + p.label +
+          (p.paused ? " · paused" : "") + (p.revoked ? " · revoked" : "")));
+      pres.append(chip);
+    });
+    const box = $("offline-queue"); box.replaceChildren();
+    box.append(el("p", q.counts.waiting + " waiting to be collected · " +
+      q.counts.for_you + " waiting for you · " +
+      q.counts.acknowledged + " acknowledged", "meta"));
+    q.incoming.forEach((e) => box.append(offlineEntryCard(e, false)));
+    q.outgoing.forEach((e) => box.append(offlineEntryCard(e, true)));
+    if (!q.incoming.length && !q.outgoing.length)
+      box.append(el("p", "Nothing held. Queue a message and it waits " +
+        "here until the partner collects it.", "empty"));
+    const cards = await api("key_backup_list");
+    if (gen !== generation) return;
+    fill("key-backup", cards.cards.map(backupCard),
+         "No backup cards yet.");
+  } catch (e) { /* offline relay optional until sign-in */ }
 }
 function relativeTime(epoch) {
   if (!epoch) return "waiting";
@@ -302,6 +450,10 @@ async function load(quiet = false) {
     const focusKey = focused && focused.id ? "#" + focused.id
       : focused && focused.dataset && focused.dataset.view ? "view:" + focused.dataset.view : "";
     lastDashboard = d;
+    if (checkedUpdateGeneration !== gen) {
+      checkedUpdateGeneration = gen;
+      void checkForUpdate();
+    }
     $("summary").textContent = d.summary;
     renderCounts(d); renderTableSeats(d.presence); renderViews(d); renderActivity(d.activity || []);
     renderWork(d); renderRoutines(d.routines || []); renderNotifications(d.notifications || []);
@@ -327,8 +479,11 @@ async function load(quiet = false) {
       } catch (e) { activeAsk = ""; }
     }
     applySearch();
+    await loadOffline(gen);
     await loadRecipes(gen);
+    await loadBots(gen);
     await loadOptimizer(gen);
+    await loadDesk(gen);
     await loadPill(gen);
     await loadCatalogue(gen);
     if (!quiet) setStatus("Loaded " + new Date(d.generated_at * 1000).toLocaleTimeString() + ".");
@@ -411,7 +566,13 @@ $("forget").addEventListener("click", () => {
   localStorage.removeItem(tokenKey); $("token").value = ""; clearDashboard();
   setStatus("Owner token forgotten on this device.");
 });
-$("refresh").addEventListener("click", load);
+$("refresh").addEventListener("click", async () => {
+  /* Busy only, no success claim: load() reports its own outcome in
+     the status line, and motion never launders it (MOTION_UI.md). */
+  const done = window.AnFMotion ? window.AnFMotion.markBusy($("refresh")) : null;
+  if (window.AnFMotion && !done) return; /* duplicate submit blocked */
+  try { await load(); } finally { if (done) done(); }
+});
 $("stop").addEventListener("click", async () => {
   const next = !paused;
   if (!confirm(next ? "Pause all agents now?" : "Resume all agents?")) return;
@@ -490,6 +651,124 @@ $("automation-tick").addEventListener("click", async () => {
     setStatus(out.paused ? "Emergency stop on: no automation ran."
                          : "Automation tick done: " + out.results.length + " enabled recipe(s).");
     await load();
+  } catch (e) { setStatus(e.message); }
+});
+
+let botTemplates = [];
+let botsKilled = false;
+function botCard(b) {
+  const c = el("article", "", "card");
+  c.append(el("h3", b.name + " \u2014 " + (b.status === "enabled" ? "on" : "draft, off")));
+  c.append(el("p", b.definition.outcome));
+  c.append(el("p", "Can: " + b.can.join("; ") + ".", "meta"));
+  c.append(el("p", "Version " + b.version + " \u00b7 " + b.version_hash.slice(0, 12) +
+    " \u00b7 test " + (b.eval || "not run") + " \u00b7 trust check " + (b.trust_check || "not run") + " \u00b7 model " + b.definition.model_tier +
+    " \u00b7 at most " + b.definition.limits.runs_per_day + " runs a day", "meta"));
+  const row = el("div", "", "row");
+  const test = el("button", "Test with fake tools", "secondary"); test.type = "button";
+  test.addEventListener("click", async () => {
+    try {
+      const out = await api("bots_test", {bot_id: b.id});
+      setStatus(b.name + " test " + (out.passed ? "green" : "red") + ": " +
+        out.cases.map((x) => x.case + " " + (x.passed ? "ok" : "FAILED")).join(", ") + ".");
+      await load();
+    } catch (e) { setStatus(e.message); }
+  });
+  row.append(test);
+  const trust = el("button", "Trust check: run it on me", "secondary"); trust.type = "button";
+  trust.disabled = b.eval !== "green";
+  trust.addEventListener("click", async () => {
+    try {
+      const out = await api("bots_trust_check", {bot_id: b.id});
+      const lines = out.shown.map((x) => x.tool + " " +
+        JSON.stringify(x.args) + " \u2014 " + x.would).join("\n");
+      if (!confirm(out.say + "\nRecipient: " + out.recipient + ".\n\n" +
+          lines + "\n\nIs this exactly right? Nothing is recorded " +
+          "until you say yes.")) { setStatus("Trust check not recorded."); return; }
+      await api("bots_trust_confirm", {bot_id: b.id,
+        version_hash: out.version_hash, preview_hash: out.preview_hash});
+      setStatus("Trust check recorded for this exact version.");
+      await load();
+    } catch (e) { setStatus(e.message); }
+  });
+  row.append(trust);
+  if (b.status !== "enabled") {
+    const on = el("button", "Approve this exact version and turn on"); on.type = "button";
+    on.disabled = b.eval !== "green" || b.trust_check !== "green";
+    on.addEventListener("click", async () => {
+      if (!confirm("Turn on " + b.name + " version " + b.version + "? Anything it sends, posts, or queues still waits for your yes.")) return;
+      try { await api("bots_enable", {bot_id: b.id, version_hash: b.version_hash});
+        setStatus(b.name + " is on, within its caps."); await load();
+      } catch (e) { setStatus(e.message); }
+    });
+    row.append(on);
+  } else {
+    const off = el("button", "Turn off", "secondary"); off.type = "button";
+    off.addEventListener("click", async () => {
+      try { await api("bots_disable", {bot_id: b.id});
+        setStatus(b.name + " is off."); await load();
+      } catch (e) { setStatus(e.message); }
+    });
+    row.append(off);
+  }
+  const exp = el("button", "Export JSON", "secondary"); exp.type = "button";
+  exp.addEventListener("click", async () => {
+    try {
+      const out = await api("bots_export", {bot_id: b.id});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], {type: "application/json"}));
+      a.download = b.name.replace(/[^A-Za-z0-9_-]+/g, "-") + ".bot.json"; a.click();
+      URL.revokeObjectURL(a.href);
+      setStatus("Exported. Secret names only, never values; an import always starts off.");
+    } catch (e) { setStatus(e.message); }
+  });
+  row.append(exp); c.append(row);
+  return c;
+}
+async function loadBots(gen) {
+  const out = await api("bots_list");
+  if (gen !== undefined && gen !== generation) return;
+  botsKilled = out.kill_switch;
+  $("bots-kill-state").textContent = botsKilled
+    ? "Kill switch on: no bot runs." : "Kill switch off. Drafts still never run.";
+  $("bots-kill").textContent = botsKilled ? "Allow bots again" : "Stop all bots";
+  fill("bots", out.bots.map(botCard), "No bots yet. Make a draft below \u2014 it starts off.");
+  if (!botTemplates.length) botTemplates = (await api("bots_templates")).templates;
+}
+$("bot-template").addEventListener("change", () => {
+  const t = botTemplates[Number($("bot-template").value)];
+  if (!t) return;
+  $("bot-name").value = t.name; $("bot-outcome").value = t.outcome;
+  $("bot-tier").value = t.model_tier;
+  $("bot-trigger").value = t.trigger.kind === "event" ? t.trigger.event : t.trigger.kind;
+  if (t.trigger.interval_minutes) $("bot-interval").value = t.trigger.interval_minutes;
+  document.querySelectorAll(".bot-tool").forEach((x) => { x.checked = t.tools.includes(x.value); });
+  $("bot-textback").value = t.text_back ? t.text_back.text : "";
+});
+$("bot-create").addEventListener("click", async () => {
+  const when = $("bot-trigger").value;
+  const trigger = when === "manual" ? {kind: "manual"}
+    : when === "schedule" ? {kind: "schedule", interval_minutes: Number($("bot-interval").value)}
+    : {kind: "event", event: when};
+  const definition = {name: $("bot-name").value.trim(),
+    outcome: $("bot-outcome").value.trim(), room: $("bot-room").value.trim(),
+    trigger, model_tier: $("bot-tier").value,
+    tools: [...document.querySelectorAll(".bot-tool:checked")].map((x) => x.value),
+    limits: {runs_per_day: Number($("bot-runs").value),
+             tool_calls_per_run: Number($("bot-calls").value)},
+    secret_handles: []};
+  if ($("bot-textback").value.trim()) definition.text_back = {text: $("bot-textback").value.trim(),
+      timezone: "local"};  // the server computer's own clock; a browser IANA name may not exist there
+  try {
+    const made = await api("bots_create", {definition});
+    setStatus("Draft created, off: " + made.name + ". Test it with fake tools next.");
+    await load();
+  } catch (e) { setStatus(e.message); }
+});
+$("bots-kill").addEventListener("click", async () => {
+  try {
+    const out = await api("bots_kill", {on: !botsKilled});
+    setStatus(out.say); await load();
   } catch (e) { setStatus(e.message); }
 });
 
@@ -738,7 +1017,7 @@ function renderWork(d) {
     convs.slice(0, 10).forEach((c) => box.append(convCard(c)));
   } else if (name === "mission") {
     const counts = (d && d.counts) || {};
-    box.append(el("p", "Needs User: " + (counts.needs_kelvin_conversations || 0) +
+    box.append(el("p", "Needs User: " + (counts.needs_user_conversations || 0) +
       " \u00b7 conversations: " + convs.length + " \u00b7 routines on: " +
       (counts.routines_enabled || 0) + " \u00b7 unread notifications: " +
       (counts.notifications_unread || 0), "meta"));
@@ -1113,7 +1392,7 @@ function boardCard(item) {
 function renderBoard(board) {
   const box = $("board"); box.replaceChildren();
   if (!board) { box.append(el("p", "Board loads after sign-in.", "empty")); return; }
-  const labels = {needs_kelvin: "Needs User", blocked: "Blocked",
+  const labels = {needs_user: "Needs User", blocked: "Blocked",
     needs_review: "Needs review", waiting: "Waiting", working: "Working",
     ready_candidate: "Ready candidate (UNVERIFIED)",
     draft_queued: "Draft / queued", stale: "Stale"};
@@ -1270,6 +1549,42 @@ $("assist-create").addEventListener("click", async () => {
 });
 
 
+// Offline relay actions.
+$("offline-send").addEventListener("click", async () => {
+  try {
+    const out = await api("offline_enqueue", {
+      recipient: $("offline-recipient").value.trim(),
+      body: $("offline-body").value.trim(),
+      priority: $("offline-priority").value,
+      client_id: "ui-" + Date.now()});
+    $("offline-body").value = "";
+    setStatus("Queued for " + out.recipient + " (" + out.state + "; " +
+      out.recipient_presence.label + "). It is delivered only when " +
+      "they collect it.");
+    await load(true);
+  } catch (e) { setStatus(e.message); }
+});
+$("offline-flush").addEventListener("click", async () => {
+  try {
+    const out = await api("offline_flush");
+    setStatus("Collected " + out.collected.length + " · attempted " +
+      out.attempted.length + " · dropped " + out.dropped.length +
+      " · still held " + out.still_held + ". Attempts never claim delivery.");
+    await load(true);
+  } catch (e) { setStatus(e.message); }
+});
+$("backup-create").addEventListener("click", async () => {
+  try {
+    const card = await api("key_backup_create", {
+      label: $("backup-label").value.trim(),
+      fingerprint: $("backup-fingerprint").value.trim()});
+    $("backup-fingerprint").value = "";
+    setStatus("Backup card " + card.label + " created. Next: write the " +
+      "fingerprint groups on paper.");
+    await load(true);
+  } catch (e) { setStatus(e.message); }
+});
+
 // Teach-back: user teaches, app asks about gaps (Dec 13 fluency illusion).
 $("tb-start").addEventListener("click", async () => {
   try {
@@ -1295,13 +1610,31 @@ $("tb-check").addEventListener("click", async () => {
   } catch (e) { setStatus(e.message); }
 });
 
+
+// Harness runs: same-task comparison, unfair/unverified never wins.
+$("hr-compare").addEventListener("click", async () => {
+  try {
+    const runs = JSON.parse($("hr-runs").value || "[]");
+    const r = await api("harness_compare", {runs, need: $("hr-need").value});
+    const box = $("hr-result"); box.replaceChildren();
+    box.append(el("p", r.verdict));
+    (r.profiles || []).forEach((p) => box.append(el("p",
+      p.tool + " (" + (p.model || "model unstated") + "): " + p.style +
+      ", asked " + p.asked_before_code + ", scope violations " +
+      p.scope_violations.length + ", " + p.minutes + " min, " +
+      (p.verified ? "verified" : "UNVERIFIED"), "meta")));
+    (r.mismatches || []).forEach((m) => box.append(el("p", "Unfair: " + m, "meta")));
+    (r.notes || []).forEach((n) => box.append(el("p", "Note: " + n, "meta")));
+  } catch (e) { setStatus(e.message); }
+});
+
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","activity-h","needs-h","flight-h","blocked-h","done-h"],
     work:["work-h","board-h","routines-h","notifications-h"],
-    partners:["presence-h","seats-h","integrations-h","digest-h"],
+    partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["teachback-h","automation-h","catalogue-h","moderation-h","optimizer-h","stop-h"]};
+    more:["harness-h","teachback-h","automation-h","bots-h","catalogue-h","moderation-h","optimizer-h","desk-h","stop-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   function show(group){
     document.querySelectorAll("main section").forEach(s=>{
@@ -1325,6 +1658,29 @@ $("tb-check").addEventListener("click", async () => {
     jump(); requestAnimationFrame(jump);}
 })();
 
+async function loadDesk(gen) {
+  try {
+    const out = await api("desk_snapshot");
+    if (gen !== generation) return;
+    const first = document.getElementById("desk-first-run");
+    if (first) first.textContent = "First-run local test: " +
+      out.first_run.label + " \u2014 " + out.first_run.detail;
+    const host = document.getElementById("desk-what-leaves");
+    if (!host) return;
+    const table = el("table", "", "desk-table");
+    const head = el("tr");
+    ["Route", "Tier", "Screen", "Mic", "Text", "Training"].forEach(
+      (h) => head.append(el("th", h)));
+    table.append(head);
+    out.what_leaves.rows.forEach((r) => {
+      const tr = el("tr");
+      [r.label, r.tier, r.screen, r.mic, r.text, r.training].forEach(
+        (v) => tr.append(el("td", v)));
+      table.append(tr);
+    });
+    host.replaceChildren(table);
+  } catch (e) { /* desk optional until owner sign-in */ }
+}
 async function loadOptimizer(gen) {
   try {
     const out = await api("optimizer_proposals");
@@ -1495,3 +1851,81 @@ $("pill-talk").addEventListener("click", async () => {
     pillCall("pill_stop_listening");
   }
 });
+/* Auto-update popup: the server checks GitHub (cached 6h); this
+   device only asks the room. Silent offline / no release. Later
+   snoozes 24h, Skip hides that version only -- a newer one pops.
+   Update opens the asset/release page; nothing installs or
+   restarts itself. Reload is offered for after the server update. */
+const updateSkipKey = "kevoroom-update-skip";
+const updateSnoozeKey = "kevoroom-update-snooze";
+let updateShownFor = "";
+function updateSize(bytes) {
+  if (!bytes && bytes !== 0) return "";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1048576) return Math.round(bytes / 102.4) / 10 + " KB";
+  return Math.round(bytes / 104857.6) / 10 + " MB";
+}
+function showUpdate(info) {
+  if (updateShownFor === info.latest) return;
+  updateShownFor = info.latest;
+  const dlg = el("dialog", "", "update-dialog");
+  dlg.id = "update-dialog";
+  dlg.setAttribute("aria-labelledby", "update-title");
+  const title = el("h2", "Update available"); title.id = "update-title";
+  dlg.append(el("p", "Kevo Room update", "eyebrow"), title);
+  const when = info.published_at ? " \u00b7 " + info.published_at.slice(0, 10) : "";
+  dlg.append(el("p", "Version " + info.latest + when +
+    " (you have " + info.current + ")", "meta"));
+  if (info.name) dlg.append(el("p", info.name));
+  if (info.notes) dlg.append(el("p", info.notes, "update-notes"));
+  if (info.asset) dlg.append(el("p", info.asset.name +
+    (info.asset.size != null ? " \u00b7 " + updateSize(info.asset.size) : ""), "meta"));
+  const row = el("div", "", "row update-actions");
+  const now = el("button", "Update now"); now.type = "button";
+  const later = el("button", "Later", "secondary"); later.type = "button";
+  const skip = el("button", "Skip this version", "secondary"); skip.type = "button";
+  row.append(now, later, skip);
+  const after = el("div", "", "update-after"); after.hidden = true;
+  after.append(el("p", "Opened the download/release page. After the room " +
+    "server is updated, reload this app to pick up the new shell.", "meta"));
+  const reload = el("button", "Reload app", "secondary"); reload.type = "button";
+  reload.addEventListener("click", () => window.location.reload());
+  after.append(reload);
+  dlg.append(row, after);
+  now.addEventListener("click", () => {
+    window.open((info.asset && info.asset.url) || info.release_url,
+                "_blank", "noopener");
+    after.hidden = false; reload.focus();
+  });
+  later.addEventListener("click", () => {
+    localStorage.setItem(updateSnoozeKey, String(Date.now() + 86400000));
+    dlg.close();
+  });
+  skip.addEventListener("click", () => {
+    localStorage.setItem(updateSkipKey, info.latest);
+    dlg.close();
+  });
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  now.focus();
+}
+async function checkForUpdate() {
+  try {
+    const token = localStorage.getItem(tokenKey);
+    if (!token || !lastDashboard) return;
+    const gen = generation;
+    const r = await fetch("/update-check", {
+      cache: "no-store", mode: "same-origin",
+      headers: {"Authorization": "Bearer " + token}
+    });
+    if (!r.ok) return;
+    const info = await r.json();
+    if (gen !== generation || token !== localStorage.getItem(tokenKey)) return;
+    if (!info || !info.available || !info.latest) return;
+    if (localStorage.getItem(updateSkipKey) === info.latest) return;
+    if (Number(localStorage.getItem(updateSnoozeKey) || 0) > Date.now()) return;
+    showUpdate(info);
+  } catch (e) { /* offline: silent, room unaffected */ }
+}
+setInterval(checkForUpdate, 21600000);  // every 6 hours

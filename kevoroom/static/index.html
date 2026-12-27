@@ -9,6 +9,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/motion.css">
 </head>
 <body>
 <header class="topbar">
@@ -236,6 +237,61 @@
   <section aria-labelledby="digest-h"><h2 id="digest-h">Digest</h2><p id="digest">No digest loaded yet.</p></section>
   <section aria-labelledby="presence-h"><h2 id="presence-h">Partners</h2><div id="presence" class="partner-grid"></div></section>
 
+  <section aria-labelledby="offline-h">
+    <h2 id="offline-h">Offline relay — store &amp; forward</h2>
+    <p>A message for an offline partner is held, not failed. Attempts
+    never claim delivery: only the partner collecting it marks it
+    delivered, and only their acknowledgement closes it. Presence is
+    last-heard, honestly — never "online" past the fresh window.</p>
+    <div id="offline-presence" class="row" aria-label="Last-heard presence"></div>
+    <div id="offline-queue"></div>
+    <h3>Queue a message</h3>
+    <label for="offline-recipient">Partner name</label>
+    <input id="offline-recipient" type="text" autocomplete="off">
+    <label for="offline-body">Message</label>
+    <textarea id="offline-body" rows="3"></textarea>
+    <label for="offline-priority">Priority</label>
+    <select id="offline-priority">
+      <option value="normal">Normal</option>
+      <option value="urgent">Urgent — goes first</option>
+    </select>
+    <div class="row">
+      <button id="offline-send" type="button">Queue message</button>
+      <button id="offline-flush" type="button" class="secondary">Collect mine &amp; retry waiting</button>
+    </div>
+    <h3>Key backup</h3>
+    <p>Write the fingerprint groups on paper, store the paper away from
+    this device, then prove it by reading the first and last groups
+    back. Only the public fingerprint and checklist live here — the
+    key itself is never stored.</p>
+    <div id="key-backup"></div>
+    <label for="backup-label">Card label</label>
+    <input id="backup-label" type="text" autocomplete="off">
+    <label for="backup-fingerprint">Public fingerprint</label>
+    <input id="backup-fingerprint" type="text" autocomplete="off" spellcheck="false">
+    <div class="row"><button id="backup-create" type="button" class="secondary">New backup card</button></div>
+  </section>
+
+  <section aria-labelledby="harness-h">
+    <h2 id="harness-h">Harness runs — same task, three tools</h2>
+    <p>The tool around the model decides what it reads first, whether it
+    asks, and whether it proves the work. Paste same-task runs as JSON
+    (same task_id, prompt_hash and start_commit, or the comparison is
+    refused) and pick what you need. Unverified runs cannot win.</p>
+    <label for="hr-need">I need a tool that</label>
+    <select id="hr-need">
+      <option value="ask-first">asks before it starts</option>
+      <option value="decide-and-prove" selected>decides and proves itself</option>
+      <option value="decide-and-learn">decides and learns</option>
+      <option value="fastest-verified">is fastest, verified</option>
+      <option value="cheapest-verified">is cheapest, verified</option>
+    </select>
+    <label for="hr-runs">Runs (JSON list)</label>
+    <textarea id="hr-runs" rows="7" spellcheck="false" placeholder='[{"tool":"Tool A","model":"m1","task_id":"page","prompt_hash":"p1","start_commit":"abc","asked_before_code":3,"minutes":4,"verified":{"tests_pass":3,"tests_total":3,"build":true,"typecheck":true}}]'></textarea>
+    <div class="row"><button id="hr-compare" type="button">Compare runs</button></div>
+    <div id="hr-result" aria-live="polite"></div>
+  </section>
+
   <section aria-labelledby="teachback-h">
     <h2 id="teachback-h">Teach-back</h2>
     <p>Recognition is not production. You teach, I am the student: paste
@@ -278,13 +334,79 @@
     <select id="recipe-action">
       <option value="queue_task">Queue a task</option>
       <option value="post_digest">Post a digest</option>
-      <option value="notify_needs_kelvin">Notify Needs User</option>
+      <option value="notify_needs_user">Notify Needs User</option>
     </select>
     <label for="recipe-title">Task / message title</label>
     <input id="recipe-title" type="text" autocomplete="off" placeholder="Follow up: {task}">
     <div class="row">
       <button id="recipe-create" type="button">Create recipe (disabled)</button>
       <button id="automation-tick" type="button" class="secondary">Run enabled recipes now</button>
+    </div>
+  </section>
+
+
+  <section aria-labelledby="bots-h">
+    <h2 id="bots-h">Your bots</h2>
+    <p>Make a helper in plain words. Every bot starts off, is tested with
+    fake tools first, and only runs after you approve that exact version.
+    Anything that sends, posts, or queues waits for your yes each time.
+    No bot can merge, spend, deploy, approve itself, or make itself stronger.</p>
+    <p id="bots-kill-state" class="meta">Bot state unknown until loaded.</p>
+    <div id="bots"></div>
+    <h3>Make a bot</h3>
+    <label for="bot-template">Start from</label>
+    <select id="bot-template">
+      <option value="">A blank draft</option>
+      <option value="0">Signal brief</option>
+      <option value="1">Repo watcher</option>
+      <option value="2">Missed-call text-back</option>
+      <option value="3">Study miner</option>
+    </select>
+    <label for="bot-name">Name</label>
+    <input id="bot-name" type="text" autocomplete="off">
+    <label for="bot-outcome">Its job, finished</label>
+    <textarea id="bot-outcome" rows="3" placeholder="A short brief of what changed, with sources, drafted for me."></textarea>
+    <label for="bot-room">Room (required for room tools; the bot stays in it)</label>
+    <input id="bot-room" type="text" autocomplete="off">
+    <label for="bot-trigger">When it may run</label>
+    <select id="bot-trigger">
+      <option value="manual">Only when I ask</option>
+      <option value="schedule">On a schedule</option>
+      <option value="pr_merged">When a PR merges</option>
+      <option value="blocker_stale">When a blocker goes stale</option>
+      <option value="request_ready">When a request is ready</option>
+      <option value="missed_call">When I miss a call</option>
+    </select>
+    <label for="bot-interval">Schedule, minutes between runs</label>
+    <input id="bot-interval" type="number" min="15" max="10080" value="1440">
+    <fieldset><legend>What it may use</legend>
+      <label><input type="checkbox" class="bot-tool" value="room.read"> Read a room</label>
+      <label><input type="checkbox" class="bot-tool" value="repo.read"> Read repository state</label>
+      <label><input type="checkbox" class="bot-tool" value="public.read"> Read a public page</label>
+      <label><input type="checkbox" class="bot-tool" value="memory.propose"> Propose memory for me</label>
+      <label><input type="checkbox" class="bot-tool" value="digest.post"> Post a digest (asks me each time)</label>
+      <label><input type="checkbox" class="bot-tool" value="task.queue"> Queue a task (asks me each time)</label>
+      <label><input type="checkbox" class="bot-tool" value="decision.request"> Ask me a decision</label>
+      <label><input type="checkbox" class="bot-tool" value="message.send"> Missed-call text-back only (my exact words below)</label>
+    </fieldset>
+    <label for="bot-tier">Model</label>
+    <select id="bot-tier">
+      <option value="local">Local first, on this computer</option>
+      <option value="A">My private-ok cloud key</option>
+      <option value="B">Public-only cloud</option>
+    </select>
+    <label for="bot-textback">Missed-call only: your exact words</label>
+    <textarea id="bot-textback" rows="2" placeholder="Sorry I missed your call. I will get back to you when I can."></textarea>
+    <p class="meta">An acknowledgement in your words only — never a model-written
+    answer, promise, price, or time. No SMS provider is wired; each text waits
+    for your yes unless you pre-approve exact numbers. STOP is forever.</p>
+    <label for="bot-runs">Most runs a day</label>
+    <input id="bot-runs" type="number" min="1" max="48" value="6">
+    <label for="bot-calls">Most tool calls a run</label>
+    <input id="bot-calls" type="number" min="1" max="20" value="8">
+    <div class="row">
+      <button id="bot-create" type="button">Create draft (off)</button>
+      <button id="bots-kill" type="button" class="danger">Stop all bots</button>
     </div>
   </section>
 
@@ -320,6 +442,16 @@
     held for your approval; approving returns the exact patch to apply
     in the source repo.</p>
     <div id="optimizer"></div>
+  </section>
+
+  <section aria-labelledby="desk-h">
+    <h2 id="desk-h">Desk — what leaves this computer</h2>
+    <p>Local first, no account needed. Cloud is a per-task choice; the
+    table shows exactly what each route sends before you pick it.
+    Updates ask before downloading and again before restarting.
+    Esc stops; Esc again hides.</p>
+    <div id="desk-first-run" class="meta"></div>
+    <div id="desk-what-leaves"></div>
   </section>
 
   <section aria-labelledby="stop-h">
@@ -358,6 +490,7 @@
   <textarea id="drawer-input" rows="3"></textarea>
   <div class="row"><button id="drawer-send" type="button">Send</button></div>
 </dialog>
+<script src="/motion.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

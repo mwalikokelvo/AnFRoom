@@ -25,8 +25,8 @@ anything previously found when a good use appears elsewhere.
 - `add_rule` / `list_rules` — corrections-as-rules: the user's correction
   saved once, applied everywhere.
 
-Seed: `seed/registry.json` in this repo (126 capabilities, 12 rules,
-Dec 15 2026; human index in `~/workspace/capability-registry/`).
+Seed: `seed/registry.json` in this repo (188 capabilities, 13 rules,
+Dec 17 2026; human index in `~/workspace/capability-registry/`).
 Every `queued`/`built` entry carries a real Prompt Pyramid gate spec
 (outcome/check/research/interview/examples, reconstructed Dec 13 from
 each entry's source/evidence record — interview notes cite the User
@@ -78,3 +78,85 @@ Guard pilot (Dec 15, 2026): KevoRoom first — 25-rule manifest in
 blocking, CI mirror with PR metrics, 4-file CONTEXT hierarchy.
 Rollout queued: AnFSpanish, then AnFBooks, then AnF split
 (audit/dedup/prune/context/hooks/metrics). See GUARD.md.
+
+Honest-choice harvest Dec 17, 2026: 49 lessons from four videos,
+28 core-built, 20 queued gated, 1 rejected + 31 rejected routes;
+0 missed. See HONEST_CHOICE_DEC17.md. UI/device UNVERIFIED.
+
+Design-gate harvest Dec 17, 2026: registry 157 -> 159 (built core +
+queued wiring/token/per-app slices). 34 public UI/UX items, 0 missed
+of those obtained; independent review caught an omission bypass and a
+vacuous own-CSS pass — our CSS fails the gate honestly today. See
+DESIGN_GATE.md. Visual/device UNVERIFIED.
+
+Motion harvest Dec 17, 2026: registry 159 -> 162 (built shared core,
+queued per-app slices, rejected demo theatre). Nine silent videos,
+141 lessons: 136 encoded in core/gate/proof standard, 5 queued, 31
+rejected routes, 0 knowingly missed. See MOTION_UI.md. The demos'
+own measured failures fail our gate in tests; device feel UNVERIFIED.
+
+Ten-video batch Dec 17, 2026: registry 162 -> 165 (built core +
+queued 18 slices + rejected routes). 262 lessons, 50 covered, 180
+gaps consolidated into 75 core contracts, 32 rejected; 0 missed
+knowingly within visual evidence, audio UNVERIFIED. See
+BATCH_DEC17_TEN.md. Device/UI UNVERIFIED.
+
+Privacy-defense batch Dec 17, 2026: registry +3 (170 after #92 landed first) (built
+defensive core, queued per-app slices, rejected inference routes;
+the 162 in this file was stale by 3 before this round and is fixed
+above). Typing-video claim N=1, magnitude unproven, audio
+UNVERIFIED; defenses only, surveillance refused in code. 0 knowingly
+missed within reviewed material, 13 channels not reviewed in depth.
+See PRIVACY_DEFENSE.md. Device UNVERIFIED.
+
+Codunk / monetization-later Dec 17, 2026: registry 170 -> 172 (built
+parked gate + rejected locked-in SaaS route). 32 lessons, 24 encoded,
+5 note-only, 3 rejected; 0 knowingly missed within video captions +
+primary terms/docs. No SaaS, signup or spending; monetization stays
+parked until the user's business plan and own platform. See
+MONETIZATION_LATER.md.
+
+Token/Host hardening Dec 17, 2026: registry 172 -> 173 (built token
+lifecycle + Host/Origin validation, shared slice for the other local
+servers). Zero-default rotation grace, hashed id-prefixed tokens,
+rebinding/cross-origin refused, no-Origin Bearer partners keep
+working. See HARDENING.md. Live partners/laptop/tunnel UNVERIFIED.
+
+Name-check Dec 17, 2026: registry 173 -> 175 (built name-checklist
+gate + rejected squatting/impersonation/evasion/purchase automation).
+Six current names seeded with dated RDAP/store/trademark evidence;
+Kevo highest public risk (KEVO class 9 lock app), AnFSpanish cleanest,
+anfbooks.com registrant unknown and flagged. 404/none-found never
+clear, UNVERIFIED never passes commercial, counsel only. Not legal
+advice; USPTO interactive/WIPO/.io/.org/social UNVERIFIED, UI wiring
+UNVERIFIED. See NAME_CHECK.md.
+
+Reel pipeline Dec 17, 2026: registry 175 -> 178 (built local-first
+core, queued AnF execution + Spanish caption slice, rejected
+installing HyperFrames/video-use/Remotion/Antigravity, unpinned npx
+skills and cloud transcription). Plan approved before any cut,
+fillers flagged only, preview before final, unlicensed music blocks.
+Synthetic FFmpeg render proven once; real speech/device UNVERIFIED.
+See REEL_PIPELINE.md.
+
+Always-on / eval harvest Dec 17, 2026: registry 178 -> 182 (built
+inbox, DST timers, parked hash-exact approvals, outbox with an
+uncertain crash window, independent keep-or-revert verdicts, grounded
+turn checks and status honesty; queued server wiring plus AnF wake and
+memory vetoes, and AnFBooks/AnFSpanish grounded answers with Spanish
+trigger testing; rejected hosted memory, open gateways, unasked
+delegate, self-modification without eval and a gate that opens on a
+skipped judge). Uploads not exhaustive (33 of 131 titles, no video
+watched in full); the reel's self-improvement loop is not in the
+studied repo, so ours was built properly. See ALWAYS_ON.md. Fake
+clocks only; live partners, channels and a real morning UNVERIFIED.
+
+Incoming requests Dec 17, 2026: registry 185 -> 188 (built verbatim
+request queue with deterministic ready/needs-details, follow-up
+re-triage, owner queue and hash-exact draft approval on a reserved
+outbox path; queued GitHub/email wiring, gated task handoff, export
+and retention; rejected auto-replies, guessed kinds, priority scores
+and a Telegram adapter on speculation). Uploads not exhaustive (20
+reels at summary level, 0 watched in full); the reel shows a local
+prototype, a deployed bot UNVERIFIED. See REQUESTS.md. Invented
+fixtures only; real requests, adapters and UI UNVERIFIED.

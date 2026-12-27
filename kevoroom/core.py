@@ -7,7 +7,7 @@ No secrets or personal memory are bundled; every install starts empty.
 import hashlib, json, re, secrets, sqlite3, threading, time, uuid
 
 VISIBILITIES = {"private", "invite-only", "public-read", "public-join"}
-TASK_STATUSES = {"Proposed","Queued","Claimed","In flight","Blocked","Needs Kelvin",
+TASK_STATUSES = {"Proposed","Queued","Claimed","In flight","Blocked","Needs User",
                  "In review","Verified","Done","Rejected"}
 SECRET_RE = re.compile(r"(ghp_|gho_|github_pat_|glpat-|xox[baprs]-|sk[-_][A-Za-z0-9_-]{16,}|whsec_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{20,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|AGE-SECRET-KEY-|Bearer\s+[A-Za-z0-9._-]{16,}|https?://[^/\s:@]+:[^/\s:@]+@|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|(?:password|passwd|api[_-]?key|secret|token)\s*(?:[:=]|is)\s*\S{8,})", re.I)
 ALLOWED_AUTOMATION = {"create_verify_task", "create_task", "post_digest", "request_decision", "notify", "heartbeat_check"}
@@ -71,6 +71,14 @@ class Room:
         self.db.execute("UPDATE rooms SET visibility='private' WHERE e2ee=1 "
                         "AND visibility LIKE 'public%'")
         self.db.execute("UPDATE rooms SET key_pending=1 WHERE e2ee=1 AND key_version=0")
+        # Personal-name identifier rename (Dec 17, 2026): the waiting-
+        # on-the-user task status is "Needs User" now. Old installs
+        # stored a personal-name form; statuses are a closed set and
+        # this is the only "Needs ..." one, so migrate by shape --
+        # the old string is never written in this repo again.
+        self.db.execute("UPDATE tasks SET status='Needs User' "
+                        "WHERE status LIKE 'Needs %' "
+                        "AND status <> 'Needs User'")
         # Public-rooms columns (additive; legacy rows keep working).
         for table, col, ddl in (
                 ("agents", "kind", "ALTER TABLE agents ADD COLUMN kind TEXT DEFAULT 'ai'"),
@@ -102,6 +110,27 @@ class Room:
         self.db.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_agents_email_norm "
             "ON agents(email_norm) WHERE email_norm <> ''")
+        # Hot-path indexes (measured: every list below was a full SCAN
+        # + temp b-tree; see SPEED.md). Additive, existing installs
+        # gain them on next start.
+        self.db.executescript("""
+        CREATE INDEX IF NOT EXISTS idx_messages_room_created
+            ON messages(room_id, created DESC);
+        CREATE INDEX IF NOT EXISTS idx_tasks_room_created
+            ON tasks(room_id, created);
+        CREATE INDEX IF NOT EXISTS idx_tasks_status_updated
+            ON tasks(status, updated DESC);
+        CREATE INDEX IF NOT EXISTS idx_tasks_owner_status
+            ON tasks(owner_id, status);
+        CREATE INDEX IF NOT EXISTS idx_members_agent
+            ON members(agent_id, room_id);
+        CREATE INDEX IF NOT EXISTS idx_decisions_outcome_created
+            ON decisions(outcome, created);
+        CREATE INDEX IF NOT EXISTS idx_decisions_approver
+            ON decisions(approver_id, outcome);
+        CREATE INDEX IF NOT EXISTS idx_devices_agent ON devices(agent_id);
+        CREATE INDEX IF NOT EXISTS idx_audit_agent ON audit(agent_id);
+        """)
         try:
             self.db.execute(
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_msg_nonce ON messages"
@@ -111,6 +140,10 @@ class Room:
         except Exception:
             pass  # legacy duplicate nonces: app-level check still applies
         self.db.commit()
+        # Token lifecycle (tokens.py): backfill legacy single tokens so
+        # live installs keep working and gain rotate/revoke/expiry.
+        from .tokens import ensure as _ensure_tokens
+        _ensure_tokens(self)
 
     # -- helpers ---------------------------------------------------------
     def _audit(self, agent_id, action, detail=""):
@@ -198,20 +231,40 @@ class Room:
             if self.db.execute("SELECT 1 FROM agents WHERE email_norm=?",
                                (email_norm,)).fetchone():
                 raise ValueError("email already registered (aliases count as one)")
-        tok = secrets.token_urlsafe(32); aid = _id()
+        aid = _id()
         self.db.execute("INSERT INTO agents(id,name,role,capabilities,token_hash,"
                         "paused,revoked,last_heartbeat,created,kind,email_norm) "
                         "VALUES(?,?,?,?,?,0,0,0,?,?,?)",
-                        (aid, name, role, json.dumps(capabilities), _hash(tok),
+                        (aid, name, role, json.dumps(capabilities), "",
                          _now(), kind, email_norm))
-        self.db.commit(); self._audit(aid, "register", name)
-        return {"agent_id": aid, "name": name, "role": role, "kind": kind, "token": tok}
+        self.db.commit()
+        from .tokens import register_token
+        tok, token_id = register_token(self, aid)
+        self._audit(aid, "register", name)
+        return {"agent_id": aid, "name": name, "role": role, "kind": kind,
+                "token": tok, "token_id": token_id}
     def auth(self, token):
-        if not isinstance(token, str) or not token or len(token) > 256:
-            raise PermissionError("bad or revoked token")
-        r = self.db.execute("SELECT * FROM agents WHERE token_hash=?", (_hash(token or ""),)).fetchone()
-        if not r or r["revoked"]: raise PermissionError("bad or revoked token")
-        return dict(r)
+        from .tokens import auth_token
+        return auth_token(self, token)
+    # -- token lifecycle (see tokens.py; owner only, redacted audit) ----
+    def token_issue(self, actor, agent_id, kind="partner", label="",
+                    expires_days=None):
+        from .tokens import issue_token
+        return issue_token(self, actor, agent_id, kind, label, expires_days)
+    def token_rotate(self, actor, agent_id, token_id=None, grace_seconds=0,
+                     kind=None, label=None, expires_days=None):
+        from .tokens import rotate_token
+        return rotate_token(self, actor, agent_id, token_id, grace_seconds,
+                            kind, label, expires_days)
+    def token_revoke(self, actor, token_id):
+        from .tokens import revoke_token
+        return revoke_token(self, actor, token_id)
+    def token_revoke_all(self, actor, agent_id):
+        from .tokens import revoke_all_tokens
+        return revoke_all_tokens(self, actor, agent_id)
+    def token_list(self, actor, agent_id=None):
+        from .tokens import list_tokens
+        return list_tokens(self, actor, agent_id)
     def heartbeat(self, agent):
         self.db.execute("UPDATE agents SET last_heartbeat=? WHERE id=?", (_now(), agent["id"]))
         self.db.commit(); return {"ok": True, "at": _now()}
@@ -228,17 +281,27 @@ class Room:
                          "role": fresh["role"], "kind": fresh.get("kind"),
                          "paused": fresh["paused"], "revoked": fresh["revoked"],
                          "last_heartbeat": fresh["last_heartbeat"],
-                         "online": _now() - fresh["last_heartbeat"] < 300,
+                         "online": 0 <= _now() - fresh["last_heartbeat"] < 300,
                          "current_claim": None}]
             actor = fresh
+        # One claims query for all agents (was 1-2 queries per agent,
+        # and presence runs on every 15s dashboard poll).
+        claims = {}
+        for t in self.db.execute(
+                "SELECT t.owner_id,t.title,t.room_id FROM tasks t "
+                "JOIN rooms rm ON rm.id=t.room_id "
+                "WHERE t.status IN ('Claimed','In flight') "
+                "AND rm.visibility NOT LIKE 'public%'"):
+            claims.setdefault(t[0], (t[1], t[2]))
+        mine = ({r[0] for r in self.db.execute(
+                    "SELECT room_id FROM members WHERE agent_id=?",
+                    (actor["id"],))}
+                if actor and actor["role"] != "owner" else set())
         out = []
         for r in self.db.execute("SELECT id,name,role,kind,paused,revoked,last_heartbeat FROM agents"):
-            d = dict(r); d["online"] = _now() - d["last_heartbeat"] < 300
-            t = self.db.execute(
-                "SELECT t.title,t.room_id FROM tasks t JOIN rooms rm ON rm.id=t.room_id "
-                "WHERE t.owner_id=? AND t.status IN ('Claimed','In flight') "
-                "AND rm.visibility NOT LIKE 'public%'", (d["id"],)).fetchone()
-            visible = t and actor and (actor["role"] == "owner" or actor["id"] == d["id"] or self._is_member(t[1], actor["id"]))
+            d = dict(r); d["online"] = 0 <= _now() - d["last_heartbeat"] < 300  # future heartbeat is skew, not presence
+            t = claims.get(d["id"])
+            visible = t and actor and (actor["role"] == "owner" or actor["id"] == d["id"] or t[1] in mine)
             d["current_claim"] = t[0] if visible else None; out.append(d)
         return out
     def revoke_agent(self, actor, agent_id):
@@ -248,7 +311,8 @@ class Room:
         if actor["role"] != "owner": raise PermissionError("owner only")
         if agent_id == actor["id"]: raise PermissionError("owner cannot revoke themselves")
         self._agent(agent_id)
-        self.db.execute("UPDATE agents SET revoked=1 WHERE id=?", (agent_id,))
+        self.db.execute("UPDATE agents SET revoked=1, token_hash='' WHERE id=?", (agent_id,))
+        self.db.execute("UPDATE agent_tokens SET revoked=1 WHERE agent_id=?", (agent_id,))
         self.db.execute("UPDATE devices SET revoked=1 WHERE agent_id=?", (agent_id,))
         self.db.execute("UPDATE rooms SET key_pending=1 WHERE e2ee=1 AND id IN "
                         "(SELECT room_id FROM members WHERE agent_id=?)", (agent_id,))
@@ -381,6 +445,13 @@ class Room:
             return self._post_message(actor, room_id, body, kind, envelope)
     def _post_message(self, actor, room_id, body="", kind="note", envelope=None):
         room = self._room(room_id); self._require_active(actor, room)
+        # The 1 MB HTTP cap was the only bound: 120 req/min of ~1 MB
+        # messages is database bloat by any member. Conversations cap
+        # at 8000; room handoffs/digests get 32000.
+        if not isinstance(body, str) or len(body) > 32_000:
+            raise ValueError("message body must be text, max 32000 chars")
+        if not isinstance(kind, str) or not kind or len(kind) > 64:
+            raise ValueError("message kind must be a short label")
         _scan(kind)
         moderation_status = "visible"
         if room["visibility"].startswith("public"):
@@ -444,10 +515,17 @@ class Room:
         self.heartbeat(actor)
         agent = self._agent(actor["id"])
         if agent["role"] != "owner" and self._paused(agent):
-            return {"mentions": [], "decisions": [], "queued_tasks": [], "notifications": []}
+            return {"mentions": [], "decisions": [], "queued_tasks": [], "notifications": [],
+                    "truncated": {"mentions": False, "decisions": False,
+                                  "queued_tasks": False, "notifications": False}}
         from .public_rooms import public_paused as _pp
         mentions = [dict(r) for r in self.db.execute(
-            "SELECT m.*,a.name AS author FROM messages m JOIN agents a ON a.id=m.agent_id "
+            # NOT INDEXED: a %substring% LIKE cannot use an index, and
+            # with idx_messages_room_created present the planner
+            # looped room-by-room instead (measured 19ms -> 296ms
+            # at 40k messages). Sequential scan is the right plan
+            # until mentions get a real FTS index.
+            "SELECT m.*,a.name AS author FROM messages m NOT INDEXED JOIN agents a ON a.id=m.agent_id "
             "JOIN members mb ON mb.room_id=m.room_id AND mb.agent_id=? "
             "JOIN rooms rm ON rm.id=m.room_id "
             "WHERE m.body LIKE ? ESCAPE '\\' AND m.agent_id!=? "
@@ -455,20 +533,21 @@ class Room:
             "AND mb.status!='banned' "
             "AND (rm.visibility NOT LIKE 'public%' OR NOT ?) "
             "AND (rm.paused=0 OR ?) "
-            "ORDER BY m.created DESC LIMIT 50",
+            "ORDER BY m.created DESC LIMIT 51",
             (actor["id"], "%@" + actor["name"].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%",
              actor["id"], 1 if (_pp(self) and actor["role"] != "owner") else 0,
              1 if actor["role"] == "owner" else 0))]
         decisions = [dict(r) for r in self.db.execute(
             "SELECT d.* FROM decisions d JOIN rooms rm ON rm.id=d.room_id "
             "WHERE d.approver_id=? AND d.outcome IS NULL "
-            "AND rm.visibility NOT LIKE 'public%' AND (rm.paused=0 OR ?)",
+            "AND rm.visibility NOT LIKE 'public%' AND (rm.paused=0 OR ?) "
+            "ORDER BY d.created LIMIT 201",
             (actor["id"], 1 if actor["role"] == "owner" else 0))]
         tasks = [dict(r) for r in self.db.execute(
             "SELECT t.* FROM tasks t JOIN members mb ON mb.room_id=t.room_id "
             "JOIN rooms rm ON rm.id=t.room_id "
             "WHERE mb.agent_id=? AND t.status='Queued' AND rm.visibility NOT LIKE 'public%' "
-            "AND (rm.paused=0 OR ?)",
+            "AND (rm.paused=0 OR ?) ORDER BY t.created LIMIT 201",
             (actor["id"], 1 if actor["role"] == "owner" else 0))]
         for d in mentions:
             d["ai_generated"] = bool(d.get("ai_generated"))
@@ -478,9 +557,16 @@ class Room:
                            "AND name='notifications'").fetchone():
             notes = [dict(r) for r in self.db.execute(
                 "SELECT * FROM notifications WHERE recipient_id=? AND read_at=0 "
-                "ORDER BY created DESC LIMIT 50", (actor["id"],))]
-        return {"mentions": mentions, "decisions": decisions,
-                "queued_tasks": tasks, "notifications": notes}
+                "ORDER BY created DESC LIMIT 51", (actor["id"],))]
+        # cap+1 fetched above: a capped inbox says so instead of
+        # silently looking complete.
+        truncated = {"mentions": len(mentions) > 50,
+                     "decisions": len(decisions) > 200,
+                     "queued_tasks": len(tasks) > 200,
+                     "notifications": len(notes) > 50}
+        return {"mentions": mentions[:50], "decisions": decisions[:200],
+                "queued_tasks": tasks[:200], "notifications": notes[:50],
+                "truncated": truncated}
 
 
     # -- E2EE private rooms (server-blind; crypto is client-side, e2ee.py) --
@@ -800,9 +886,12 @@ class Room:
         t = self._task(task_id); self._require_not_public(self._room(t["room_id"]), "task claims")
         self._require_active(actor, self._room(t["room_id"]))
         if t["owner_id"] != actor["id"]: raise PermissionError("not claim owner")
+        if t["lease_expires"] <= _now():
+            raise PermissionError("claim lease has expired; reclaim the task, "
+                                  "a heartbeat never resurrects an expired claim")
         lease_minutes = max(1, min(int(lease_minutes), 1440))
-        cur = self.db.execute("UPDATE tasks SET lease_expires=?,updated=? WHERE id=? AND owner_id=? AND status IN ('Claimed','In flight')",
-                        (_now() + lease_minutes * 60, _now(), task_id, actor["id"])); self.db.commit()
+        cur = self.db.execute("UPDATE tasks SET lease_expires=?,updated=? WHERE id=? AND owner_id=? AND status IN ('Claimed','In flight') AND lease_expires>?",
+                        (_now() + lease_minutes * 60, _now(), task_id, actor["id"], _now())); self.db.commit()
         if cur.rowcount != 1: raise ValueError("only a claimed task can heartbeat")
         return {"ok": True}
     def release_claim(self, actor, task_id):
@@ -816,9 +905,20 @@ class Room:
     def complete_task(self, actor, task_id, evidence="", unverified=False):
         with self.lock:
             return self._complete_task(actor, task_id, evidence, unverified)
-    def _complete_task(self, actor, task_id, evidence="", unverified=False):
+    def _complete_task(self, actor, task_id, evidence="", unverified=False, _factory=False):
         t = self._task(task_id); self._require_not_public(self._room(t["room_id"]), "task completion")
         self._require_active(actor, self._room(t["room_id"])); _scan(evidence)
+        # A factory job moves to In review only through
+        # factory_submit (pinned SHA, checks, open round); plain
+        # completion would strand it with no round to judge.
+        # _factory is internal only: complete_task/server never set it.
+        if not _factory and self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='factory_jobs'").fetchone() and \
+                self.db.execute("SELECT 1 FROM factory_jobs WHERE "
+                                "task_id=?", (task_id,)).fetchone():
+            raise ValueError("factory job: use factory_submit "
+                             "(pinned head, checks, review round)")
         if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='runners'").fetchone():
             r = self.db.execute("SELECT repos FROM runners WHERE agent_id=?", (actor["id"],)).fetchone()
             if r:
@@ -827,11 +927,14 @@ class Room:
                     raise PermissionError("task repo is not in this runner's allowlist")
         if t["owner_id"] != actor["id"]: raise PermissionError("not claim owner")
         if t["status"] not in ("Claimed", "In flight"): raise ValueError("only a claimed task can complete")
+        if t["lease_expires"] <= _now():
+            raise PermissionError("claim lease has expired; reclaim before "
+                                  "completing, expired holders cannot write")
         evidence = (evidence or "").strip()
         if not evidence and not unverified: raise ValueError("evidence required, or mark UNVERIFIED")
         ev = evidence or "UNVERIFIED"
-        cur = self.db.execute("UPDATE tasks SET status='In review',evidence=?,updated=? WHERE id=? AND owner_id=? AND status IN ('Claimed','In flight')",
-                        (ev, _now(), task_id, actor["id"])); self.db.commit()
+        cur = self.db.execute("UPDATE tasks SET status='In review',evidence=?,updated=? WHERE id=? AND owner_id=? AND status IN ('Claimed','In flight') AND lease_expires>?",
+                        (ev, _now(), task_id, actor["id"], _now())); self.db.commit()
         if cur.rowcount != 1: raise ValueError("task state changed; cannot complete")
         self._audit(actor["id"], "complete", t["title"]); return {"ok": True, "status": "In review"}
     def verify_task(self, actor, task_id, approve=True):
@@ -846,15 +949,31 @@ class Room:
         if t["owner_id"] == actor["id"]: raise PermissionError("verifier cannot be the builder")
         if t["status"] != "In review" or not t["evidence"]:
             raise ValueError("only an in-review task with evidence (or UNVERIFIED) can be verified")
+        # A factory job is verified only after its round machine says
+        # passed: pending lenses, rework and needs-human are not
+        # skippable through the plain boolean (factory.py).
+        if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                           "AND name='factory_jobs'").fetchone():
+            fj = self.db.execute("SELECT state FROM factory_jobs WHERE "
+                                 "task_id=?", (task_id,)).fetchone()
+            if fj and fj[0] != "passed":
+                raise ValueError(f"factory job is {fj[0]}; its lenses "
+                                 f"finish first, no bypass")
         status = "Done" if approve else "Blocked"
         cur = self.db.execute("UPDATE tasks SET status=?,verifier_id=?,updated=? WHERE id=? AND status='In review' AND owner_id=? AND evidence=?",
                         (status, actor["id"], _now(), task_id, t["owner_id"], t["evidence"])); self.db.commit()
         if cur.rowcount != 1: raise ValueError("task state changed; cannot verify")
         self._audit(actor["id"], "verify", f"{t['title']}:{status}"); return {"ok": True, "status": status}
-    def list_tasks(self, actor, room_id=None):
+    def list_tasks(self, actor, room_id=None, limit=None, offset=0):
         with self.lock:
-            return self._list_tasks(actor, room_id)
-    def _list_tasks(self, actor, room_id=None):
+            return self._list_tasks(actor, room_id, limit, offset)
+    def _list_tasks(self, actor, room_id=None, limit=None, offset=0):
+        # Opt-in pagination only: the default stays the full list, so
+        # no partner silently loses claimable tasks to a page size.
+        page, pp = "", ()
+        if limit is not None:
+            page = " LIMIT ? OFFSET ?"
+            pp = (max(1, min(int(limit), 1000)), max(0, int(offset or 0)))
         fresh = self._agent(actor["id"])
         if fresh["revoked"]:
             raise PermissionError("agent revoked")
@@ -863,7 +982,7 @@ class Room:
             if fresh["role"] != "owner" and self._paused(fresh, room):
                 raise PermissionError("paused by emergency stop")
             self._require_member(actor, room)
-            rows = self.db.execute("SELECT * FROM tasks WHERE room_id=? ORDER BY created", (room["id"],))
+            rows = self.db.execute("SELECT * FROM tasks WHERE room_id=? ORDER BY created" + page, (room["id"], *pp))
         else:
             if fresh["role"] != "owner" and self._paused(fresh):
                 raise PermissionError("paused by emergency stop")
@@ -871,8 +990,8 @@ class Room:
                                    "JOIN rooms rm ON rm.id=t.room_id "
                                    "WHERE mb.agent_id=? AND rm.visibility NOT LIKE 'public%' "
                                    "AND (rm.paused=0 OR ?) "
-                                   "ORDER BY t.created",
-                                   (actor["id"], 1 if fresh["role"] == "owner" else 0))
+                                   "ORDER BY t.created" + page,
+                                   (actor["id"], 1 if fresh["role"] == "owner" else 0, *pp))
         out = []
         for r in rows:
             d = dict(r)
@@ -912,6 +1031,16 @@ class Room:
         return {"decision_id": did, "approver_id": approver_id}
     def decide(self, actor, decision_id, outcome):
         with self.lock:
+            # A factory needs-human decision is answered through
+            # factory_decide (approve/rework moves the round machine);
+            # deciding it here would strand the job waiting forever.
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                               "AND name='factory_jobs'").fetchone() and \
+                    self.db.execute("SELECT 1 FROM factory_jobs WHERE "
+                                    "decision_id=? AND state='needs_human'",
+                                    (decision_id,)).fetchone():
+                raise ValueError("factory decision: use factory_decide "
+                                 "(approve, or rework with a note)")
             return self._decide(actor, decision_id, outcome)
     def _decide(self, actor, decision_id, outcome):
         r = self.db.execute("SELECT * FROM decisions WHERE id=?", (decision_id,)).fetchone()
@@ -1040,7 +1169,7 @@ class Room:
         blocked, blocked_n = tasks(["Blocked"])
         inflight, inflight_n = tasks(["Claimed", "In flight", "In review"])
         queued, queued_n = tasks(["Proposed", "Queued"])
-        needs_tasks, needs_tasks_n = tasks(["Needs Kelvin"])
+        needs_tasks, needs_tasks_n = tasks(["Needs User"])
         done, done_n = tasks(["Done"], " AND t.updated>=?", (_now() - 86400,))
         stale = self.stale_agents(actor)
         summary = (f"Needs User: {needs_count + needs_tasks_n} · Blocked: {blocked_n} · "
@@ -1048,7 +1177,7 @@ class Room:
                    f"Stale agents: {len(stale)}")
         self._audit(actor["id"], "digest", summary)
         return {"generated_at": _now(), "summary": summary,
-                "needs_kelvin": needs, "needs_kelvin_tasks": needs_tasks,
+                "needs_user": needs, "needs_user_tasks": needs_tasks,
                 "blocked": blocked, "in_flight": inflight, "queued": queued,
                 "done_24h": done, "stale_agents": stale, "presence": self.presence(actor)}
 
@@ -1080,7 +1209,7 @@ class Room:
         presence = self.presence(actor)
         for p in presence: p["stale"] = p["id"] in stale_ids
         g = self.db.execute("SELECT value FROM settings WHERE key='global_paused'").fetchone()
-        needs_tasks = tasks(["Needs Kelvin"])
+        needs_tasks = tasks(["Needs User"])
         blocked = tasks(["Blocked"]); inflight = tasks(["Claimed", "In flight", "In review"])
         done = tasks(["Done"], " AND t.updated>=?", (day_start,))
         def count(statuses, extra="", params=()):
@@ -1093,7 +1222,7 @@ class Room:
             "decisions": self.db.execute(
                 "SELECT COUNT(*) FROM decisions d JOIN rooms rm ON rm.id=d.room_id "
                 "WHERE d.outcome IS NULL AND rm.visibility NOT LIKE 'public%'").fetchone()[0],
-            "needs_tasks": count(["Needs Kelvin"]),
+            "needs_tasks": count(["Needs User"]),
             "blocked": count(["Blocked"]),
             "in_flight": count(["Claimed", "In flight", "In review"]),
             "done_today": count(["Done"], " AND t.updated>=?", (day_start,)),
@@ -1117,10 +1246,13 @@ class Room:
         routines = list_routines(self, actor)
         notifications = list_notifications(self, actor, unread_only=True)
         counts["conversations"] = len(conversations)
-        counts["needs_kelvin_conversations"] = sum(
+        counts["needs_user_conversations"] = sum(
             1 for c in conversations if c["urgency"] == 0)
         counts["notifications_unread"] = len(notifications)
         counts["routines_enabled"] = sum(1 for r in routines if r["enabled"])
+        from .factory import attach_dashboard
+        attach_dashboard(self, [needs_tasks, inflight, blocked, done],
+                         decisions)
         return {"generated_at": now, "summary": summary, "counts": counts,
                 "activity": activity[:100], "views": list_views(self, actor),
                 "conversations": conversations[:50], "routines": routines,
@@ -1574,9 +1706,24 @@ class Room:
     def pill_stop_listening(self, actor):
         from .pill import stop_listening
         with self.lock: return stop_listening(self, actor)
-    def pill_submit(self, actor, title, kind=None, action=None):
+    def pill_submit(self, actor, title, kind=None, action=None, steps=None):
         from .pill import submit
-        with self.lock: return submit(self, actor, title, kind, action)
+        with self.lock: return submit(self, actor, title, kind, action, steps)
+    def pill_set_action_mode(self, actor, mode, allow_drive=False):
+        from .pill import set_action_mode
+        with self.lock: return set_action_mode(self, actor, mode, allow_drive)
+    def pill_tick(self, actor):
+        from .pill import tick
+        with self.lock: return tick(self, actor)
+    def pill_user_takeover(self, actor):
+        from .pill import user_takeover
+        with self.lock: return user_takeover(self, actor)
+    def pill_start_step(self, actor, index):
+        from .pill import start_step
+        with self.lock: return start_step(self, actor, index)
+    def pill_finish_step(self, actor, index, ok=None):
+        from .pill import finish_step
+        with self.lock: return finish_step(self, actor, index, ok)
     def pill_safety_check(self, actor):
         from .pill import safety_check
         with self.lock: return safety_check(self, actor)
@@ -1592,6 +1739,346 @@ class Room:
     def pill_kill(self, actor):
         from .pill import kill
         with self.lock: return kill(self, actor)
+    def pill_register_numbered(self, actor, window_id, controls):
+        from .pill import register_numbered
+        with self.lock: return register_numbered(self, actor, window_id, controls)
+    def pill_select_numbered(self, actor, number):
+        from .pill import select_numbered
+        with self.lock: return select_numbered(self, actor, number)
+    def pill_hide_numbered(self, actor):
+        from .pill import hide_numbered
+        with self.lock: return hide_numbered(self, actor)
+    def pill_set_approval_mode(self, actor, mode):
+        from .pill import set_approval_mode
+        with self.lock: return set_approval_mode(self, actor, mode)
+    def pill_set_share_names(self, actor, share):
+        from .pill import set_share_names
+        with self.lock: return set_share_names(self, actor, share)
+    def pill_provider_changed(self, actor, provider):
+        from .pill import provider_changed
+        with self.lock: return provider_changed(self, actor, provider)
+
+    # -- desk remainder: workflow replay + honesty surfaces (desk.py) -----
+    def desk_snapshot(self, actor):
+        from .desk import snapshot
+        with self.lock: return snapshot(self, actor)
+    def desk_what_leaves(self, actor, provider=None):
+        from .desk import what_leaves_api
+        with self.lock: return what_leaves_api(self, actor, provider)
+    def desk_local_command(self, actor, text, last_action=None,
+                           seconds_since=999):
+        from .desk import local_command_api
+        with self.lock: return local_command_api(
+            self, actor, text, last_action, seconds_since)
+    def desk_esc(self, actor):
+        from .desk import esc_api
+        with self.lock: return esc_api(self, actor)
+    def desk_summon(self, actor):
+        from .desk import summon_api
+        with self.lock: return summon_api(self, actor)
+    def desk_first_run(self, actor, controls=None):
+        from .desk import first_run_api
+        with self.lock: return first_run_api(self, actor, controls)
+    def desk_dedup(self, actor, frame, window_id=None, force=False):
+        from .desk import dedup_api
+        with self.lock: return dedup_api(self, actor, frame, window_id, force)
+    def desk_strip_env_preview(self, actor, names):
+        from .desk import strip_env_api
+        with self.lock: return strip_env_api(self, actor, names)
+    def desk_workflow_dry_run(self, actor, workflow, variables=None):
+        from .desk import workflow_dry_run
+        with self.lock: return workflow_dry_run(self, actor, workflow, variables)
+    def desk_update_offer(self, actor, version, sha256):
+        from .desk import update_offer
+        with self.lock: return update_offer(self, actor, version, sha256)
+    def desk_update_approve_download(self, actor, approve=None,
+                                     version=None, sha256=None):
+        from .desk import update_approve_download
+        with self.lock: return update_approve_download(
+            self, actor, approve, version, sha256)
+    def desk_update_downloaded(self, actor, sha256):
+        from .desk import update_downloaded
+        with self.lock: return update_downloaded(self, actor, sha256)
+    def desk_deeper_snapshot(self, actor):
+        from .desk import deeper_snapshot
+        with self.lock: return deeper_snapshot(self, actor)
+    def desk_resolve_target(self, actor, controls, query):
+        from .desk import resolve_target_api
+        with self.lock: return resolve_target_api(self, actor, controls, query)
+    def desk_workflow_import_preview(self, actor, payload):
+        from .desk import workflow_import_api
+        with self.lock: return workflow_import_api(self, actor, payload)
+    def desk_capture_decision(self, actor, mode, changed,
+                              dedup_send=True, listening=False):
+        from .desk import capture_api
+        with self.lock: return capture_api(
+            self, actor, mode, changed, dedup_send, listening)
+    def desk_workflow_export(self, actor, workflow):
+        from .desk import workflow_export_api
+        with self.lock: return workflow_export_api(self, actor, workflow)
+    def desk_display_point(self, actor, point, display):
+        from .desk import display_point_api
+        with self.lock: return display_point_api(self, actor, point, display)
+    def desk_workflow_approve_pending(self, actor, approve=None):
+        from .desk import workflow_approve_pending_api
+        with self.lock: return workflow_approve_pending_api(
+            self, actor, approve)
+    def desk_audit_append(self, actor, action, detail=""):
+        from .desk import audit_append_api
+        with self.lock: return audit_append_api(self, actor, action, detail)
+    def desk_audit_verify(self, actor, expected_entries=None,
+                          expected_head=None):
+        from .desk import audit_verify_api
+        with self.lock: return audit_verify_api(
+            self, actor, expected_entries, expected_head)
+    def desk_recovery_checkpoint(self, actor, index, status):
+        from .desk import recovery_checkpoint_api
+        with self.lock: return recovery_checkpoint_api(
+            self, actor, index, status)
+    def desk_recovery_resume(self, actor, total_steps):
+        from .desk import recovery_resume_api
+        with self.lock: return recovery_resume_api(
+            self, actor, total_steps)
+    def desk_update_approve_restart(self, actor, approve=None,
+                                    version=None, sha256=None):
+        from .desk import update_approve_restart
+        with self.lock: return update_approve_restart(
+            self, actor, approve, version, sha256)
+
+    # -- always-on plumbing + eval verdicts (alwayson.py) ----------------------
+    def alwayson_event(self, actor, source, external_id, kind="event",
+                       payload=None, now=None):
+        from .alwayson import record_event
+        with self.lock:
+            return record_event(self, actor, source, external_id, kind,
+                                payload, now)
+    def alwayson_claim(self, actor, limit=10, lease_seconds=600, now=None):
+        from .alwayson import claim_events
+        with self.lock: return claim_events(self, actor, limit,
+                                            lease_seconds, now)
+    def alwayson_timer(self, actor, name, kind, at, tz, **kw):
+        from .alwayson import create_timer
+        with self.lock: return create_timer(self, actor, name, kind, at,
+                                            tz, **kw)
+    def alwayson_tick(self, actor, now=None):
+        from .alwayson import timers_tick
+        with self.lock: return timers_tick(self, actor, now)
+    def alwayson_park(self, actor, action, args, reason, **kw):
+        from .alwayson import park_approval
+        with self.lock: return park_approval(self, actor, action, args,
+                                             reason, **kw)
+    def alwayson_approve(self, actor, approval_id, executors, now=None):
+        # No lock held across the executor: state is committed to
+        # 'executing' first, and the executor may call back in.
+        from .alwayson import approve_parked
+        return approve_parked(self, actor, approval_id, executors, now)
+    def alwayson_enqueue(self, actor, key, channel, body, now=None):
+        from .alwayson import enqueue_outbox
+        with self.lock: return enqueue_outbox(self, actor, key, channel,
+                                              body, now)
+    def alwayson_send(self, actor, sender, now=None):
+        from .alwayson import send_outbox
+        return send_outbox(self, actor, sender, now)
+    def alwayson_waiting(self, actor, now=None):
+        from .alwayson import waiting_list
+        with self.lock: return waiting_list(self, actor, now)
+    def alwayson_eval(self, actor, proposer_id, surface, title, cases, **kw):
+        from .alwayson import record_eval
+        with self.lock: return record_eval(self, actor, proposer_id,
+                                           surface, title, cases, **kw)
+
+    # -- factory review rounds (factory.py) --------------------------------
+    def factory_start(self, actor, task_id, surfaces, assumptions=None,
+                      acceptance_criteria=None, risk="normal",
+                      harness=None, identity=None,
+                      sensitivity="private"):
+        from .factory import factory_start
+        with self.lock:
+            return factory_start(self, actor, task_id, surfaces,
+                                 assumptions, acceptance_criteria, risk,
+                                 harness, identity, sensitivity)
+    def factory_submit(self, actor, task_id, head_sha, checks,
+                       pr_ref=None, not_tested=None):
+        from .factory import factory_submit
+        with self.lock:
+            return factory_submit(self, actor, task_id, head_sha,
+                                  checks, pr_ref, not_tested)
+    def factory_verdict(self, actor, task_id, lens, verdict, head_sha,
+                        findings=None, criteria_met=None,
+                        criteria_unmet=None, evidence="",
+                        identity=None):
+        from .factory import factory_verdict
+        with self.lock:
+            return factory_verdict(self, actor, task_id, lens, verdict,
+                                   head_sha, findings, criteria_met,
+                                   criteria_unmet, evidence, identity)
+    def _council(self, name, *a, **kw):
+        from . import council
+        with self.lock:
+            return getattr(council, name)(self, *a, **kw)
+    def council_opinion(self, actor, task_id, lens, stance, head_sha,
+                        **kw):
+        return self._council("council_opinion", actor, task_id, lens,
+                             stance, head_sha, **kw)
+    def council_challenge(self, actor, task_id, head_sha, findings,
+                          **kw):
+        return self._council("council_challenge", actor, task_id,
+                             head_sha, findings, **kw)
+    def council_rebut(self, actor, task_id, parent_id, evidence="",
+                      **kw):
+        return self._council("council_rebut", actor, task_id,
+                             parent_id, evidence, **kw)
+    def council_adjudicate(self, actor, task_id, parent_id, outcome,
+                           evidence="", **kw):
+        return self._council("council_adjudicate", actor, task_id,
+                             parent_id, outcome, evidence, **kw)
+    def council_packet(self, actor, task_id, **kw):
+        return self._council("council_packet", actor, task_id, **kw)
+    def council_plan(self, actor, available_identities=None,
+                     risk="normal", sensitivity="private"):
+        from .council import council_plan
+        self._require_active(actor)
+        return council_plan(available_identities, risk, sensitivity)
+    def council_escape(self, actor, task_id, head_sha, what,
+                       evidence=""):
+        return self._council("council_escape", actor, task_id,
+                             head_sha, what, evidence)
+    def council_escape_close(self, actor, escape_id, regression_ref,
+                             fix_sha):
+        return self._council("council_escape_close", actor, escape_id,
+                             regression_ref, fix_sha)
+    def factory_escalate(self, actor, task_id, questions):
+        from .factory import factory_escalate
+        with self.lock: return factory_escalate(self, actor, task_id, questions)
+    def factory_decide(self, actor, task_id, action, note=""):
+        from .factory import factory_decide
+        with self.lock:
+            return factory_decide(self, actor, task_id, action, note)
+    def factory_job(self, actor, task_id):
+        from .factory import factory_job
+        with self.lock: return factory_job(self, actor, task_id)
+    def factory_board(self, actor):
+        from .factory import factory_board
+        with self.lock: return factory_board(self, actor)
+    def factory_export(self, actor, task_id):
+        from .factory import factory_export
+        with self.lock: return factory_export(self, actor, task_id)
+    def factory_failure(self, actor, task_id, what_failed, evidence):
+        from .factory_brain import factory_failure
+        with self.lock: return factory_failure(
+            self, actor, task_id, what_failed, evidence)
+    def factory_ci_record(self, actor, task_id, head_sha, result,
+                          minutes):
+        from .factory_brain import factory_ci_record
+        with self.lock: return factory_ci_record(
+            self, actor, task_id, head_sha, result, minutes)
+    def factory_lesson_promote(self, actor, lesson_text):
+        from .factory_brain import factory_lesson_promote
+        with self.lock: return factory_lesson_promote(
+            self, actor, lesson_text)
+    def factory_metrics(self, actor):
+        from .factory_brain import factory_metrics
+        with self.lock: return factory_metrics(self, actor)
+
+    # -- incoming request queue (requests.py) --------------------------------
+    def request_record(self, actor, source, external_id, original, **kw):
+        from .requests import record_request
+        with self.lock: return record_request(
+            self, actor, source, external_id, original, **kw)
+    def request_followup(self, actor, request_id, source, external_id,
+                         original, **kw):
+        from .requests import add_followup
+        with self.lock: return add_followup(
+            self, actor, request_id, source, external_id, original, **kw)
+    def request_queue(self, actor, now=None):
+        from .requests import request_queue
+        with self.lock: return request_queue(self, actor, now)
+    def request_get(self, actor, request_id):
+        from .requests import get_request
+        with self.lock: return get_request(self, actor, request_id)
+    def request_draft_reply(self, actor, request_id, body, **kw):
+        from .requests import draft_reply
+        with self.lock: return draft_reply(self, actor, request_id, body, **kw)
+    def request_reply_executors(self, actor, now=None):
+        from .requests import reply_executors
+        return reply_executors(self, actor, now)
+    def request_close(self, actor, request_id, outcome, **kw):
+        from .requests import close_request
+        with self.lock: return close_request(
+            self, actor, request_id, outcome, **kw)
+    def request_reopen(self, actor, request_id, now=None):
+        from .requests import reopen_request
+        with self.lock: return reopen_request(self, actor, request_id, now)
+
+
+    # -- bot creation (bots.py) ------------------------------------------------
+    def _bots(self, name, *a, **kw):
+        from . import bots
+        with self.lock: return getattr(bots, name)(self, *a, **kw)
+    def bots_templates(self, actor):
+        from .bots import templates, TOOLS, HARD_CAPS
+        if self._agent(actor["id"])["revoked"]:
+            raise PermissionError("agent revoked")
+        return {"templates": templates(), "hard_caps": HARD_CAPS,
+                "tools": {k: {"scope": v["scope"], "say": v["say"],
+                              "consequential": v["consequential"]}
+                          for k, v in TOOLS.items()}}
+    def bots_list(self, actor): return self._bots("list_bots", actor)
+    def bots_create(self, actor, definition, **kw):
+        return self._bots("create_bot", actor, definition, **kw)
+    def bots_update(self, actor, bot_id, definition, **kw):
+        return self._bots("update_bot", actor, bot_id, definition, **kw)
+    def bots_test(self, actor, bot_id, candidate_calls=None,
+                  untrusted_text="", **kw):
+        return self._bots("test_bot", actor, bot_id, candidate_calls,
+                          untrusted_text, **kw)
+    def bots_enable(self, actor, bot_id, version_hash, **kw):
+        return self._bots("enable_bot", actor, bot_id, version_hash, **kw)
+    def bots_disable(self, actor, bot_id, **kw):
+        return self._bots("disable_bot", actor, bot_id, **kw)
+    def bots_kill(self, actor, on=True):
+        return self._bots("kill_switch", actor, on)
+    def bots_heartbeat(self, actor, **kw):
+        return self._bots("heartbeat", actor, **kw)
+    def bots_tick(self, actor, **kw):
+        return self._bots("schedule_tick", actor, **kw)
+    def bots_run(self, actor, bot_id, planned_calls, input_text="",
+                 source="manual", tokens=0, elapsed_seconds=0, **kw):
+        return self._bots("run_bot", actor, bot_id, planned_calls,
+                          input_text, source, tokens, elapsed_seconds, **kw)
+    def bots_log(self, actor, bot_id, **kw):
+        return self._bots("run_log", actor, bot_id, **kw)
+    def bots_rollback(self, actor, bot_id, version, **kw):
+        return self._bots("rollback_bot", actor, bot_id, version, **kw)
+    def bots_diff(self, old, new):
+        from .bots import capability_diff
+        return {"diff": capability_diff(old, new)}
+    def bots_export(self, actor, bot_id):
+        return self._bots("export_bot", actor, bot_id)
+    def bots_import(self, actor, payload, **kw):
+        return self._bots("import_bot", actor, payload, **kw)
+    def bots_memory_propose(self, actor, bot_id, room_name, text, source,
+                            **kw):
+        return self._bots("propose_memory", actor, bot_id, room_name,
+                          text, source, **kw)
+    def bots_memory_promote(self, actor, item_id):
+        return self._bots("promote_memory", actor, item_id)
+    def bots_memory(self, actor, bot_id, room_name):
+        return self._bots("list_memory", actor, bot_id, room_name)
+    def bots_trust_check(self, actor, bot_id, **kw):
+        return self._bots("trust_check", actor, bot_id, **kw)
+    def bots_trust_confirm(self, actor, bot_id, version_hash,
+                           preview_hash, **kw):
+        return self._bots("confirm_trust_check", actor, bot_id,
+                          version_hash, preview_hash, **kw)
+    def bots_missed_call(self, actor, bot_id, number, **kw):
+        return self._bots("missed_call", actor, bot_id, number, **kw)
+    def bots_optout(self, actor, number, text="STOP", **kw):
+        return self._bots("record_optout", actor, number, text, **kw)
+    def bots_preapprove(self, actor, bot_id, version_hash, numbers=None,
+                        **kw):
+        return self._bots("preapprove_text_back", actor, bot_id,
+                          version_hash, numbers, **kw)
 
     # -- extension-point validators (interfaces only, no bloat) ----------------
     @staticmethod
