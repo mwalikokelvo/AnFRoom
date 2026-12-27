@@ -16,3 +16,4 @@ packaging/android/app/build/
 packaging/android/build/
 *.spec
 release-assets/
+packaging/android/local.properties
