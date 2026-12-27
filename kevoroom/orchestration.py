@@ -139,7 +139,8 @@ def _deps_for(role, by_role):
     return deps
 
 
-def plan_mission(job, asking_thread, team, learned_rules=None, routine=None):
+def plan_mission(job, asking_thread, team, learned_rules=None, routine=None,
+                 *, scope=None):
     """Return a JSON-serializable mission plan. Raises ValueError on
     any rule above; nothing is executed and no secret is accepted."""
     job = str(job or "").strip()
@@ -158,10 +159,12 @@ def plan_mission(job, asking_thread, team, learned_rules=None, routine=None):
         raise ValueError("learned_rules: max 50 rules, 500 chars each")
     _reject_secrets({"learned_rules": rules})
     paced = _pace_routine(routine)
+    identity = {"job": job, "thread": asking_thread, "team": team,
+                "rules": rules, "routine": paced}
+    if scope is not None:
+        identity["scope"] = scope
     digest = hashlib.sha256(json.dumps(
-        {"job": job, "thread": asking_thread, "team": team,
-         "rules": rules, "routine": paced},
-        sort_keys=True, default=str).encode()).hexdigest()[:12]
+        identity, sort_keys=True, default=str).encode()).hexdigest()[:12]
     mission_id = f"mission-{digest}"
     memory_block = "\n".join(f"- {r}" for r in rules)
     tasks = []
