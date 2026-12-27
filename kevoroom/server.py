@@ -153,7 +153,7 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "workflow_get", "workflow_fill", "workflow_advance",
          "file_intake_begin", "file_intake_chunk", "file_intake_preview",
          "file_intake_commit", "file_intake_cancel", "file_intake_list",
-         "file_intake_get"]
+         "file_intake_get", "file_intake_delete"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -163,7 +163,9 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
         raise ValueError("args must be an object")
     if limiter is not None:
-        category = method if method in ("register_agent", "github_event") else "default"
+        category = method if method in ("register_agent", "github_event") \
+            else "intake" if isinstance(method, str) \
+            and method.startswith("file_intake_") else "default"
         # Bucket by client only: keying on the unauthenticated token would
         # let token rotation mint a fresh bucket per request.
         limiter.check(str(client_key), category)
@@ -265,8 +267,9 @@ def _dispatch(room, token, method, args):
         "file_intake_preview": lambda: __import__("kevoroom.intake", fromlist=["preview"]).preview(room, actor, args["session_id"]),
         "file_intake_commit": lambda: __import__("kevoroom.intake", fromlist=["commit"]).commit(room, actor, args["session_id"], args.get("sha256", "")),
         "file_intake_cancel": lambda: __import__("kevoroom.intake", fromlist=["cancel"]).cancel(room, actor, args["session_id"]),
-        "file_intake_list": lambda: __import__("kevoroom.intake", fromlist=["list_files"]).list_files(room, actor, args["target_kind"], args["target_id"]),
+        "file_intake_list": lambda: __import__("kevoroom.intake", fromlist=["list_files"]).list_files(room, actor, args["target_kind"], args["target_id"], args.get("limit", 100), args.get("offset", 0)),
         "file_intake_get": lambda: __import__("kevoroom.intake", fromlist=["get_file"]).get_file(room, actor, args["file_id"], args.get("offset", 0), args.get("limit", 20000)),
+        "file_intake_delete": lambda: __import__("kevoroom.intake", fromlist=["delete_file"]).delete_file(room, actor, args["file_id"]),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
@@ -1032,19 +1035,31 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 # cannot be checked pre-parse, so it relies on this
                 # bucket plus the bounded parser. Bootstrap registration
                 # has no owner to authenticate against yet.
-                limiter.check(client, "body")
                 bearer = self.headers.get("Authorization", "")\
                     .removeprefix("Bearer ").strip()
                 bootstrap = self.path == "/api/register_agent" and not \
                     room.db.execute(
                         "SELECT 1 FROM agents WHERE role='owner'").fetchone()
-                if bearer and not bootstrap:
+                intake_path = self.path.startswith("/api/file_intake_")
+                if intake_path and bearer and not bootstrap:
+                    # Authenticate before the larger intake bucket so
+                    # unauthenticated bodies stay on the tight bucket.
                     try:
                         room.auth(bearer)
                     except PermissionError as e:
                         if str(e) == "bad or revoked token":
                             limiter.check(client, "auth_failure")
                         raise
+                    limiter.check(client, "intake_body")
+                else:
+                    limiter.check(client, "body")
+                    if bearer and not bootstrap:
+                        try:
+                            room.auth(bearer)
+                        except PermissionError as e:
+                            if str(e) == "bad or revoked token":
+                                limiter.check(client, "auth_failure")
+                            raise
                 body = loads_bounded(raw or b"{}")
                 if not isinstance(body, dict): raise ValueError("body must be an object")
                 token = bearer or body.get("token")

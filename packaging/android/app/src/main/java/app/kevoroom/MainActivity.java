@@ -24,6 +24,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
@@ -97,7 +98,10 @@ public class MainActivity extends Activity {
                     ByteArrayOutputStream buf = new ByteArrayOutputStream();
                     try (InputStream in =
                              getContentResolver().openInputStream(uri)) {
-                        if (in == null) continue;
+                        if (in == null) {
+                            toast("Shared file could not be read: " + name);
+                            continue;
+                        }
                         byte[] chunk = new byte[65536];
                         int n;
                         while ((n = in.read(chunk)) > 0) {
@@ -105,7 +109,15 @@ public class MainActivity extends Activity {
                             if (buf.size() > 25 * 1024 * 1024) break;
                         }
                     }
-                    if (buf.size() > 25 * 1024 * 1024) continue;
+                    if (buf.size() > 25 * 1024 * 1024) {
+                        toast("Shared file over the 25 MB intake "
+                              + "limit: " + name);
+                        continue;
+                    }
+                    if (buf.size() == 0) {
+                        toast("Shared file was empty: " + name);
+                        continue;
+                    }
                     String b64 = Base64.encodeToString(
                         buf.toByteArray(), Base64.NO_WRAP);
                     final String quoted = JSONObject.quote(name);
@@ -124,11 +136,17 @@ public class MainActivity extends Activity {
                             "window.kevoIntakeShared&&window.kevoIntakeShared("
                             + "'','',true)", null);
                     });
-                } catch (Exception ignored) {
-                    // Unreadable share: the picker remains available.
+                } catch (Exception e) {
+                    toast("Shared file could not be read; "
+                          + "use the picker in the room instead.");
                 }
             }
         }).start();
+    }
+
+    private void toast(String msg) {
+        runOnUiThread(() -> Toast.makeText(
+            this, msg, Toast.LENGTH_LONG).show());
     }
 
     private String displayName(Uri uri) {
@@ -137,11 +155,59 @@ public class MainActivity extends Activity {
                 null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 String name = c.getString(0);
-                if (name != null && !name.isEmpty()) return name;
+                if (name != null && !name.isEmpty())
+                    return withExtension(name, uri);
             }
         } catch (Exception ignored) { }
         String seg = uri.getLastPathSegment();
-        return seg != null ? seg : "shared-file";
+        String name = seg != null ? seg : "shared-file";
+        return withExtension(name, uri);
+    }
+
+    /** A shared file whose display name has no extension would be
+     *  refused at intake begin; append one from the resolver type.
+     *  Octet-stream stays bare: the page sniffs magic bytes. */
+    private String withExtension(String name, Uri uri) {
+        String base = name.replaceAll(".*/", "");
+        if (base.contains(".")) return name;
+        String type = null;
+        try { type = getContentResolver().getType(uri); }
+        catch (Exception ignored) { }
+        if (type == null) return name;
+        String ext;
+        switch (type) {
+            case "application/pdf": ext = ".pdf"; break;
+            case "application/epub+zip": ext = ".epub"; break;
+            case "application/x-mobipocket-ebook": ext = ".mobi"; break;
+            case "application/rtf":
+            case "text/rtf": ext = ".rtf"; break;
+            case "text/plain": ext = ".txt"; break;
+            case "application/x-fictionbook+xml": ext = ".fb2"; break;
+            case "application/vnd.amazon.ebook": ext = ".azw3"; break;
+            case "application/vnd.openxmlformats-officedocument"
+                    + ".wordprocessingml.document":
+                ext = ".docx"; break;
+            case "application/vnd.oasis.opendocument.text":
+                ext = ".odt"; break;
+            case "text/html": ext = ".html"; break;
+            case "text/markdown": ext = ".md"; break;
+            case "application/vnd.comicbook+zip": ext = ".cbz"; break;
+            case "image/vnd.djvu": ext = ".djvu"; break;
+            case "application/zip": ext = ".zip"; break;
+            case "audio/mpeg": ext = ".mp3"; break;
+            case "audio/mp4":
+            case "audio/x-m4a": ext = ".m4a"; break;
+            case "audio/ogg": ext = ".ogg"; break;
+            case "audio/opus": ext = ".opus"; break;
+            case "audio/wav":
+            case "audio/x-wav": ext = ".wav"; break;
+            case "audio/flac": ext = ".flac"; break;
+            case "image/jpeg": ext = ".jpg"; break;
+            case "image/png": ext = ".png"; break;
+            case "image/webp": ext = ".webp"; break;
+            default: return name;
+        }
+        return name + ext;
     }
 
     @Override
@@ -232,7 +298,11 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(true); // user-picked files only, via chooser
+        // Deliberate guard, kept false: the chooser below returns
+        // user-picked URIs through the callback; the WebView itself
+        // never needs blanket content:// access. Device proof of the
+        // chooser read path is still owed (see INTAKE.md).
+        settings.setAllowContentAccess(false);
         final String origin = originOf(url);
         // Shell pinned to the chosen room origin (client below).
         web.setWebChromeClient(new WebChromeClient() {
@@ -249,9 +319,21 @@ public class MainActivity extends Activity {
                 pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
                     "application/pdf", "application/epub+zip",
-                    "application/x-mobipocket-ebook", "application/rtf",
-                    "text/plain", "text/rtf",
-                    "application/x-fictionbook+xml"});
+                    "application/x-mobipocket-ebook",
+                    "application/vnd.amazon.ebook", "application/rtf",
+                    "text/plain", "text/rtf", "text/html",
+                    "text/markdown",
+                    "application/x-fictionbook+xml",
+                    "application/vnd.openxmlformats-officedocument"
+                        + ".wordprocessingml.document",
+                    "application/vnd.oasis.opendocument.text",
+                    "application/vnd.comicbook+zip", "image/vnd.djvu",
+                    "application/zip", "audio/mpeg", "audio/mp4",
+                    "audio/x-m4a", "audio/ogg", "audio/opus",
+                    "audio/wav", "audio/x-wav", "audio/flac",
+                    "image/jpeg", "image/png", "image/webp",
+                    // MOBI/FB2 commonly report as octet-stream.
+                    "application/octet-stream"});
                 try {
                     startActivityForResult(pick, FILE_PICK);
                 } catch (Exception e) {

@@ -7,7 +7,10 @@
   const root = document.getElementById("intake-app");
   if (!root) return;
   const tokenKey = "kevoroom-owner-token";
-  const ACCEPT = ".pdf,.mobi,.prc,.azw,.txt,.text,.epub,.rtf,.fb2";
+  const ACCEPT = ".pdf,.mobi,.prc,.azw,.azw3,.txt,.text,.epub,.rtf," +
+    ".fb2,.docx,.odt,.html,.htm,.md,.markdown,.cbz,.djvu,.zip," +
+    ".mp3,.m4a,.m4b,.ogg,.opus,.wav,.flac,.jpg,.jpeg,.png,.webp," +
+    "application/octet-stream"; // MOBI/FB2 often arrive as octet-stream
   const queue = [];       // {file,state,session,preview,error,row,...}
   const seen = new Set(); // client-side dedupe name|size|lastModified
 
@@ -20,15 +23,26 @@
   async function api(method, args) {
     const token = localStorage.getItem(tokenKey) || "";
     if (!token) throw new Error("Enter your owner token first (above).");
-    const r = await fetch("/api/" + method, {
-      method: "POST",
-      headers: {"Content-Type": "application/json",
-                "Authorization": "Bearer " + token},
-      body: JSON.stringify({args: args || {}})
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || ("Request failed: " + r.status));
-    return data;
+    for (let attempt = 0; ; attempt++) {
+      const r = await fetch("/api/" + method, {
+        method: "POST",
+        headers: {"Content-Type": "application/json",
+                  "Authorization": "Bearer " + token},
+        body: JSON.stringify({args: args || {}})
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) return data;
+      if (r.status === 429 && attempt < 6) {
+        // Honor Retry-After; chunked uploads ride out the window
+        // instead of dying mid-file.
+        const wait = Math.min(65, Math.max(1,
+          Number(r.headers.get("Retry-After")) || 2 ** attempt));
+        say("Rate limited — waiting " + wait + "s, then retrying…");
+        await new Promise((res) => setTimeout(res, wait * 1000));
+        continue;
+      }
+      throw new Error(data.error || ("Request failed: " + r.status));
+    }
   }
 
   const kindSel = document.createElement("select");
@@ -49,9 +63,12 @@
   const drop = el("div", "", "intake-drop");
   drop.tabIndex = 0; drop.setAttribute("role", "button");
   drop.setAttribute("aria-label",
-    "Drop PDF, MOBI, TXT, EPUB, RTF or FB2 files here, or press " +
-    "Enter to pick files");
-  drop.append(el("p", "Drop PDF · MOBI · TXT · EPUB · RTF · FB2 here"),
+    "Drop books, documents, archives, audio or images here, or " +
+    "press Enter to pick files");
+  drop.append(el("p", "Drop books · documents · archives · audio · images here"),
+              el("p", "PDF MOBI/AZW3 EPUB TXT RTF FB2 DOCX ODT HTML " +
+                      "Markdown CBZ DjVu ZIP · MP3 M4A/M4B OGG Opus " +
+                      "WAV FLAC · JPG PNG WebP", "meta"),
               el("p", "or tap / press Enter to pick files. Text and " +
                       "metadata are previewed before anything attaches. " +
                       "Encrypted and public rooms refuse plaintext " +
@@ -67,13 +84,33 @@
   const attached = el("div", "", "intake-list");
   const reader = el("pre", "", "intake-reader");
   reader.hidden = true;
+  const readerMore = el("button", "More text", "secondary");
+  readerMore.type = "button"; readerMore.hidden = true;
+  const attachedMore = el("button", "More attached", "ghost");
+  attachedMore.type = "button"; attachedMore.hidden = true;
   root.append(targetRow, drop, picker, status, list,
-              attachedHead, attached, reader);
+              attachedHead, attached, attachedMore, reader, readerMore);
+  const reading = {fileId: null, offset: 0};
+  readerMore.onclick = async () => {
+    if (!reading.fileId) return;
+    readerMore.disabled = true;
+    try {
+      const got = await api("file_intake_get",
+        {file_id: reading.fileId, offset: reading.offset});
+      reader.textContent += got.text;
+      reading.offset = got.offset + got.text.length;
+      readerMore.hidden = !got.more;
+    } catch (e) { say(e.message); }
+    readerMore.disabled = false;
+  };
 
   function target() {
     const id = targetIn.value.trim();
     if (!id) throw new Error("Name the room (or task/workflow id) first.");
     return {target_kind: kindSel.value, target_id: id};
+  }
+  function targetOrNull() {
+    try { return target(); } catch (e) { return null; }
   }
   function say(msg) { status.textContent = msg; }
 
@@ -114,8 +151,10 @@
     }
     const actions = el("div", "", "row");
     if (item.state === "preview") {
-      const attach = el("button", "Attach", "secondary");
+      const attach = el("button",
+        item.committing ? "Attaching…" : "Attach", "secondary");
       attach.type = "button";
+      attach.disabled = !!item.committing;
       attach.onclick = () => commit(item);
       actions.append(attach);
     }
@@ -129,6 +168,7 @@
       const retry = el("button", "Retry", "secondary");
       retry.type = "button";
       retry.onclick = () => { item.state = "queued"; item.error = "";
+                              item.target = targetOrNull();
                               render(item); pump(); };
       actions.append(retry);
     }
@@ -142,13 +182,48 @@
       catch (e) { /* already gone */ }
       item.session = null;
     }
-    item.state = "cancelled"; item.preview = null; render(item);
+    item.state = "cancelled"; item.preview = null;
+    seen.delete(item.key); render(item);
   }
 
+  async function sniffName(item) {
+    // Extensionless shares/picks (MOBI/FB2 as octet-stream): name
+    // the format from magic bytes so begin does not refuse it.
+    if (/\.(pdf|mobi|prc|azw|azw3|txt|text|epub|rtf|fb2|docx|odt|html|htm|md|markdown|cbz|djvu|zip|mp3|m4a|m4b|ogg|opus|wav|flac|jpg|jpeg|png|webp)$/i.test(item.file.name))
+      return;
+    const head = new Uint8Array(
+      await item.file.slice(0, 8192).arrayBuffer());
+    const text = new TextDecoder("utf-8", {fatal: false}).decode(head);
+    let ext = "";
+    if (text.startsWith("%PDF-")) ext = ".pdf";
+    // PK containers (EPUB/DOCX/ODT/CBZ/ZIP) stay extensionless:
+    // the server classifies by container contents, not a guess.
+    else if (text.trimStart().startsWith("{\\rtf")) ext = ".rtf";
+    else if (text.slice(60, 68) === "BOOKMOBI") ext = ".mobi";
+    else if (text.includes("FictionBook")) ext = ".fb2";
+    else if (text.startsWith("AT&TFORM")) ext = ".djvu";
+    else if (head[0] === 0xff && head[1] === 0xd8) ext = ".jpg";
+    else if (text.startsWith("ID3") ||
+             (head[0] === 0xff && (head[1] & 0xe0) === 0xe0)) ext = ".mp3";
+    else if (text.startsWith("fLaC")) ext = ".flac";
+    else if (text.startsWith("OggS"))
+      ext = text.includes("OpusHead") ? ".opus" : ".ogg";
+    else if (text.startsWith("RIFF") && text.slice(8, 12) === "WAVE")
+      ext = ".wav";
+    else if (text.startsWith("RIFF") && text.slice(8, 12) === "WEBP")
+      ext = ".webp";
+    else if (text.slice(4, 8) === "ftyp")
+      ext = text.slice(8, 11) === "M4B" ? ".m4b" : ".m4a";
+    else if (head[0] === 0x89 && text.slice(1, 4) === "PNG") ext = ".png";
+    else if (/^\s*(<!doctype html|<html)/i.test(text)) ext = ".html";
+    if (ext) item.file = new File([item.file], item.file.name + ext,
+                                  {type: item.file.type});
+  }
   async function upload(item) {
-    const t = target();
+    if (!item.target) item.target = target();
+    await sniffName(item);
     const begin = await api("file_intake_begin",
-      {...t, filename: item.file.name, size: item.file.size});
+      {...item.target, filename: item.file.name, size: item.file.size});
     item.session = begin.session_id;
     const size = begin.chunk_size;
     for (let i = 0; i < begin.chunks; i++) {
@@ -167,16 +242,24 @@
   }
 
   async function commit(item) {
+    if (item.committing || item.state !== "preview") return;
+    item.committing = true; item.error = ""; render(item);
     try {
       const out = await api("file_intake_commit",
         {session_id: item.session, sha256: item.preview.sha256});
       item.session = null; item.state = "attached";
+      seen.delete(item.key);
       item.error = out.duplicate
         ? "Already attached here (duplicate) — nothing stored twice." : "";
       render(item); loadAttached();
       say("Attached " + item.file.name + ".");
     } catch (e) {
-      item.state = "error"; item.error = e.message; render(item);
+      // Back to preview: attach again (e.g. after freeing quota) or
+      // cancel; a second click can never overwrite attached state.
+      item.error = e.message; render(item);
+    } finally {
+      item.committing = false;
+      if (item.state === "preview") render(item);
     }
   }
 
@@ -190,6 +273,12 @@
         item.state = "uploading"; item.cancelled = false; render(item);
         try { await upload(item); }
         catch (e) {
+          if (item.session) {
+            try { await api("file_intake_cancel",
+                            {session_id: item.session}); }
+            catch (ignored) { /* already purged server-side */ }
+            item.session = null;
+          }
           if (!item.cancelled) {
             item.state = "error"; item.error = e.message; render(item);
           }
@@ -200,48 +289,78 @@
 
   function addFiles(files) {
     let added = 0;
+    const t = targetOrNull();  // captured at queue time, per file
     for (const file of files) {
-      const key = file.name + "|" + file.size + "|" + file.lastModified;
+      const key = (t ? t.target_kind + "|" + t.target_id : "?") + "|" +
+        file.name + "|" + file.size + "|" + file.lastModified;
       if (seen.has(key)) { say("Skipped duplicate " + file.name + "."); continue; }
       seen.add(key);
-      const item = {file, state: "queued", pct: 0, session: null,
-                    preview: null, error: "", cancelled: false,
+      const item = {file, key, target: t, state: "queued", pct: 0,
+                    session: null, preview: null, error: "",
+                    cancelled: false, committing: false,
                     row: el("div", "", "intake-item")};
       queue.push(item); list.append(item.row); render(item); added++;
     }
     if (added) pump();
   }
 
-  async function loadAttached() {
-    attached.replaceChildren();
+  const PAGE = 50;
+  let attachedOffset = 0;
+  async function loadAttached(more) {
+    if (!more) { attached.replaceChildren(); attachedOffset = 0; }
     let rows;
-    try { rows = await api("file_intake_list", target()); }
-    catch (e) { attached.append(el("p", e.message, "meta")); return; }
-    if (!rows.length) {
-      attached.append(el("p", "Nothing attached here yet.", "meta"));
+    try {
+      rows = await api("file_intake_list",
+        {...target(), limit: PAGE, offset: attachedOffset});
+    } catch (e) {
+      attachedMore.hidden = true;
+      if (!more) attached.append(el("p", e.message, "meta"));
+      else say(e.message);
       return;
     }
+    if (!rows.length && !more) {
+      attached.append(el("p", "Nothing attached here yet.", "meta"));
+    }
+    attachedOffset += rows.length;
+    attachedMore.hidden = rows.length < PAGE;
     for (const f of rows) {
       const row = el("div", "", "intake-item");
       const title = (f.metadata && f.metadata.title) || f.filename;
       row.append(el("strong", title),
                  el("p", f.format.toUpperCase() + " · " + f.filename +
-                         " · " + f.chars + " chars", "meta"));
+                         " · " + f.chars + " chars" +
+                         (f.truncated ? " (truncated at cap)" : ""), "meta"));
       const read = el("button", "Read extracted text", "secondary");
       read.type = "button";
       read.onclick = async () => {
         try {
           const got = await api("file_intake_get", {file_id: f.id});
-          reader.textContent = got.text +
-            (got.more ? "\n\n… more text stored; page with offset." : "");
+          reader.textContent = got.text;
           reader.hidden = false;
+          reading.fileId = f.id;
+          reading.offset = got.offset + got.text.length;
+          readerMore.hidden = !got.more;
         } catch (e) { say(e.message); }
       };
-      row.append(read); attached.append(row);
+      const del = el("button", "Delete", "ghost");
+      del.type = "button";
+      del.onclick = async () => {
+        if (!window.confirm("Delete attachment " + f.filename + "?"))
+          return;
+        try {
+          await api("file_intake_delete", {file_id: f.id});
+          say("Deleted " + f.filename + ".");
+          loadAttached();
+        } catch (e) { say(e.message); }
+      };
+      const actions = el("div", "", "row");
+      actions.append(read, del);
+      row.append(actions); attached.append(row);
     }
   }
-  kindSel.onchange = loadAttached;
-  targetIn.onchange = loadAttached;
+  attachedMore.onclick = () => loadAttached(true);
+  kindSel.onchange = () => loadAttached();
+  targetIn.onchange = () => loadAttached();
 
   drop.onclick = () => picker.click();
   drop.onkeydown = (e) => {
