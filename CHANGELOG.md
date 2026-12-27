@@ -3,7 +3,13 @@
 ## 0.2.0
 
 First downloadable apps release. Before this, releases were source
-only; now every platform gets a real app built by CI.
+only; now every platform gets a real app. The v0.2.0 assets were
+built locally on the build VM (GitHub Actions minutes exhausted
+until Jan 1, 2027) and smoke-tested there; CI re-verifies the
+packaging workflow when Actions resumes. Note the shipped Windows
+form (NSIS installer + embeddable-Python zip with KevoRoom.bat,
+script in packaging/windows/) differs from the CI workflow's
+PyInstaller portable exe; both run the same room code.
 
 - Android APK: on-device room host (embedded Python, loopback,
   private database) with in-app WebView, plus optional connection
