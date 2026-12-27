@@ -1797,7 +1797,7 @@ $("hr-compare").addEventListener("click", async () => {
     work:["work-h","board-h","routines-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["teachback-h","automation-h","bots-h","catalogue-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   function show(group){
     document.querySelectorAll("main section").forEach(s=>{
