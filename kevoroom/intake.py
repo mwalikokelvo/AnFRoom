@@ -1784,12 +1784,10 @@ def _purge_session(room, session_id):
         del _PARSE_CACHE[key]
 
 
-def purge_room_plaintext(room, room_id):
-    """Sealed decision: when a room boundary flips to E2EE/public,
-    extracted plaintext and in-flight sessions for that room are
-    purged (on the next intake touch of that room, and callable
-    directly). Until that touch they stay unreadable through every
-    intake route, which refuses first. Caller holds room.lock."""
+def _purge_room_staging(room, room_id):
+    """Discard only uncommitted uploads after a boundary flip.
+    Committed documents stay fenced by authorization, never erased
+    as a side effect of access. Caller holds room.lock."""
     _ensure(room)
     sids = [r[0] for r in room.db.execute(
         "SELECT id FROM intake_sessions WHERE room_id=?", (room_id,))]
@@ -1800,17 +1798,12 @@ def purge_room_plaintext(room, room_id):
             del _PARSE_CACHE[key]
     room.db.execute("DELETE FROM intake_sessions WHERE room_id=?",
                     (room_id,))
-    room.db.execute(
-        "DELETE FROM intake_originals WHERE file_id IN "
-        "(SELECT id FROM intake_files WHERE room_id=?)", (room_id,))
-    room.db.execute("DELETE FROM intake_files WHERE room_id=?",
-                    (room_id,))
     room.db.commit()
 
 
 def _target_room(room, actor, target_kind, target_id):
     """Resolve + authorize; returns the room row. Refuses E2EE/public
-    (purging any plaintext a boundary flip stranded there)."""
+    and discards only temporary staging, not committed attachments."""
     _str_arg(target_kind, "target_kind", 32)
     _str_arg(target_id, "target_id")
     if target_kind == "room":
@@ -1831,13 +1824,12 @@ def _target_room(room, actor, target_kind, target_id):
         rm = room._room(row["room_id"])
     else:
         raise ValueError("target must be room, task or workflow")
-    # Authorize BEFORE any purge: a flipped room's plaintext is
-    # purged only on touch by someone authorized for that room.
-    # An outsider's touch refuses and deletes nothing.
+    # Only an authorized member may trigger staging cleanup.
+    # Every protected-room access refuses; committed data is retained.
     room._require_active(actor, rm)
     room._require_member(actor, rm, write=True)
     if rm["visibility"].startswith("public") or rm["e2ee"]:
-        purge_room_plaintext(room, rm["id"])
+        _purge_room_staging(room, rm["id"])
     room._require_not_public(rm, "file intake")
     if rm["e2ee"]:
         raise PermissionError(
@@ -2228,8 +2220,7 @@ def delete_file(room, actor, file_id):
 
 def _file_row(room, actor, file_id):
     """Load + authorize one attachment. Caller holds room.lock.
-    Boundary flip: member touch purges (originals included) and
-    refuses; outsider touch only refuses."""
+    A protected-room boundary refuses access without deleting it."""
     _ensure(room)
     row = room.db.execute("SELECT * FROM intake_files WHERE id=?",
                           (file_id,)).fetchone()
