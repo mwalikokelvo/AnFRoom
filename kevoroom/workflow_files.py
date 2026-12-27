@@ -39,6 +39,8 @@ _SLUG = re.compile(r"[^a-z0-9]+")
 MAX_STAGES = 12
 MAX_REQUIRED = 30
 MAX_TEXT = 4000
+MAX_ZIP_BYTES = 5_000_000
+MAX_ZIP_FILES = 250
 
 
 def slugify(text, fallback="workflow"):
@@ -179,6 +181,32 @@ def _stage_kind(name, job, kind):
     return "model"
 
 
+def _relative(value):
+    # Reject ambiguous Windows and POSIX paths even on the other platform.
+    if (not isinstance(value, str) or not value or "\\" in value
+            or any(c in value for c in ':*?"<>|')
+            or any(part in ("", ".", "..") or part.endswith((" ", "."))
+                   or any(ord(c) < 32 for c in part)
+                   or part.split(".")[0].upper() in
+                   {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+                    *(f"LPT{i}" for i in range(1, 10))}
+                   for part in value.split("/"))):
+        raise ValueError("workflow path must be canonical and relative")
+    return value
+
+
+def _within(root, rel):
+    rel = _relative(rel)
+    dest = root
+    for part in rel.split("/"):
+        dest = dest / part
+        if dest.is_symlink():
+            raise ValueError("workflow symlink refused")
+    if root not in dest.resolve().parents:
+        raise ValueError("workflow path escapes root")
+    return dest
+
+
 def plan(title, outcome="", required=None, provided=None, stages=None):
     """Build the verb-labelled file graph. Every arrow has a verb."""
     title = _text(title, "title")
@@ -220,17 +248,17 @@ def plan(title, outcome="", required=None, provided=None, stages=None):
         job = _text(stage.get("job") or name, "stage job", 1000)
         writes = stage.get("writes") or f"{folder}/output/result.md"
         writes = _text(writes, "stage writes", 200)
-        if writes.startswith(("/", "..")) or "/../" in writes \
-                or "\\" in writes:
-            raise ValueError("stage writes must be a relative path")
+        _relative(writes)
+        if not (writes.startswith(f"{folder}/output/")
+                or (name == "intake" and writes == "01_intake/gaps.md")):
+            raise ValueError("stage writes must stay in its own output folder")
         reads = stage.get("reads") or (
             [norm[-1]["writes"]] if norm else ["01_intake/request.md"])
         if not isinstance(reads, list) or len(reads) > 10:
             raise ValueError("stage reads must be a list of <= 10 paths")
         reads = [_text(r, "stage read", 200) for r in reads]
         for r in reads:
-            if r.startswith(("/", "..")) or "/../" in r or "\\" in r:
-                raise ValueError("stage reads must be relative paths")
+            _relative(r)
         reference = stage.get("reference") or []
         if not isinstance(reference, list) or len(reference) > 10:
             raise ValueError("stage reference must be a list of <= 10")
@@ -307,7 +335,7 @@ def scaffold(root, plan_dict):
         raise ValueError(f"refusing to overwrite non-empty {root}")
     root.mkdir(parents=True, exist_ok=True)
     root = root.resolve()
-    p = plan_dict
+    p = _canonical_plan(plan_dict)
     gaps = gap_check(p["required"], p["provided"])
     files = {
         "AGENTS.md": (
@@ -346,12 +374,27 @@ def scaffold(root, plan_dict):
             "ready": gaps["ready"], "gaps": gaps["gaps"]}
 
 
+def _canonical_plan(p):
+    try:
+        rebuilt = plan(p["title"], p["outcome"], p["required"], p["provided"],
+                       [{k: stage[k] for k in ("name", "job", "kind", "reads",
+                         "writes", "reference", "check")} for stage in p["stages"]])
+    except (KeyError, TypeError, AttributeError) as e:
+        raise ValueError("invalid workflow plan") from e
+    if rebuilt != p:
+        raise ValueError("workflow plan metadata is not canonical")
+    return rebuilt
+
+
 def _load(root):
-    root = Path(root).resolve()
-    plan_path = root / "plan.json"
+    root = Path(root)
+    if root.is_symlink():
+        raise ValueError("workflow root must not be a symlink")
+    root = root.resolve()
+    plan_path = _within(root, "plan.json")
     if not plan_path.is_file():
         raise ValueError("not a workflow folder (no plan.json)")
-    return root, json.loads(plan_path.read_text())
+    return root, _canonical_plan(json.loads(plan_path.read_text()))
 
 
 def walk(root):
@@ -359,7 +402,7 @@ def walk(root):
     root, p = _load(root)
     problems, stage_states = [], []
     gaps_text = ""
-    gaps_path = root / "01_intake" / "gaps.md"
+    gaps_path = _within(root, "01_intake/gaps.md")
     if gaps_path.is_file():
         gaps_text = gaps_path.read_text()
     else:
@@ -371,8 +414,8 @@ def walk(root):
         blocked = True
     resume = None
     for stage in p["stages"]:
-        contract = root / stage["folder"] / "CONTEXT.md"
-        status_path = root / stage["folder"] / "STATUS.md"
+        contract = _within(root, stage["folder"] + "/CONTEXT.md")
+        status_path = _within(root, stage["folder"] + "/STATUS.md")
         state = "pending"
         if not contract.is_file():
             problems.append(f"missing {stage['folder']}/CONTEXT.md")
@@ -387,13 +430,15 @@ def walk(root):
             if "Status: done" in status:
                 state = "done"
                 m = re.search(r"Output-Sha256: ([0-9a-f]{64})", status)
-                out = root / stage["writes"]
+                out = _within(root, stage["writes"])
                 if not out.is_file():
                     state = "stale"
                     problems.append(f"{stage['name']}: output missing")
-                elif m and hashlib.sha256(
+                elif not m or hashlib.sha256(
                         out.read_bytes()).hexdigest() != m.group(1):
                     # Edit surface used: output changed after the check.
+                    state = "edited"
+                elif not _passes(stage, out.read_text()):
                     state = "edited"
         stage_states.append({"name": stage["name"], "state": state,
                              "kind": stage["kind"]})
@@ -405,6 +450,12 @@ def walk(root):
             "complete": resume is None and not blocked and not problems}
 
 
+def _passes(stage, output):
+    check = stage["check"]
+    return bool(output.strip()) and (not check.startswith("contains:")
+           or check.split(":", 1)[1].strip().lower() in output.lower())
+
+
 def advance(root, stage_name, output, approved=False):
     """Run one stage boundary: order, gap gate, review gate, check."""
     root, p = _load(root)
@@ -414,7 +465,7 @@ def advance(root, stage_name, output, approved=False):
             and stage_name == "intake" and not str(output or "").strip():
         # Deterministic step: the gap-check writes its own output;
         # nobody types a status line by hand.
-        output = (root / "01_intake" / "gaps.md").read_text()
+        output = _within(root, "01_intake/gaps.md").read_text()
     output = _text(output, "stage output", 100_000)
     state = walk(root)
     if state["blocked"]:
@@ -439,20 +490,20 @@ def advance(root, stage_name, output, approved=False):
                              f"{needle!r}")
     elif not output.strip():
         raise ValueError("exit check failed: output is empty")
-    dest = (root / stage["writes"]).resolve()
+    dest = _within(root, stage["writes"])
     if root not in dest.parents:
         raise ValueError("stage writes escapes workflow root")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(output if output.endswith("\n") else output + "\n")
     digest = hashlib.sha256(dest.read_bytes()).hexdigest()
-    (root / stage["folder"] / "STATUS.md").write_text(
+    _within(root, stage["folder"] + "/STATUS.md").write_text(
         f"Status: done\nStage: {stage['name']}\n"
         f"Output: {stage['writes']}\nOutput-Sha256: {digest}\n")
     # Re-running a stage invalidates everything downstream: a review
     # of the old output must never bless the new one.
     for later in p["stages"]:
         if later["index"] > stage["index"]:
-            (root / later["folder"] / "STATUS.md").write_text(
+            _within(root, later["folder"] + "/STATUS.md").write_text(
                 f"Status: pending\nStage: {later['name']}\n")
     after = walk(root)
     return {"stage": stage_name, "wrote": stage["writes"],
@@ -472,41 +523,45 @@ def export_zip(root):
 
 
 def import_zip(base, slug, data):
-    """Import a shared workflow zip; traversal/symlink entries refused."""
-    if not isinstance(data, (bytes, bytearray)) or len(data) > 5_000_000:
+    """Import only canonical, confined bundles; imported approvals are untrusted."""
+    if not isinstance(data, (bytes, bytearray)) or len(data) > MAX_ZIP_BYTES:
         raise ValueError("workflow zip must be <= 5 MB")
-    dest_root = (Path(base) / slugify(slug)).resolve()
-    if dest_root.exists() and any(dest_root.iterdir()):
+    dest_root = Path(base).resolve() / slugify(slug)
+    if dest_root.is_symlink() or (dest_root.exists() and any(dest_root.iterdir())):
         raise ValueError("refusing to overwrite an existing workflow")
     with zipfile.ZipFile(io.BytesIO(bytes(data))) as z:
-        names = z.namelist()
+        infos = z.infolist()
+        if len(infos) > MAX_ZIP_FILES or sum(i.file_size for i in infos) > MAX_ZIP_BYTES:
+            raise ValueError("expanded workflow zip exceeds limits")
+        names = set()
+        folded = set()
+        for info in infos:
+            name = _relative(info.filename.rstrip("/") if info.is_dir()
+                             else info.filename)
+            if name.casefold() in folded or info.external_attr >> 28 == 0o12:
+                raise ValueError("duplicate or symlink zip entry refused")
+            names.add(name)
+            folded.add(name.casefold())
         if "plan.json" not in names:
             raise ValueError("not a workflow zip (no plan.json)")
-        try:
-            json.loads(z.read("plan.json"))
-        except (ValueError, KeyError) as e:
-            raise ValueError(f"workflow zip plan.json unreadable: {e}")
-        for info in z.infolist():
-            name = info.filename
-            if name.startswith(("/", "\\")) or ".." in Path(name).parts \
-                    or "\\" in name or info.external_attr >> 28 == 0o12:
-                raise ValueError(f"unsafe zip entry: {name}")
-    dest_root.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(io.BytesIO(bytes(data))) as z:
-        for info in z.infolist():
-            name = info.filename
-            if name.startswith(("/", "\\")) or ".." in Path(name).parts \
-                    or "\\" in name:
-                raise ValueError(f"unsafe zip entry: {name}")
-            if info.external_attr >> 28 == 0o12:  # symlink
-                raise ValueError(f"symlink zip entry refused: {name}")
-            if info.is_dir():
+        file_names = {i.filename for i in infos if not i.is_dir()}
+        for name in names:
+            parts = name.split("/")
+            if any("/".join(parts[:i]) in file_names for i in range(1, len(parts))):
+                raise ValueError("zip file conflicts with a parent directory")
+        p = _canonical_plan(json.loads(z.read("plan.json")))
+        # Create a fresh local route from validated inputs. Imported STATUS
+        # files are not authenticated owner approvals. Keep outputs for
+        # review/re-run, but never mark them done without local checks.
+        # Check the complete archive before creating the destination.
+        extracted = {i.filename: z.read(i) for i in infos if not i.is_dir()}
+        generated = scaffold(dest_root, p)
+        for rel, content in extracted.items():
+            if rel.casefold() in {p.casefold() for p in generated["files"]}:
                 continue
-            dest = (dest_root / name).resolve()
-            if dest_root not in dest.parents:
-                raise ValueError(f"zip entry escapes root: {name}")
+            dest = _within(dest_root, rel)
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(z.read(info))
+            dest.write_bytes(content)
     return walk(dest_root)
 
 
@@ -526,13 +581,23 @@ def _base():
     return Path(os.environ.get("KEVOROOM_WORKFLOWS_DIR", "workflows"))
 
 
-def _job(room, job_id):
+def _job(room, actor, job_id):
     _ensure(room)
-    row = room.db.execute("SELECT * FROM wf_jobs WHERE id=?",
-                          (job_id,)).fetchone()
-    if not row:
+    meta = room.db.execute("SELECT room_id FROM wf_jobs WHERE id=?",
+                           (job_id,)).fetchone()
+    if not meta:
         raise ValueError("unknown workflow job")
-    return dict(row)
+    rm = room._room(meta["room_id"])
+    _require_plaintext(room, rm)
+    room._require_member(actor, rm)
+    return dict(room.db.execute("SELECT * FROM wf_jobs WHERE id=?",
+                                (job_id,)).fetchone())
+
+
+def _require_plaintext(room, rm):
+    room._require_not_public(rm, "workflow jobs")
+    if rm["e2ee"]:
+        raise PermissionError("workflow files are unavailable in E2EE rooms")
 
 
 def _public(room, job):
@@ -556,7 +621,7 @@ def start(room, actor, room_id, title, outcome="", required=None,
     """
     with room.lock:
         rm = room._room(room_id)
-        room._require_not_public(rm, "workflow jobs")
+        _require_plaintext(room, rm)
         room._require_active(actor, rm)
         room._require_member(actor, rm, write=True)
         p = plan(title, outcome, required, provided, stages)
@@ -578,14 +643,14 @@ def start(room, actor, room_id, title, outcome="", required=None,
              json.dumps(p), state, actor["id"], _now(), _now()))
         room.db.commit()
         room._audit(actor["id"], "workflow_start", p["title"])
-        return _public(room, _job(room, job_id))
+        return _public(room, _job(room, actor, job_id))
 
 
 def list_jobs(room, actor, room_id=None):
     with room.lock:
         _ensure(room)
         rows = room.db.execute(
-            "SELECT * FROM wf_jobs ORDER BY created DESC LIMIT 50").fetchall()
+            "SELECT id, room_id FROM wf_jobs ORDER BY created DESC LIMIT 50").fetchall()
         out = []
         for row in rows:
             job = dict(row)
@@ -593,26 +658,29 @@ def list_jobs(room, actor, room_id=None):
             if room_id and rm["id"] != room._room(room_id)["id"]:
                 continue
             try:
+                _require_plaintext(room, rm)
                 room._require_member(actor, rm)
             except PermissionError:
                 continue
-            out.append(_public(room, job))
+            out.append(_public(room, _job(room, actor, job["id"])))
         return out
 
 
 def get(room, actor, workflow_id):
     with room.lock:
-        job = _job(room, workflow_id)
-        room._require_member(actor, room._room(job["room_id"]))
+        job = _job(room, actor, workflow_id)
+        rm = room._room(job["room_id"])
+        _require_plaintext(room, rm)
+        room._require_member(actor, rm)
         return _public(room, job)
 
 
 def fill(room, actor, workflow_id, provided):
     """Provide missing inputs; rewrites gaps.md. Refused mid-run."""
     with room.lock:
-        job = _job(room, workflow_id)
+        job = _job(room, actor, workflow_id)
         rm = room._room(job["room_id"])
-        room._require_not_public(rm, "workflow jobs")
+        _require_plaintext(room, rm)
         room._require_active(actor, rm)
         room._require_member(actor, rm, write=True)
         state = walk(job["root"])
@@ -627,15 +695,15 @@ def fill(room, actor, workflow_id, provided):
                    ("name", "job", "kind", "reads", "writes",
                     "reference", "check")} for s in p["stages"]])
         gaps = gap_check(p["required"], p["provided"])
-        root = Path(job["root"])
-        (root / "01_intake" / "gaps.md").write_text(gaps["gaps_md"])
-        (root / "plan.json").write_text(json.dumps(p, indent=2) + "\n")
+        root, _ = _load(job["root"])
+        _within(root, "01_intake/gaps.md").write_text(gaps["gaps_md"])
+        _within(root, "plan.json").write_text(json.dumps(p, indent=2) + "\n")
         req_lines = ["# Required information", ""]
         for r in p["required"]:
             req_lines.append(f"- **{r['key']}** — {r['label']}")
             req_lines.append(
                 f"  Provided: {p['provided'].get(r['key'], '(missing)')}")
-        (root / "01_intake" / "required-information.md").write_text(
+        _within(root, "01_intake/required-information.md").write_text(
             "\n".join(req_lines) + "\n")
         new_state = "ready" if p["ready"] else "blocked"
         room.db.execute(
@@ -643,14 +711,14 @@ def fill(room, actor, workflow_id, provided):
             (json.dumps(p), new_state, _now(), workflow_id))
         room.db.commit()
         room._audit(actor["id"], "workflow_fill", p["title"])
-        return _public(room, _job(room, workflow_id))
+        return _public(room, _job(room, actor, workflow_id))
 
 
 def advance_job(room, actor, workflow_id, stage, output, approved=False):
     with room.lock:
-        job = _job(room, workflow_id)
+        job = _job(room, actor, workflow_id)
         rm = room._room(job["room_id"])
-        room._require_not_public(rm, "workflow jobs")
+        _require_plaintext(room, rm)
         room._require_active(actor, rm)
         room._require_member(actor, rm, write=True)
         p = json.loads(job["plan_json"])
@@ -669,7 +737,7 @@ def advance_job(room, actor, workflow_id, stage, output, approved=False):
         room.db.commit()
         room._audit(actor["id"], "workflow_advance",
                     f"{p['title']}:{stage}")
-        return {**result, "workflow": _public(room, _job(room, workflow_id))}
+        return {**result, "workflow": _public(room, _job(room, actor, workflow_id))}
 
 
 def main(argv=None):
