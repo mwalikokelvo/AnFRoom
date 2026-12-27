@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import tempfile
@@ -64,6 +65,61 @@ class BoundaryTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     wf.import_zip(base, "oversize", self.archive(p, [("extra", "x")]))
             self.assertFalse((base / "oversize").exists())
+
+    def test_reference_paths_confined_and_later_intake_cannot_write_gaps(self):
+        ok = wf.plan("Synthetic", stages=[{
+            "name": "work", "reference": ["reference/style.md"]}])
+        self.assertEqual(ok["stages"][0]["reference"],
+                         ["reference/style.md"])
+        for bad in ("../../etc/passwd", "/etc/passwd", "a/../b",
+                    "C:\\outside"):
+            with self.subTest(reference=bad):
+                with self.assertRaises(ValueError):
+                    wf.plan("Synthetic", stages=[{
+                        "name": "work", "reference": [bad]}])
+        with tempfile.TemporaryDirectory() as temp:
+            p = wf.plan("Synthetic")
+            p["stages"][1]["reference"] = ["../../etc/passwd"]
+            with self.assertRaises(ValueError):
+                wf.import_zip(Path(temp), "invalid", self.archive(p))
+            self.assertFalse((Path(temp) / "invalid").exists())
+        with self.assertRaises(ValueError):
+            wf.plan("Synthetic", stages=[
+                {"name": "work"},
+                {"name": "intake", "writes": "01_intake/gaps.md"}])
+
+    def test_binary_done_output_is_edited_not_a_crash(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "job"
+            wf.scaffold(root, wf.plan("Synthetic"))
+            wf.advance(root, "intake", "")
+            wf.advance(root, "work", "draft")
+            out = root / "02_work/output/result.md"
+            out.write_bytes(b"\xff\xfe\x00binary")
+            digest = hashlib.sha256(out.read_bytes()).hexdigest()
+            (root / "02_work/STATUS.md").write_text(
+                f"Status: done\nOutput-Sha256: {digest}\n")
+            states = {s["name"]: s["state"]
+                      for s in wf.walk(root)["stages"]}
+            self.assertEqual(states["work"], "edited")
+
+    def test_legacy_damaged_job_does_not_error_list(self):
+        room = Room(":memory:")
+        actor = room.auth(room.register_agent("owner", "owner")["token"])
+        room.create_room(actor, "private")
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            wf.start(room, actor, "private", "Good", base=base)
+            bad = wf.start(room, actor, "private", "Legacy", base=base)
+            root = Path(bad["walk"]["root"])
+            p = json.loads((root / "plan.json").read_text())
+            p["stages"][1]["writes"] = "shared/result.md"
+            (root / "plan.json").write_text(json.dumps(p))
+            jobs = wf.list_jobs(room, actor)
+            self.assertEqual(len(jobs), 2)
+            damaged = [j for j in jobs if j["title"] == "Legacy"]
+            self.assertTrue(damaged[0]["walk"]["problems"])
+            self.assertFalse(damaged[0]["walk"]["complete"])
 
     def test_import_does_not_trust_approval(self):
         with tempfile.TemporaryDirectory() as temp:

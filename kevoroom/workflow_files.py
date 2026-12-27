@@ -250,7 +250,8 @@ def plan(title, outcome="", required=None, provided=None, stages=None):
         writes = _text(writes, "stage writes", 200)
         _relative(writes)
         if not (writes.startswith(f"{folder}/output/")
-                or (name == "intake" and writes == "01_intake/gaps.md")):
+                or (i == 1 and name == "intake"
+                    and writes == "01_intake/gaps.md")):
             raise ValueError("stage writes must stay in its own output folder")
         reads = stage.get("reads") or (
             [norm[-1]["writes"]] if norm else ["01_intake/request.md"])
@@ -263,6 +264,8 @@ def plan(title, outcome="", required=None, provided=None, stages=None):
         if not isinstance(reference, list) or len(reference) > 10:
             raise ValueError("stage reference must be a list of <= 10")
         reference = [_text(r, "reference", 200) for r in reference]
+        for r in reference:
+            _relative(r)
         check = _text(stage.get("check") or "nonempty", "stage check", 200)
         if check != "nonempty" and not check.startswith("contains:"):
             raise ValueError("stage check must be 'nonempty' or "
@@ -438,8 +441,13 @@ def walk(root):
                         out.read_bytes()).hexdigest() != m.group(1):
                     # Edit surface used: output changed after the check.
                     state = "edited"
-                elif not _passes(stage, out.read_text(encoding="utf-8")):
-                    state = "edited"
+                else:
+                    try:
+                        done = _passes(stage, out.read_text(encoding="utf-8"))
+                    except UnicodeDecodeError:
+                        done = False
+                    if not done:
+                        state = "edited"
         stage_states.append({"name": stage["name"], "state": state,
                              "kind": stage["kind"]})
         if resume is None and state != "done":
@@ -605,7 +613,16 @@ def _require_plaintext(room, rm):
 
 def _public(room, job):
     p = json.loads(job["plan_json"])
-    state = walk(job["root"]) if Path(job["root"]).exists() else None
+    state = None
+    if Path(job["root"]).exists():
+        try:
+            state = walk(job["root"])
+        except (ValueError, OSError, UnicodeDecodeError) as e:
+            # One damaged/legacy folder must not error the whole list.
+            state = {"root": job["root"], "title": p["title"],
+                     "blocked": True, "stages": [], "resume_stage": None,
+                     "complete": False,
+                     "problems": [f"workflow folder is damaged: {e}"]}
     return {"workflow_id": job["id"], "task_id": job["task_id"],
             "title": p["title"], "outcome": p["outcome"],
             "state": job["state"], "ready": p["ready"],
