@@ -14,3 +14,5 @@ pkg/
 .gradle/
 packaging/android/app/build/
 packaging/android/build/
+*.spec
+release-assets/
