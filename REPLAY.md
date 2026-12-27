@@ -21,8 +21,15 @@ code, text or dependencies.
   carrying content fields. The **incident preset** focuses
   approval/tool/task lanes in a window around the first
   blocked/failed/rejected event or reviewer flag.
-- **Capture**: owner-only snapshot of current non-public room state
-  (partners, tasks, pending approvals) as a sealed recording.
+- **Capture**: owner-only manual snapshot of current non-public room
+  state (partners, tasks, pending approvals) as a sealed recording.
+  Secret-like labels are redacted, same-slug partners keep separate
+  lanes, and a failed capture leaves no orphan recording.
+- **Auto-recorded partner runs**: mission dispatch/outcomes and
+  session starts/appends record themselves into a local recording
+  (`partner_runs.py`), so replay covers real partner-run events.
+  Other room work is **not** auto-recorded yet — partners may feed
+  `replay_record` directly. The UI says this in the panel.
 
 ## E2EE boundary
 Recordings are local-only: there is no export path for event content
@@ -37,8 +44,9 @@ local recording.
 `replay_view` (timeline/start/end/at/prefix/kinds), `replay_note`,
 `replay_blueprint`, `replay_apply_blueprint`, `replay_incident`,
 `replay_capture`. UI: Run replay panel under Live agent activity —
-capture, incident preset, timeline switch, cursor scrub, reviewer
-note, blueprint view.
+recording picker, capture, incident preset, apply incident blueprint
+(kinds + lane depths + states all filter), timeline switch, cursor
+scrub, reviewer note, blueprint view.
 
 ## Honest state
 Live partners recording real runs: UNVERIFIED. Proven locally by

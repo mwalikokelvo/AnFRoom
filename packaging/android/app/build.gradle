@@ -1,0 +1,86 @@
+plugins {
+    id "com.android.application"
+    id "com.chaquo.python"
+}
+
+// The room package itself is copied in at build time from the repo
+// root (single source of truth, never a forked copy in git).
+def roomSrc = layout.projectDirectory.dir("../../../kevoroom")
+def roomGen = layout.buildDirectory.dir("generated/roompython")
+
+tasks.register("copyRoomPackage", Copy) {
+    from(roomSrc) {
+        include "**/*.py"
+        include "static/**"
+    }
+    into roomGen.map { it.dir("kevoroom") }
+}
+
+android {
+    namespace "app.kevoroom"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "app.kevoroom"
+        minSdk 24
+        targetSdk 34
+        versionCode 200
+        versionName "0.2.0"
+        ndk {
+            abiFilters "arm64-v8a", "x86_64" // Chaquopy Python 3.12 has no armeabi-v7a build
+        }
+        python {
+            version "3.12"
+        }
+    }
+
+    // Release signing comes only from CI secrets (a self-signed key
+    // held outside the repo). Without them the build falls back to
+    // the debug key and must be labelled debug-signed, never store
+    // signing. See packaging/README-PACKAGING.md.
+    signingConfigs {
+        release {
+            def ks = System.getenv("KEVOROOM_KEYSTORE_PATH")
+            if (ks) {
+                storeFile file(ks)
+                storeType "PKCS12"
+                storePassword System.getenv("KEVOROOM_KEYSTORE_PASS")
+                keyAlias System.getenv("KEVOROOM_KEY_ALIAS")
+                keyPassword System.getenv("KEVOROOM_KEY_PASS")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("KEVOROOM_KEYSTORE_PATH")) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            python.srcDirs += [roomGen.get().asFile.absolutePath]
+        }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        pip {
+            // Core room is stdlib-only; nothing to install.
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn "copyRoomPackage"
+}
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("PythonSources") }.configureEach {
+    dependsOn "copyRoomPackage"
+}

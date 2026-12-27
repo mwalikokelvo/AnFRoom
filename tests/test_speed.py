@@ -21,6 +21,15 @@ from kevoroom.server import STATIC, _static, make_handler
 # budget -- the actual cold-load cost -- still unchanged.
 SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
 RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
+# Deferred scripts still cost cold-load bytes (and ride the SW
+# cache), so they are accounted explicitly instead of hiding
+# outside the shell budget. All deferred scripts measured Dec 27
+# (functioning-honesty round): intake + workflow-files +
+# listing-pack + portable + partner-runs = 46,565 raw / 15,460
+# gzipped. The shell budget above was NOT raised for them.
+DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
+            "portable.js", "partner-runs.js")
+DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
 
 
 class SpeedTest(unittest.TestCase):
@@ -86,6 +95,18 @@ class SpeedTest(unittest.TestCase):
         gz = sum(len(_static(n)[1]) for n in SHELL)
         self.assertLessEqual(raw, RAW_BUDGET, f"shell {raw} raw bytes")
         self.assertLessEqual(gz, GZIP_BUDGET, f"shell {gz} gzipped bytes")
+
+    def test_deferred_intake_is_accounted_not_hidden(self):
+        raw = sum((STATIC / n).stat().st_size for n in DEFERRED)
+        gz = sum(len(_static(n)[1]) for n in DEFERRED)
+        self.assertLessEqual(raw, DEFERRED_RAW_BUDGET,
+                             f"deferred {raw} raw bytes")
+        self.assertLessEqual(gz, DEFERRED_GZIP_BUDGET,
+                             f"deferred {gz} gzipped bytes")
+        # Named total cold-load cost: shell + deferred, both capped.
+        shell_raw = sum((STATIC / n).stat().st_size for n in SHELL)
+        self.assertLessEqual(shell_raw + raw,
+                             RAW_BUDGET + DEFERRED_RAW_BUDGET)
 
     def test_static_gzip_etag_and_api_stays_no_store(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.r))

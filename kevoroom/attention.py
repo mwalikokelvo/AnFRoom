@@ -24,6 +24,8 @@ KINDS = {
     "waiting_run": (2, "answer"),
     "review_request": (1, "ack_review"),
     "review_escalated": (0, "ack_review"),
+    "handoff_request": (1, "ack_review"),
+    "handoff_escalated": (0, "ack_review"),
     "steer_pending": (1, "ack_steer"),
 }
 CAP = 100
@@ -154,6 +156,9 @@ def needs_you(room, actor, now=None):
         "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
         "('review_requests','steer_messages')")}
     if "review_requests" in tables:
+        from .review_steer import _has_handoff_lineage, list_reviews
+        has_handoffs = _has_handoff_lineage(room)
+        ordinary = "AND rv.handoff_lineage IS NULL " if has_handoffs else ""
         for r in room.db.execute(
                 "SELECT rv.id,rv.subject_ref,rv.status,rv.created,"
                 "rv.ack_deadline,rv.requester_id,rv.reviewer_id,"
@@ -161,7 +166,7 @@ def needs_you(room, actor, now=None):
                 "JOIN rooms rm ON rm.id=rv.room_id "
                 "JOIN agents req ON req.id=rv.requester_id "
                 "JOIN agents rev ON rev.id=rv.reviewer_id "
-                f"WHERE {vis} AND rv.status IN "
+                f"WHERE {vis} {ordinary}AND rv.status IN "
                 "('requested','acknowledged')", vp):
             (rid, subject, status, created, deadline, requester,
              reviewer, rname, room_id, req_name, rev_name) = r
@@ -179,6 +184,32 @@ def needs_you(room, actor, now=None):
                 tier="escalated" if overdue else None,
                 action="close_review" if status == "acknowledged"
                 else "ack_review"))
+        if has_handoffs:
+            # The existing review inbox provides actor-bound membership and
+            # body-blind filtering. No second row or escalation side effect.
+            with room.lock:
+                for h in list_reviews(room, actor):
+                    if h.get("kind") != "handoff":
+                        continue
+                    mine = h["reviewer_id"] == actor["id"]
+                    overdue = now >= h["ack_deadline"]
+                    item = _item(
+                        "handoff_escalated" if overdue else "handoff_request",
+                        h["id"], h["subject_ref"], h["room"], h["room_id"],
+                        h["created"], now, "you" if mine else h["reviewer"],
+                        mine, detail=("ack overdue" if overdue else "awaiting ack")
+                        + f"; handed off by {h['requester']}",
+                        tier="escalated" if overdue else None)
+                    packet = h["lineage"]
+                    item["lineage"] = packet
+                    # Existing attention card renders detail as plain text;
+                    # this authorized item carries the complete bounded packet.
+                    item["detail"] += (" · Decision: " + packet["decision"]
+                        + " · Done when: " + packet["definition_of_done"]
+                        + " · Links: " + ("; ".join(packet["links"]) or "none")
+                        + " · Failed approaches: " +
+                        ("; ".join(packet["failed_approaches"]) or "none"))
+                    items.append(item)
     if "steer_messages" in tables:
         for r in room.db.execute(
                 "SELECT st.id,st.session_ref,st.mode,st.created,"

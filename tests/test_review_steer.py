@@ -27,6 +27,131 @@ class ReviewSteerTest(unittest.TestCase):
         self.room.add_member(self.owner, "ops", self.b_reg["agent_id"])
         self.now = int(time.time())
 
+    def test_handoff_receiver_timeout_lineage_and_ack(self):
+        from kevoroom.review_steer import request_handoff
+        packet = {"decision": "Keep the small fix", "links": ["pr:7"],
+                  "definition_of_done": "One passing synthetic check",
+                  "failed_approaches": ["Old branch is stale"]}
+        # The actual dispatch path is callable by agents; time-only seam
+        # is the existing injected now in request_review/needs_you.
+        sent = dispatch(self.room, self.a_reg["token"], "request_handoff",
+                        {"room": "ops", "receiver": "reviewer",
+                         "subject_ref": "fix:7", "lineage": packet})
+        self.assertIn("request_handoff", TOOLS)
+        rid, deadline = sent["review_id"], sent["ack_deadline"]
+        self.assertEqual(sent["receiver_id"], self.b_reg["agent_id"])
+        self.room.add_member(self.owner, "ops", self.out_reg["agent_id"])
+        for actor in (self.owner, self.builder, self.outsider):
+            with self.assertRaises(PermissionError):
+                ack_review(self.room, actor, rid)
+        self.assertFalse(any(i["ref"] == rid for i in needs_you(self.room, self.outsider)["items"]))
+        self.assertEqual(list_reviews(self.room, self.outsider), [])
+        self.assertEqual(list_reviews(self.room, self.reviewer)[0]["lineage"], packet)
+        before = [i for i in needs_you(self.room, self.reviewer, deadline - 1)["items"] if i["ref"] == rid]
+        self.assertEqual([i["kind"] for i in before], ["handoff_request"])
+        for _ in range(2):
+            overdue = [i for i in needs_you(self.room, self.reviewer, deadline)["items"] if i["ref"] == rid]
+            self.assertEqual([i["kind"] for i in overdue], ["handoff_escalated"])
+            self.assertEqual(overdue[0]["lineage"], packet)
+            for value in ("Keep the small fix", "pr:7", "One passing synthetic check", "Old branch is stale"):
+                self.assertIn(value, overdue[0]["detail"])
+            self.assertTrue(overdue[0]["actionable"])
+        self.assertEqual(self.room.db.execute("SELECT count(*) FROM review_requests").fetchone()[0], 1)
+        owner_item = next(i for i in needs_you(self.room, self.owner, deadline)["items"] if i["ref"] == rid)
+        self.assertFalse(owner_item["actionable"])
+        with self.assertRaises(ValueError):
+            close_review(self.room, self.reviewer, rid, "done")
+        dispatch(self.room, self.b_reg["token"], "ack_review", {"review_id": rid})
+        self.assertEqual(list_reviews(self.room, self.reviewer), [])
+        self.assertEqual(list_reviews(self.room, self.reviewer, False)[0]["lineage"], packet)
+        self.assertFalse(any(i["ref"] == rid for i in needs_you(self.room, self.owner, deadline+1)["items"]))
+        with self.assertRaises(ValueError):
+            ack_review(self.room, self.reviewer, rid)
+
+    def test_handoff_migration_fresh_access_and_body_blind(self):
+        from kevoroom.review_steer import request_handoff, SCHEMA
+        packet = {"decision": "Keep fix", "links": [], "definition_of_done": "Pass", "failed_approaches": []}
+        self.room.db.executescript(SCHEMA.replace(", handoff_lineage TEXT", ""))
+        legacy = ("legacy", self.room._room("ops")["id"], self.builder["id"],
+                  self.reviewer["id"], "pr:1", "old title", "requested", self.now+1,
+                  self.now, self.now, 0, "")
+        self.room.db.execute("INSERT INTO review_requests VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", legacy)
+        self.room.db.commit()
+        self.assertTrue(any(i["ref"] == "legacy" for i in needs_you(self.room, self.owner)["items"]))
+        rid = request_handoff(self.room, self.builder, "ops", "reviewer", "fix:1", packet)["review_id"]
+        self.assertEqual(list_reviews(self.room, self.reviewer)[0]["title"], "old title")
+        self.room.db.execute("UPDATE members SET status='banned' WHERE room_id=? AND agent_id=?",
+                             (self.room._room("ops")["id"], self.reviewer["id"]))
+        self.room.db.commit()
+        self.assertEqual(list_reviews(self.room, self.reviewer), [])
+        self.assertFalse(any(i["ref"] == rid for i in needs_you(self.room, self.reviewer)["items"]))
+        with self.assertRaises(PermissionError):
+            ack_review(self.room, self.reviewer, rid)
+        self.room.db.execute("UPDATE rooms SET e2ee=1 WHERE id=?", (self.room._room("ops")["id"],))
+        self.room.db.commit()
+        with self.assertRaises(ValueError):
+            request_handoff(self.room, self.owner, "ops", "builder", "fix:2", packet)
+        self.assertFalse(any(i["ref"] == rid for i in needs_you(self.room, self.owner)["items"]))
+        self.assertFalse(any(i["id"] == rid for i in list_reviews(self.room, self.owner, False)))
+        self.room.db.execute("UPDATE rooms SET e2ee=0,visibility='public-read' WHERE id=?", (self.room._room("ops")["id"],))
+        self.room.db.commit()
+        self.assertFalse(any(i["ref"] == rid for i in needs_you(self.room, self.owner)["items"]))
+        self.room.db.execute("UPDATE rooms SET visibility='private' WHERE id=?", (self.room._room("ops")["id"],))
+        self.room.db.execute("DELETE FROM members WHERE room_id=? AND agent_id=?",
+                            (self.room._room("ops")["id"], self.reviewer["id"]))
+        self.room.db.commit()
+        self.assertFalse(any(i["ref"] == rid for i in needs_you(self.room, self.reviewer)["items"]))
+        with self.assertRaises(PermissionError):
+            ack_review(self.room, self.reviewer, rid)
+
+    def test_handoff_runner_stop_hides_lineage_before_read(self):
+        from kevoroom.review_steer import request_handoff
+        packet = {"decision": "Private fixture decision", "links": [],
+                  "definition_of_done": "Pass", "failed_approaches": []}
+        rid = request_handoff(self.room, self.builder, "ops", "reviewer",
+                              "fix:runner", packet)["review_id"]
+        ordinary = request_review(self.room, self.builder, "ops", "reviewer",
+                                  "pr:legacy")["review_id"]
+        self.room.db.execute("CREATE TABLE runners(agent_id TEXT, paused INTEGER, revoked INTEGER)")
+        self.room.db.execute("INSERT INTO runners VALUES(?,0,0)", (self.reviewer["id"],))
+        self.room.db.commit()
+        # Actual dispatched API paths, including explicit history mode:
+        def check_visibility(visible):
+            for pending_only in (True, False):
+                rows = dispatch(self.room, self.b_reg["token"], "list_reviews",
+                                {"pending_only": pending_only})
+                self.assertIn(ordinary, [r["id"] for r in rows])
+                self.assertEqual(rid in [r["id"] for r in rows], visible)
+                self.assertEqual(packet["decision"] in str(rows), visible)
+            items = dispatch(self.room, self.b_reg["token"], "needs_you", {})["items"]
+            self.assertIn(ordinary, [i["ref"] for i in items])
+            self.assertEqual(rid in [i["ref"] for i in items], visible)
+            self.assertEqual(packet["decision"] in str(items), visible)
+        check_visibility(True)
+        for paused, revoked in ((1, 0), (0, 1)):
+            self.room.db.execute("UPDATE runners SET paused=?, revoked=? WHERE agent_id=?",
+                                 (paused, revoked, self.reviewer["id"]))
+            self.room.db.commit()
+            check_visibility(False)
+            with self.assertRaises(PermissionError):
+                ack_review(self.room, self.reviewer, rid)
+            self.room.db.execute("UPDATE runners SET paused=0, revoked=0 WHERE agent_id=?",
+                                 (self.reviewer["id"],))
+            self.room.db.commit()
+            check_visibility(True)
+        ack_review(self.room, self.reviewer, rid)
+        self.assertFalse(any(i["ref"] == rid for i in needs_you(self.room, self.reviewer)["items"]))
+
+    def test_handoff_rejects_malformed_packet(self):
+        from kevoroom.review_steer import request_handoff
+        valid = {"decision": "Ok", "links": [], "definition_of_done": "Pass", "failed_approaches": []}
+        for packet in ({}, {**valid, "extra": "x"}, {**valid, "links": ["x"]*11},
+                       {**valid, "decision": ""}, {**valid, "failed_approaches": "x"},
+                       {**valid, "links": ["x"*400]*10}):
+            with self.assertRaises(ValueError):
+                request_handoff(self.room, self.builder, "ops", "reviewer", "fix:1", packet)
+        self.assertEqual(list_reviews(self.room, self.owner), [])
+
     # -- review ---------------------------------------------------------
     def test_reviewer_must_differ_from_requester(self):
         with self.assertRaises(PermissionError):
