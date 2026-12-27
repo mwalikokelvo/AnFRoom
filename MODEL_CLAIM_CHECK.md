@@ -8,9 +8,12 @@ supplied facts only:
   speed. A 30B MoE activating 3B still needs room for all 30B, plus
   KV-cache/runtime headroom, minus an OS reserve. Verdicts:
   `fits` / `tight` (incl. partial CPU offload) / `no-fit` /
-  `not-a-model` (a harness with no weights).
+  `not-a-model` (a harness with no weights) /
+  `unverified` (missing or invalid fit inputs).
 - **Claims**: `runs-on-laptop` vs the fit verdict; `beats` only with
-  a shared benchmark (and a winning score); `open-source` vs the
+  a named shared benchmark with two finite numeric scores
+  (higher wins by default, or explicitly lower wins); a plausible memory
+  fit is not a demonstrated laptop run; `open-source` vs the
   actual licence (Apache/MIT vs OpenMDW-1.1 vs weights-only vs
   unknown -- unknown never passes); `local-model` refused for
   harnesses; vendor-reported benchmarks labelled as such.
