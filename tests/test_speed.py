@@ -20,16 +20,21 @@ from kevoroom.server import STATIC, _static, make_handler
 # raw / 53,115 gzipped; raw budget raised to 205,000, gzip
 # budget -- the actual cold-load cost -- still unchanged.
 SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
-RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
+# Dec 27 idea-rescue panels: shell measured 204,205 raw / 55,037
+# gzipped; gzip budget raised 100 bytes for the two headings only,
+# the panels themselves ride the deferred budget below.
+RAW_BUDGET, GZIP_BUDGET = 205_000, 55_100
 # Deferred scripts still cost cold-load bytes (and ride the SW
 # cache), so they are accounted explicitly instead of hiding
 # outside the shell budget. All deferred scripts measured Dec 27
 # (functioning-honesty round): intake + workflow-files +
 # listing-pack + portable + partner-runs = 46,565 raw / 15,460
 # gzipped. The shell budget above was NOT raised for them.
+# Dec 27 idea-rescue: decisions.js (decision board + launchpad)
+# measured 7,110 raw; deferred budgets raised by that slice only.
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
-            "portable.js", "partner-runs.js")
-DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
+            "portable.js", "partner-runs.js", "decisions.js")
+DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 55_500, 18_500
 
 
 class SpeedTest(unittest.TestCase):
