@@ -235,9 +235,13 @@
       </div>
       <p id="replay-meta" class="live-state" aria-live="polite">Sign in to replay a run.</p>
     </div>
+    <p class="meta">Mission/session events record themselves;
+    capture is manual, other work is not auto-recorded yet.</p>
+    <label for="replay-picker">Recording</label>
+    <select id="replay-picker"></select>
     <div class="row">
-      <button id="replay-capture" type="button" class="secondary">Capture room snapshot</button>
-      <button id="replay-incident" type="button" class="secondary">Incident preset</button>
+      <button id="replay-capture" type="button" class="secondary">Capture snapshot</button>
+      <button id="replay-incident" type="button" class="secondary">Incident</button>
       <label for="replay-timeline">Timeline</label>
       <select id="replay-timeline">
         <option value="seq">Event sequence</option>
@@ -250,14 +254,20 @@
     <div id="replay-latest"></div>
     <div id="replay-notes"></div>
     <div class="row">
-      <input id="replay-note-text" type="text" autocomplete="off" placeholder="Reviewer note at cursor">
+      <input id="replay-note-text" type="text" autocomplete="off" placeholder="Note at cursor">
       <select id="replay-note-verdict" aria-label="Reviewer verdict">
         <option value="note">note</option><option value="pass">pass</option><option value="flag">flag</option>
       </select>
-      <button id="replay-note-add" type="button" class="secondary">Add reviewer note</button>
+      <button id="replay-note-add" type="button" class="secondary">Add note</button>
       <button id="replay-blueprint" type="button" class="secondary">Shareable blueprint</button>
+      <button id="replay-apply-blueprint" type="button" class="secondary">Apply blueprint</button>
     </div>
     <pre id="replay-blueprint-out" class="meta" hidden></pre>
+  </section>
+
+  <section aria-labelledby="partner-runs-h" class="work-panel">
+    <h2 id="partner-runs-h">Partner runs</h2>
+    <div id="partner-runs-app"></div>
   </section>
 
   <div class="panel-grid">
@@ -663,5 +673,6 @@
 <script src="/intake.js" defer></script>
 <script src="/listing-pack.js" defer></script>
 <script src="/portable.js" defer></script>
+<script src="/partner-runs.js" defer></script>
 </body>
 </html>
