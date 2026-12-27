@@ -218,14 +218,27 @@ def build_draft(spec):
     if draft["demo_url"] and not draft["demo_url"].startswith(
             ("https://", "http://")):
         raise ValueError("demo_url must start with http:// or https://")
-    if draft["revenue_verified"] and not any(
-            m["source"] == "provider_verified" and any(
-                word in m["label"].lower()
-                for word in ("revenue", "mrr", "sales"))
-            for m in draft["metrics"]):
-        raise ValueError("revenue_verified needs a provider_verified revenue/MRR "
-                         "metric naming the provider; numbers are never "
-                         "upgraded on a checkbox")
+    if draft["revenue_verified"]:
+        # The verified metric must be the same number being valued:
+        # a labelled $1 metric never verifies a claimed $1000/month.
+        def _amount(value):
+            cleaned = re.sub(r"[^0-9.]", "", value)
+            try:
+                return float(cleaned) if cleaned else None
+            except ValueError:
+                return None
+        rev = draft["monthly_revenue"]
+        if rev is None or not any(
+                m["source"] == "provider_verified" and any(
+                    word in m["label"].lower()
+                    for word in ("revenue", "mrr", "sales"))
+                and _amount(m["value"]) == rev
+                for m in draft["metrics"]):
+            raise ValueError(
+                "revenue_verified needs a provider_verified revenue/MRR "
+                "metric naming the provider with the same value as "
+                "monthly_revenue; numbers are never upgraded on a "
+                "checkbox or a mismatched metric")
     checks = {
         "one_line_pitch": bool(draft["pitch"]),
         "says_what_works": bool(draft["works"]),

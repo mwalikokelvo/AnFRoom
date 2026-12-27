@@ -84,6 +84,8 @@ function clearDashboard() {
   generation += 1;
   $("update-dialog")?.remove();
   ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup", "retention-out", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect"].forEach((id) => $(id).replaceChildren());
+  "lp-intent lp-name lp-pitch lp-desc lp-works lp-notworks lp-transfers lp-stack lp-handover lp-shots lp-demo lp-metric-label lp-metric-value lp-metric-source lp-metric-provider lp-metric-asof lp-revenue lp-revmonths lp-age lp-markdown".split(" ").forEach((id) => { const n = $(id); if (n) n.value = ""; });
+  $("lp-result")?.replaceChildren(); if ($("lp-copy")) $("lp-copy").disabled = true;
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
@@ -2518,53 +2520,4 @@ async function runDoctor() {
 document.addEventListener("DOMContentLoaded", () => {
   const b = $("doctor-run");
   if (b) b.addEventListener("click", runDoctor);
-});
-
-// Project pack: local listing draft wired to listing_draft (Dec 27).
-// Renders with textContent only; nothing posts/prices/signs up.
-function lpLines(id){return $(id).value.split("\n").map(v=>v.trim()).filter(Boolean);}
-function lpNum(id){const v=$(id).value.trim();return v===""?undefined:Number(v);}
-async function buildListingPack(){
-  const spec={intent:$("lp-intent").value,name:$("lp-name").value.trim(),
-    pitch:$("lp-pitch").value.trim(),description:$("lp-desc").value.trim(),
-    works:lpLines("lp-works"),does_not_work:lpLines("lp-notworks"),
-    transfers:lpLines("lp-transfers"),stack:lpLines("lp-stack"),
-    handover:lpLines("lp-handover"),screenshots:lpLines("lp-shots"),
-    demo_url:$("lp-demo").value.trim()||undefined,
-    monthly_revenue:lpNum("lp-revenue"),revenue_months:lpNum("lp-revmonths"),
-    age_months:lpNum("lp-age")};
-  const ml=$("lp-metric-label").value.trim();
-  if(ml){const m={label:ml,value:$("lp-metric-value").value.trim(),
-    source:$("lp-metric-source").value,as_of:$("lp-metric-asof").value};
-    if(m.source==="provider_verified"){m.provider=$("lp-metric-provider").value.trim();
-      if(/revenue|mrr|sales/i.test(ml))spec.revenue_verified=true;}
-    spec.metrics=[m];}
-  const box=$("lp-result"); box.replaceChildren();
-  try{
-    const d=await api("listing_draft",{spec});
-    const r=d.readiness||{};
-    box.append(el("p",r.ready?"Ready: every honesty check passes.":
-      "Still missing: "+(r.missing||[]).join(", ").replaceAll("_"," ")+"."));
-    (d.marketplaces||[]).forEach(v=>{
-      box.append(el("p",v.venue+" ("+v.source+"): "+
-        (v.fits_now?"fits now":"missing "+v.missing.join(", "))+
-        " \u00b7 list: "+v.listing_cost+" \u00b7 sale fee: "+v.sale_fee,"meta"));
-      (v.warnings||[]).forEach(w=>box.append(el("p","Warning: "+w,"meta")));
-    });
-    ((d.valuation||{}).methods||[]).forEach(m=>box.append(el("p",
-      "Valuation method \u2014 "+m.method+": "+m.basis+
-      (m.range?" \u2192 "+m.range[0]+"-"+m.range[1]:" (no range)")+". "+m.note,"meta")));
-    (d.screenshot_shot_list||[]).forEach(sh=>box.append(el("p",
-      "Shot: "+sh.shot+" ("+sh.size+") \u2014 "+sh.shows,"meta")));
-    $("lp-markdown").value=d.markdown||"";
-    $("lp-copy").disabled=!d.markdown;
-    setStatus("Project pack built locally. Nothing was posted or priced.");
-  }catch(e){box.append(el("p",e.message));setStatus(e.message);}
-}
-document.addEventListener("DOMContentLoaded",()=>{
-  const b=$("lp-build"); if(b)b.addEventListener("click",buildListingPack);
-  const c=$("lp-copy"); if(c)c.addEventListener("click",async()=>{
-    try{await navigator.clipboard.writeText($("lp-markdown").value);
-      setStatus("Markdown pack copied.");}
-    catch(e){$("lp-markdown").select();setStatus("Select and copy the Markdown pack.");}});
 });

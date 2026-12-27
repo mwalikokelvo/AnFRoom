@@ -64,6 +64,14 @@ class ListingPackTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_draft(spec)
 
+    def test_mismatched_verified_metric_does_not_verify_revenue(self):
+        spec = {**FULL, "monthly_revenue": 1000, "revenue_verified": True,
+                "metrics": [{"label": "MRR", "value": "$1",
+                             "source": "provider_verified",
+                             "provider": "Stripe", "as_of": "2026-12-26"}]}
+        with self.assertRaises(ValueError):
+            build_draft(spec)
+
     def test_secret_and_bad_intent_rejected(self):
         secretish = "key " + "sk" + "-" + "abcdefghij"
         with self.assertRaises(ValueError):
@@ -171,13 +179,19 @@ class ListingPackTests(unittest.TestCase):
             page = fh.read()
         with open(os.path.join(here, "kevoroom/static/app.js")) as fh:
             js = fh.read()
+        with open(os.path.join(here,
+                               "kevoroom/static/listing-pack.js")) as fh:
+            pack = fh.read()
+        self.assertIn("/listing-pack.js", page)
         for marker in ('id="listing-h"', 'id="lp-build"', 'id="lp-copy"',
                        'id="lp-markdown"', "Nothing is"):
             self.assertIn(marker.replace("\\n", "\n"), page)
         self.assertIn('"listing-h"', js)  # in the More group list
-        self.assertIn('api("listing_draft",{spec})', js)
-        self.assertIn("buildListingPack", js)
-        snippet = js[js.index("buildListingPack"):]
+        self.assertIn('api("listing_draft",{spec})', pack)
+        self.assertIn("buildListingPack", pack)
+        self.assertIn("gen!==generation", pack)  # Forget fences late results
+        self.assertIn('"lp-markdown"', js)  # clearDashboard clears the pack
+        snippet = pack[pack.index("buildListingPack"):]
         self.assertNotIn("innerHTML", snippet)
 
 
