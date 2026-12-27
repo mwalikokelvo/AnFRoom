@@ -1,15 +1,25 @@
-"""Packaging launcher: data dir + free-port logic (no server start)."""
+"""Packaged startup tests: fake server and filesystem, no live sockets."""
 import importlib.util
-import socket
-import sys
+import threading
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
+from unittest.mock import patch, Mock
+
+from kevoroom import server
 
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = importlib.util.spec_from_file_location(
-    "kr_launcher", ROOT / "packaging" / "launcher.py")
-launcher = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(launcher)
+
+
+def load(name, rel):
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+launcher = load("kr_launcher", "packaging/launcher.py")
+roomhost = load("kr_roomhost", "packaging/android/app/src/main/python/roomhost.py")
 
 
 class LauncherTest(unittest.TestCase):
@@ -18,17 +28,141 @@ class LauncherTest(unittest.TestCase):
         self.assertIn("kevoroom", str(folder).lower())
         self.assertTrue(folder.is_absolute())
 
-    def test_free_port_skips_taken_port(self):
-        with socket.socket() as taken:
-            taken.bind(("127.0.0.1", 0))
-            taken.listen(1)
-            port = taken.getsockname()[1]
-            chosen = launcher.free_port(port)
-            self.assertNotEqual(chosen, port)
-            self.assertGreater(chosen, port)
-
     def test_version_flag(self):
         self.assertEqual(launcher.main(["--version"]), 0)
+
+    def test_server_notifies_only_actual_server_address(self):
+        mock_server = Mock()
+        mock_server.__enter__ = Mock(return_value=mock_server)
+        mock_server.__exit__ = Mock(return_value=False)
+        mock_server.server_address = ("127.0.0.1", 34567)
+        bound = Mock()
+        with patch.object(server, "Room"), patch.object(server, "make_handler"), \
+             patch.object(server, "BoundedThreadingHTTPServer", return_value=mock_server) as create, \
+             patch.dict(server.os.environ, {"KEVOROOM_AUTOMATION_TICK_SECONDS": ""}):
+            server.serve("synthetic", port=0, on_bound=bound)
+        self.assertEqual(create.call_args.args[0], ("127.0.0.1", 0))
+        bound.assert_called_once_with(("127.0.0.1", 34567))
+        mock_server.serve_forever.assert_called_once()
+
+    def test_owned_bind_failure_and_timeout_never_open(self):
+        with patch.object(server, "serve", side_effect=OSError("occupied")):
+            with self.assertRaisesRegex(RuntimeError, "failed to bind"):
+                server.start_bound_host("synthetic", 8765)
+        release, finished = threading.Event(), threading.Event()
+        refused = []
+        def delayed(**kwargs):
+            release.wait()
+            try:
+                kwargs["on_bound"](("127.0.0.1", 8765))
+            except RuntimeError as exc:
+                refused.append(str(exc))
+            finally:
+                finished.set()
+        with patch.object(server, "serve", side_effect=delayed):
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                server.start_bound_host("synthetic", 8765, timeout=0)
+            release.set()
+            self.assertTrue(finished.wait(2))
+        self.assertEqual(refused, ["room startup was abandoned"])
+
+    def test_owned_success_waits_for_bound_callback(self):
+        release = threading.Event()
+        def fake_serve(**kwargs):
+            kwargs["on_bound"](("127.0.0.1", 4567))
+            release.wait()
+        with patch.object(server, "serve", side_effect=fake_serve):
+            thread, url = server.start_bound_host("synthetic", 8765)
+            try:
+                self.assertTrue(thread.is_alive())
+                self.assertEqual(url, "http://127.0.0.1:4567/")
+            finally:
+                release.set()
+                thread.join(2)
+        self.assertFalse(thread.is_alive())
+
+    def test_publication_wins_race_after_wait_timeout(self):
+        release = threading.Event()
+        actual_event = threading.Event()
+        class RacedEvent:
+            def set(self):
+                actual_event.set()
+            def wait(self, timeout):
+                # Simulate a timeout result followed by publication before
+                # the caller enters the decision lock.
+                if not actual_event.wait(2):
+                    raise AssertionError("bound callback did not publish")
+                return False
+        fake_threading = SimpleNamespace(
+            Event=RacedEvent, Lock=threading.Lock, Thread=threading.Thread)
+        def fake_serve(**kwargs):
+            kwargs["on_bound"](("127.0.0.1", 4567))
+            release.wait()
+        with patch.object(server, "threading", fake_threading), \
+             patch.object(server, "serve", side_effect=fake_serve):
+            thread, url = server.start_bound_host("synthetic", 8765, timeout=0)
+            try:
+                self.assertEqual(url, "http://127.0.0.1:4567/")
+                self.assertTrue(thread.is_alive())
+            finally:
+                release.set()
+                thread.join(2)
+
+    def test_abandoned_bind_does_not_start_scheduler_or_serve(self):
+        fake = Mock()
+        fake.__enter__ = Mock(return_value=fake)
+        fake.__exit__ = Mock(return_value=False)
+        fake.server_address = ("127.0.0.1", 8765)
+        refused = Mock(side_effect=RuntimeError("room startup was abandoned"))
+        with patch.object(server, "Room"), patch.object(server, "make_handler"), \
+             patch.object(server, "BoundedThreadingHTTPServer", return_value=fake), \
+             patch.object(server, "start_scheduler") as scheduler, \
+             patch.dict(server.os.environ, {"KEVOROOM_AUTOMATION_TICK_SECONDS": "60"}):
+            with self.assertRaisesRegex(RuntimeError, "abandoned"):
+                server.serve("synthetic", port=8765, on_bound=refused)
+            scheduler.assert_not_called()
+            fake.serve_forever.assert_not_called()
+            fake.__exit__.assert_called_once()
+
+    def test_desktop_opens_owned_returned_url_only(self):
+        thread = Mock()
+        thread.is_alive.return_value = False
+        with patch.object(launcher.Path, "mkdir"), \
+             patch.object(server, "start_bound_host", return_value=(thread, "http://127.0.0.1:4567/")), \
+             patch.object(launcher.webbrowser, "open") as opened:
+            self.assertEqual(launcher.main(["--data-dir", "synthetic"]), 0)
+            opened.assert_called_once_with("http://127.0.0.1:4567/")
+        with patch.object(launcher.Path, "mkdir"), \
+             patch.object(server, "start_bound_host", side_effect=RuntimeError("occupied")), \
+             patch.object(launcher.webbrowser, "open") as opened:
+            self.assertEqual(launcher.main(["--data-dir", "synthetic"]), 1)
+            opened.assert_not_called()
+
+    def test_android_repeat_and_failed_restart(self):
+        thread = Mock()
+        thread.is_alive.return_value = True
+        roomhost._thread, roomhost._url = None, None
+        with patch.object(roomhost.os, "makedirs"), \
+             patch.object(server, "start_bound_host", return_value=(thread, "http://127.0.0.1:8765/")) as start:
+            self.assertEqual(roomhost.start("synthetic"), "http://127.0.0.1:8765/")
+            self.assertEqual(roomhost.start("synthetic"), "http://127.0.0.1:8765/")
+            start.assert_called_once()
+        thread.is_alive.return_value = False
+        with patch.object(roomhost.os, "makedirs"), \
+             patch.object(server, "start_bound_host", side_effect=RuntimeError("occupied")):
+            with self.assertRaisesRegex(RuntimeError, "occupied"):
+                roomhost.start("synthetic")
+        self.assertIsNone(roomhost._url)
+        self.assertIsNone(roomhost._thread)
+
+    def test_java_uses_returned_url_not_health(self):
+        java = (ROOT / "packaging/android/app/src/main/java/app/kevoroom/MainActivity.java").read_text()
+        self.assertNotIn("waitHealthy", java)
+        self.assertNotIn("/health", java)
+        self.assertNotIn('showWeb("http://127.0.0.1:8765/")', java)
+        self.assertIn("showWeb(boundUrl)", java)
+        self.assertIn("isBoundLocalUrl(localUrl)", java)
+        self.assertIn("generation != localGeneration", java)
 
 
 if __name__ == "__main__":

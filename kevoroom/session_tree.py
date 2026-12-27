@@ -35,6 +35,7 @@ whole, never half-read.
 import copy
 import hashlib
 import json
+from types import MappingProxyType
 
 SCHEMA = "kevoroom.session_tree/1"
 KINDS = ("message", "tool", "compaction")
@@ -64,25 +65,38 @@ def _check_meta(meta):
 
 
 class Node:
-    """One immutable entry in a session tree."""
+    """One immutable entry in a session tree.
+
+    Frozen after construction and ``meta`` is a read-only view: a
+    receipt over a path must not change because a caller kept a node
+    reference and rewrote it (append-only means append-only).
+    """
 
     __slots__ = ("id", "parent_id", "kind", "role", "text", "provider",
-                 "meta")
+                 "meta", "_frozen")
 
     def __init__(self, node_id, parent_id, kind, role, text, provider,
                  meta):
+        object.__setattr__(self, "_frozen", False)
         self.id = node_id
         self.parent_id = parent_id
         self.kind = kind
         self.role = role
         self.text = text
         self.provider = provider
-        self.meta = meta
+        self.meta = MappingProxyType(copy.deepcopy(meta or {}))
+        object.__setattr__(self, "_frozen", True)
+
+    def __setattr__(self, name, value):
+        if getattr(self, "_frozen", False):
+            raise AttributeError("session nodes are immutable")
+        object.__setattr__(self, name, value)
 
     def to_dict(self):
         return {"id": self.id, "parent_id": self.parent_id,
                 "kind": self.kind, "role": self.role, "text": self.text,
-                "provider": self.provider, "meta": copy.deepcopy(self.meta)}
+                "provider": self.provider,
+                "meta": copy.deepcopy(dict(self.meta))}
 
 
 class SessionTree:
@@ -124,8 +138,10 @@ class SessionTree:
             raise ValueError("unknown kind: %r" % (kind,))
         if role not in ROLES:
             raise ValueError("unknown role: %r" % (role,))
-        if provider is not None and not isinstance(provider, str):
-            raise ValueError("provider must be a string or None")
+        if provider is not None and (not isinstance(provider, str)
+                                     or not provider.strip()
+                                     or len(provider) > 80):
+            raise ValueError("provider must be a short string or None")
         node = Node(self._next_id(), parent_id, kind, role,
                     _check_text(text), provider, _check_meta(meta))
         self._nodes[node.id] = node
@@ -272,10 +288,17 @@ class InputQueue:
         self._steers = []
         self._follow_ups = []
 
+    MAX_PENDING = 100
+
     def steer(self, text):
+        if len(self._steers) >= self.MAX_PENDING:
+            raise ValueError("steer queue is full (%d)" % self.MAX_PENDING)
         self._steers.append(_check_text(text))
 
     def follow_up(self, text):
+        if len(self._follow_ups) >= self.MAX_PENDING:
+            raise ValueError(
+                "follow-up queue is full (%d)" % self.MAX_PENDING)
         self._follow_ups.append(_check_text(text))
 
     def take_steers(self):
@@ -284,6 +307,16 @@ class InputQueue:
 
     def take_follow_up(self):
         return self._follow_ups.pop(0) if self._follow_ups else None
+
+    @classmethod
+    def restore(cls, steers, follow_ups):
+        """Rebuild a persisted queue, bounds and text re-validated."""
+        queue = cls()
+        for text in steers or []:
+            queue.steer(text)
+        for text in follow_ups or []:
+            queue.follow_up(text)
+        return queue
 
     def pending(self):
         return {"steers": list(self._steers),
@@ -319,8 +352,9 @@ def run_session(tree, head_id, provider, queue=None, max_turns=8):
     records its name. Events are returned in order so a caller can
     stream or store the loop's own account of itself.
     """
-    if not isinstance(max_turns, int) or max_turns < 1:
-        raise ValueError("max_turns must be a positive int")
+    if isinstance(max_turns, bool) or not isinstance(max_turns, int) \
+            or max_turns < 1 or max_turns > 1000:
+        raise ValueError("max_turns must be an int between 1 and 1000")
     queue = queue if queue is not None else InputQueue()
     events = []
     head = tree.get(head_id).id
