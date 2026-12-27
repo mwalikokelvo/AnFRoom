@@ -15,9 +15,12 @@ from kevoroom.server import STATIC, _static, make_handler
 # compaction pass) measured 181,928 raw / 48,831 gzipped; raw
 # budget raised to 190,000 with the gzip budget -- the actual
 # cold-load cost -- unchanged. Budget leaves room to build, not
-# room to quietly double.
+# room to quietly double. Dec 26 full revisit landed replay,
+# room-doctor, retention, reel and ack panels: measured 197,257
+# raw / 53,115 gzipped; raw budget raised to 205,000, gzip
+# budget -- the actual cold-load cost -- still unchanged.
 SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
-RAW_BUDGET, GZIP_BUDGET = 190_000, 55_000
+RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 
 
 class SpeedTest(unittest.TestCase):
