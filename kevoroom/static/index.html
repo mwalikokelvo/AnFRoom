@@ -546,62 +546,8 @@
 
 <section aria-labelledby="listing-h">
 <h2 id="listing-h">Project pack — honest listing draft</h2>
-<p>Local only: draft, readiness gaps, valuation <em>method</em>
-(never a price) and venue fit. Nothing is posted, priced, or signed
-up for here; posting stays your decision.</p>
-<label for="lp-intent">Intent</label>
-<select id="lp-intent">
-<option value="showcase">Showcase</option>
-<option value="co_founder">Find a co-founder</option>
-<option value="handover_note">Handover note</option>
-</select>
-<label for="lp-name">Project name</label>
-<input id="lp-name" type="text" maxlength="50" autocomplete="off">
-<label for="lp-pitch">One-line pitch</label>
-<input id="lp-pitch" type="text" maxlength="80" autocomplete="off">
-<label for="lp-desc">Description</label>
-<textarea id="lp-desc" rows="3"></textarea>
-<label for="lp-works">What works (one per line)</label>
-<textarea id="lp-works" rows="2"></textarea>
-<label for="lp-notworks">What does not work yet (one per line)</label>
-<textarea id="lp-notworks" rows="2"></textarea>
-<label for="lp-transfers">What transfers (one per line)</label>
-<textarea id="lp-transfers" rows="2"></textarea>
-<label for="lp-stack">Stack (one per line)</label>
-<textarea id="lp-stack" rows="2"></textarea>
-<label for="lp-handover">Handover notes (one per line)</label>
-<textarea id="lp-handover" rows="2"></textarea>
-<label for="lp-shots">Screenshots (one per line)</label>
-<textarea id="lp-shots" rows="2"></textarea>
-<label for="lp-demo">Demo link (optional)</label>
-<input id="lp-demo" type="url" autocomplete="off" placeholder="https://">
-<label for="lp-metric-label">One labelled number (optional): label</label>
-<input id="lp-metric-label" type="text" autocomplete="off">
-<label for="lp-metric-value">Value</label>
-<input id="lp-metric-value" type="text" autocomplete="off">
-<label for="lp-metric-source">Source</label>
-<select id="lp-metric-source">
-<option value="self_reported">Self-reported</option>
-<option value="local_count">Local count</option>
-<option value="provider_verified">Provider-verified (your attribution; unchecked here)</option>
-</select>
-<label for="lp-metric-provider">Provider (if provider-verified)</label>
-<input id="lp-metric-provider" type="text" autocomplete="off">
-<label for="lp-metric-asof">As of (YYYY-MM-DD)</label>
-<input id="lp-metric-asof" type="date">
-<label for="lp-revenue">Monthly revenue (fit/method only)</label>
-<input id="lp-revenue" type="number" min="0" step="any">
-<label for="lp-revmonths">Revenue history (months)</label>
-<input id="lp-revmonths" type="number" min="0" step="any">
-<label for="lp-age">Age (months)</label>
-<input id="lp-age" type="number" min="0" step="any">
-<div class="row">
-<button id="lp-build" type="button">Build project pack</button>
-<button id="lp-copy" type="button" class="secondary" disabled>Copy Markdown pack</button>
-</div>
-<div id="lp-result" aria-live="polite"></div>
-<label for="lp-markdown">Markdown pack (draft only)</label>
-<textarea id="lp-markdown" rows="10" readonly></textarea>
+<div id="lp-form"></div>
+<noscript><p>Project pack needs JavaScript; nothing is posted or priced here.</p></noscript>
 </section>
 
   <section aria-labelledby="moderation-h">

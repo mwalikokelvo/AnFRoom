@@ -84,7 +84,7 @@ function clearDashboard() {
   generation += 1;
   $("update-dialog")?.remove();
   ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup", "retention-out", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect"].forEach((id) => $(id).replaceChildren());
-  "lp-intent lp-name lp-pitch lp-desc lp-works lp-notworks lp-transfers lp-stack lp-handover lp-shots lp-demo lp-metric-label lp-metric-value lp-metric-source lp-metric-provider lp-metric-asof lp-revenue lp-revmonths lp-age lp-markdown".split(" ").forEach((id) => { const n = $(id); if (n) n.value = ""; });
+  document.querySelectorAll("[id^=lp-]").forEach((n) => { n.value = n.id === "lp-intent" ? "showcase" : n.id === "lp-metric-source" ? "self_reported" : ""; });
   $("lp-result")?.replaceChildren(); if ($("lp-copy")) $("lp-copy").disabled = true;
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
