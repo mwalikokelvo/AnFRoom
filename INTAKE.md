@@ -49,7 +49,7 @@ new dependency, parsed outside the room lock):
   the chunked upload) and CBZ page serving (`file_intake_page`,
   content type from the page's magic bytes). HTML-like originals
   download as octet-stream so they never render as same-origin
-  markup. Delete and boundary-flip purge remove originals too.
+  markup. Explicit authorized attachment deletion removes originals too.
 - Parked, refused by name: CBR, CB7, CHM, XPS/OXPS, LIT, PDB,
   legacy DOC, KFX, AZW4. DRM/KFX/encrypted variants of supported
   formats are refused, never bypassed (EPUB font obfuscation alone
@@ -85,13 +85,15 @@ Boundaries, honestly:
   generation and membership; any fence failure purges the session
   and its plaintext chunks immediately. Sessions belong to one
   member and expire in 1 h (expiry purges too).
-- Sealed decision: if a room flips to E2EE or public after files
-  were attached, its extracted plaintext, originals and in-flight
-  sessions are purged on the next intake touch of that room by
-  someone authorized for it (authorization runs before the purge:
-  an outsider's touch only refuses and deletes nothing; every
-  intake route refuses first, so the rows are unreadable in
-  between).
+- If a room flips to E2EE or public, an authorized intake touch
+  discards only temporary upload sessions and chunks. Every intake
+  access to committed attachments refuses while the boundary is
+  protected; extracted text and originals are retained, not deleted
+  on access or converted to encrypted storage. They are available
+  only if the room is again eligible for private, non-encrypted
+  intake and the member is authorized. An outsider's touch refuses
+  without cleaning up another member's staging. Committed attachment
+  removal remains an explicit authorized action.
 - Scanned PDFs with no text layer fail honestly (no OCR here).
   MOBI HUFF/CDIC compression is not readable yet and says so.
 - Duplicates (same SHA-256, same target) attach once; the same

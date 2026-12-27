@@ -474,7 +474,7 @@ body.contrast .ack-state-stale{color:#fff}
   .ack-table td{border-top:0;white-space:normal;padding:.15rem 0}
 }
 .ack-table td.ack-state{white-space:normal}
-/* Thumb targets >=48px, gap >=8px; glyph size unchanged. */
+/* Thumb test: >=48px, gap >=8px; glyph size unchanged. */
 button,.button-link,input,select,textarea{min-height:3rem}
 button.ghost,.rail button,.view-chip,.view-delete{min-height:3rem;min-width:3rem}
 .seat{min-height:3rem;min-width:3rem}

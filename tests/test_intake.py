@@ -312,16 +312,24 @@ class ReviewRegressions(unittest.TestCase):
         self.assertEqual(self.rows("intake_sessions"), 0)
         self.assertEqual(self.rows("intake_chunks"), 0)
 
-    def test_e2ee_flip_after_commit_purges_plaintext(self):
-        sid = upload(self.r, self.owner, "room", "ops", "a.txt",
-                     b"Committed then sealed body text.")
-        commit(self.r, self.owner, sid)
+    def test_e2ee_flip_after_commit_preserves_plaintext_but_refuses_read(self):
+        data = b"Committed then sealed body text."
+        sid = upload(self.r, self.owner, "room", "ops", "a.txt", data)
+        fid = commit(self.r, self.owner, sid)["file_id"]
         self.assertEqual(self.rows("intake_files"), 1)
         self.r.db.execute("UPDATE rooms SET e2ee=1 WHERE name='ops'")
         self.r.db.commit()
         with self.assertRaises(PermissionError):
             list_files(self.r, self.owner, "room", "ops")
-        self.assertEqual(self.rows("intake_files"), 0)
+        self.assertEqual(self.rows("intake_files"), 1)
+        self.assertEqual(self.rows("intake_originals"), 1)
+        with self.assertRaises(PermissionError):
+            get_file(self.r, self.owner, fid)
+        self.r.db.execute("UPDATE rooms SET e2ee=0 WHERE name='ops'")
+        self.r.db.commit()
+        self.assertIn(data.decode(), get_file(self.r, self.owner, fid)["text"])
+        self.assertEqual(base64.b64decode(download_original(
+            self.r, self.owner, fid)["data"]), data)
 
     # 2: RTF linear + parse outside room.lock
     def test_rtf_control_dense_is_linear(self):
@@ -992,31 +1000,147 @@ class Lane2bRegressions(unittest.TestCase):
                              intake_mod.MAX_PNG_TEXT)
         self.assertIn("B", r["metadata"]["description"])
 
-    def test_authorize_before_purge_outsider_preserves_member_purges(self):
-        _pv, out = self.attach("note.txt", b"Purge auth body text here.")
-        self.assertEqual(self.counts(), (1, 1))
-        self.r.db.execute(
-            "UPDATE rooms SET visibility='public-read' WHERE name='ops'")
-        self.r.db.commit()
-        with self.assertRaises(PermissionError):
-            list_files(self.r, self.outsider, "room", "ops")
-        self.assertEqual(self.counts(), (1, 1))  # outsider deleted nothing
-        with self.assertRaises(PermissionError):
-            list_files(self.r, self.owner, "room", "ops")
-        self.assertEqual(self.counts(), (0, 0))  # member touch purged
-        # Same for E2EE flip + original download.
-        self.r.db.execute(
-            "UPDATE rooms SET visibility='private' WHERE name='ops'")
-        self.r.db.commit()
-        _pv, out = self.attach("song.mp3", make_mp3())
-        self.r.db.execute("UPDATE rooms SET e2ee=1 WHERE name='ops'")
-        self.r.db.commit()
-        with self.assertRaises(PermissionError):
-            download_original(self.r, self.outsider, out["file_id"])
-        self.assertEqual(self.counts(), (1, 1))
-        with self.assertRaises(PermissionError):
-            download_original(self.r, self.owner, out["file_id"])
-        self.assertEqual(self.counts(), (0, 0))
+    def test_all_protected_intake_routes_preserve_committed_rows(self):
+        import tempfile
+        from unittest.mock import patch
+
+        data = b"Private committed body text here."
+        outsider_token = self.r.register_agent(
+            "another-outside", "builder", ["read", "post"])["token"]
+        task = self.r.create_task(self.owner, "ops", "Read", gate=GATE)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+                os.environ, {"KEVOROOM_WORKFLOWS_DIR": tmp}):
+            wf = dispatch(self.r, self.token, "workflow_start",
+                          {"room": "ops", "title": "Read documents",
+                           "outcome": "notes", "required": [],
+                           "provided": {}, "stages": None})
+            targets = [("room", "ops"), ("task", task["task_id"]),
+                       ("workflow", wf["workflow_id"])]
+            files = []
+            for kind, target in targets:
+                for filename, content in (("note.txt", data),
+                                          ("comic.cbz", make_cbz())):
+                    sid = upload(self.r, self.owner, kind, target,
+                                 filename, content)
+                    pv = preview(self.r, self.owner, sid)
+                    files.append((kind, target, filename, content,
+                                  commit(self.r, self.owner, sid,
+                                         pv["sha256"])["file_id"]))
+
+            def committed():
+                return tuple(tuple(tuple(row) for row in self.r.db.execute(
+                    f"SELECT * FROM {table} ORDER BY 1"))
+                    for table in ("intake_files", "intake_originals", "messages"))
+
+            before = committed()
+            self.assertEqual(self.counts(), (6, 6))
+            for e2ee, visibility in ((0, "public-read"), (1, "private")):
+                with self.subTest(e2ee=e2ee, visibility=visibility):
+                    # All staged uploads are uncommitted; authorized boundary
+                    # touch must still clear those plaintext chunks/cache.
+                    sessions = [upload(self.r, self.owner, kind, target,
+                                       "staged.txt", b"Uncommitted text.")
+                                for kind, target in targets]
+                    preview(self.r, self.owner, sessions[0])
+                    self.r.db.execute(
+                        "UPDATE rooms SET e2ee=?, visibility=? WHERE name='ops'",
+                        (e2ee, visibility))
+                    self.r.db.commit()
+                    with self.assertRaises(PermissionError):
+                        dispatch(self.r, outsider_token, "file_intake_get",
+                                 {"file_id": files[0][-1]})
+                    self.assertEqual(committed(), before)
+                    self.assertEqual(self.r.db.execute(
+                        "SELECT COUNT(*) FROM intake_sessions").fetchone()[0], 3)
+
+                    for kind, target, filename, content, fid in files:
+                        target_args = {"target_kind": kind, "target_id": target}
+                        routes = [
+                            ("file_intake_list", target_args),
+                            ("file_intake_get", {"file_id": fid}),
+                            ("file_intake_download", {"file_id": fid}),
+                            ("file_intake_delete", {"file_id": fid}),
+                            ("file_intake_begin", {**target_args,
+                             "filename": "new.txt", "size": 10})]
+                        if filename == "comic.cbz":
+                            routes.append(("file_intake_page",
+                                           {"file_id": fid, "page": 0}))
+                        for method, args in routes:
+                            with self.subTest(method=method, target=kind):
+                                with self.assertRaises(PermissionError):
+                                    dispatch(self.r, self.token, method, args)
+                                self.assertEqual(committed(), before)
+
+                    for table in ("intake_sessions", "intake_chunks"):
+                        self.assertEqual(self.r.db.execute(
+                            f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+                    self.assertFalse(any(key[0] in sessions
+                                         for key in intake_mod._PARSE_CACHE))
+                    self.r.db.execute(
+                        "UPDATE rooms SET e2ee=0, visibility='private' "
+                        "WHERE name='ops'")
+                    self.r.db.commit()
+                    for kind, target, filename, content, fid in files:
+                        self.assertEqual(len(list_files(
+                            self.r, self.owner, kind, target)), 2)
+                        if filename == "note.txt":
+                            self.assertIn(data.decode(), get_file(
+                                self.r, self.owner, fid)["text"])
+                        else:
+                            self.assertEqual(cbz_page(
+                                self.r, self.owner, fid, page=0)["content_type"],
+                                "image/png")
+                        self.assertEqual(base64.b64decode(download_original(
+                            self.r, self.owner, fid)["data"]), content)
+
+            # Explicit authorized deletion in an eligible room still removes
+            # only the named attachment; ordinary reads remain available.
+            fid = files[0][-1]
+            self.assertTrue(dispatch(self.r, self.token, "file_intake_delete",
+                                     {"file_id": fid})["ok"])
+            self.assertEqual(self.counts(), (5, 5))
+            with self.assertRaises(ValueError):
+                get_file(self.r, self.owner, fid)
+            self.assertEqual(base64.b64decode(download_original(
+                self.r, self.owner, files[1][-1])["data"]), files[1][-2])
+
+    def test_staged_fence_leaves_committed_attachment_intact(self):
+        data = b"Already committed, never silently erase this."
+        _, out = self.attach("keep.txt", data)
+        fid = out["file_id"]
+        for e2ee, visibility in ((0, "public-read"), (1, "private")):
+            for method in ("file_intake_chunk", "file_intake_preview",
+                           "file_intake_commit"):
+                with self.subTest(method=method, visibility=visibility):
+                    raw = b"Uncommitted synthetic text."
+                    sid = upload(self.r, self.owner, "room", "ops",
+                                 "staged.txt", raw)
+                    pv = preview(self.r, self.owner, sid)
+                    self.r.db.execute(
+                        "UPDATE rooms SET e2ee=?, visibility=? WHERE name='ops'",
+                        (e2ee, visibility))
+                    self.r.db.commit()
+                    args = {"session_id": sid}
+                    if method == "file_intake_chunk":
+                        args.update(idx=0, data=base64.b64encode(raw).decode())
+                    elif method == "file_intake_commit":
+                        args["sha256"] = pv["sha256"]
+                    with self.assertRaises(PermissionError):
+                        dispatch(self.r, self.token, method, args)
+                    self.assertEqual(self.counts(), (1, 1))
+                    for table in ("intake_sessions", "intake_chunks"):
+                        self.assertEqual(self.r.db.execute(
+                            f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0)
+                    self.assertFalse(any(key[0] == sid
+                                         for key in intake_mod._PARSE_CACHE))
+                    self.r.db.execute(
+                        "UPDATE rooms SET e2ee=0, visibility='private' "
+                        "WHERE name='ops'")
+                    self.r.db.commit()
+                    self.assertIn(data.decode(), get_file(
+                        self.r, self.owner, fid)["text"])
+                    self.assertEqual(base64.b64decode(download_original(
+                        self.r, self.owner, fid)["data"]), data)
 
     def test_fb2_zip_accepted(self):
         buf = io.BytesIO()
