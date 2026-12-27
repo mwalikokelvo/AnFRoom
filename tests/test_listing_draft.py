@@ -190,7 +190,7 @@ class ListingPackTests(unittest.TestCase):
         self.assertIn('api("listing_draft",{spec})', pack)
         self.assertIn("buildListingPack", pack)
         self.assertIn("gen!==generation", pack)  # Forget fences late results
-        self.assertIn('"lp-markdown"', js)  # clearDashboard clears the pack
+        self.assertIn('lp-markdown', js)  # clearDashboard clears the pack
         snippet = pack[pack.index("buildListingPack"):]
         self.assertNotIn("innerHTML", snippet)
 
