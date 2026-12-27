@@ -45,7 +45,8 @@ def _static(name):
     _STATIC_CACHE[name] = ((st.st_mtime_ns, st.st_size), out)
     return out
 
-TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_claim",
+TOOLS = ["whoami", "inbox", "needs_you", "request_review", "ack_review",
+         "close_review", "list_reviews", "send_steer", "list_steer", "ack_steer", "post", "claim_task", "heartbeat_claim", "release_claim",
          "complete_task", "verify_task", "request_decision", "decide", "presence",
          "adapter_templates", "register_adapter", "checkin", "stale_agents", "digest", "dashboard",
          "ask", "list_views", "save_view", "delete_view", "set_view_flags",
@@ -80,7 +81,7 @@ TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_cl
          "runner_revoke", "runner_attest_transport", "runner_claim", "runner_acquire_locks",
          "runner_release_locks", "runner_start_run", "runner_run_heartbeat",
          "runner_finish_run", "registry_add", "registry_list", "registry_update",
-         "harvest_check", "registry_audit", "add_rule", "list_rules",
+         "harvest_check", "registry_audit", "room_doctor", "add_rule", "list_rules",
          "optimizer_run", "optimizer_proposals", "optimizer_decide",
          "optimizer_audit",
          "pill_snapshot", "pill_listen", "pill_stop_listening", "pill_submit",
@@ -123,11 +124,16 @@ TOOLS = ["whoami", "inbox", "post", "claim_task", "heartbeat_claim", "release_cl
          "bots_rollback", "bots_diff", "bots_export", "bots_import",
          "bots_memory_propose", "bots_memory_promote", "bots_memory",
          "bots_trust_check", "bots_trust_confirm", "bots_missed_call", "bots_optout",
-         "bots_preapprove", "retention_preview", "decision_ask",
-         "decision_answer", "decision_withdraw", "decision_asks",
-         "review_record", "review_status", "review_resolve_escalation"]
+         "bots_preapprove", "retention_preview",
+         "replay_start", "replay_record", "replay_seal", "replay_list",
+         "replay_view", "replay_note", "replay_blueprint",
+         "replay_apply_blueprint", "replay_incident", "replay_capture",
+         "decision_ask", "decision_answer",
+         "decision_withdraw", "decision_asks", "review_record",
+         "review_status", "review_resolve_escalation"]
 
-E2EE_READ_METHODS = {"messages", "inbox", "list_devices", "room_key_wraps",
+E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
+                     "list_steer", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
@@ -175,6 +181,14 @@ def _dispatch(room, token, method, args):
         "post": lambda: room.post_message(actor, args["room"], args.get("body", ""), args.get("kind", "note"), args.get("envelope")),
         "messages": lambda: room.list_messages(actor, args["room"], args.get("limit", 50)),
         "inbox": lambda: room.inbox(actor),
+        "needs_you": lambda: __import__("kevoroom.attention", fromlist=["needs_you"]).needs_you(room, actor),
+        "request_review": lambda: __import__("kevoroom.review_steer", fromlist=["request_review"]).request_review(room, actor, args["room"], args["reviewer"], args["subject_ref"], args.get("title", ""), args.get("ack_timeout_seconds", 3600)),
+        "ack_review": lambda: __import__("kevoroom.review_steer", fromlist=["ack_review"]).ack_review(room, actor, args["review_id"]),
+        "close_review": lambda: __import__("kevoroom.review_steer", fromlist=["close_review"]).close_review(room, actor, args["review_id"], args["outcome"], args.get("note", "")),
+        "list_reviews": lambda: __import__("kevoroom.review_steer", fromlist=["list_reviews"]).list_reviews(room, actor, args.get("pending_only", True)),
+        "send_steer": lambda: __import__("kevoroom.review_steer", fromlist=["send_steer"]).send_steer(room, actor, args["room"], args["target"], args["session_ref"], args["mode"], args.get("body", "")),
+        "list_steer": lambda: __import__("kevoroom.review_steer", fromlist=["list_steer"]).list_steer(room, actor, args.get("pending_only", True)),
+        "ack_steer": lambda: __import__("kevoroom.review_steer", fromlist=["ack_steer"]).ack_steer(room, actor, args["steer_id"]),
         "create_task": lambda: room.create_task(actor, args["room"], args["title"], args.get("repo", ""), args.get("status", "Queued"), args.get("gate")),
         "attach_prompt_gate": lambda: room.attach_prompt_gate(actor, args["task_id"], args.get("gate")),
         "validate_prompt_gate": lambda: room.validate_prompt_gate(actor, args.get("gate")),
@@ -253,6 +267,16 @@ def _dispatch(room, token, method, args):
         "dashboard": lambda: room.dashboard(actor, args.get("day_start")),
         "retention_preview": lambda: __import__("kevoroom.retention_preview", fromlist=["preview"]).preview(room, actor, args.get("keep_days", 90), args.get("notice_days", 7), args.get("starts_at"), args.get("batch", 100)),
         "ask": lambda: room.ask(actor, args.get("query", "")),
+        "replay_start": lambda: __import__("kevoroom.replay", fromlist=["x"]).start_recording(room, actor, args["title"]),
+        "replay_record": lambda: __import__("kevoroom.replay", fromlist=["x"]).record_event(room, actor, args["recording_id"], args["entity_path"], args["state"], args.get("label", ""), args.get("detail", ""), args.get("wall_ms")),
+        "replay_seal": lambda: __import__("kevoroom.replay", fromlist=["x"]).seal_recording(room, actor, args["recording_id"]),
+        "replay_list": lambda: __import__("kevoroom.replay", fromlist=["x"]).list_recordings(room, actor),
+        "replay_view": lambda: __import__("kevoroom.replay", fromlist=["x"]).view(room, actor, args["recording_id"], args.get("timeline", "seq"), args.get("start"), args.get("end"), args.get("at"), args.get("prefix"), args.get("kinds")),
+        "replay_note": lambda: __import__("kevoroom.replay", fromlist=["x"]).add_note(room, actor, args["recording_id"], args["seq"], args["verdict"], args["text"]),
+        "replay_blueprint": lambda: __import__("kevoroom.replay", fromlist=["x"]).blueprint(room, actor, args.get("recording_id"), args.get("timeline", "seq"), args.get("preset")),
+        "replay_apply_blueprint": lambda: __import__("kevoroom.replay", fromlist=["x"]).apply_blueprint(room, actor, args["recording_id"], args["blueprint"]),
+        "replay_incident": lambda: __import__("kevoroom.replay", fromlist=["x"]).incident_view(room, actor, args["recording_id"]),
+        "replay_capture": lambda: __import__("kevoroom.replay", fromlist=["x"]).capture(room, actor, args.get("title", "Room snapshot")),
         "list_views": lambda: room.list_views(actor),
         "save_view": lambda: room.save_view(actor, args["name"], args.get("query", "")),
         "delete_view": lambda: room.delete_view(actor, args["view_id"]),
@@ -427,6 +451,11 @@ def _dispatch(room, token, method, args):
             actor, args.get("source", ""), args.get("candidates", [])),
         "registry_audit": lambda: room.registry_audit(
             actor, args.get("stale_days", 7)),
+        "room_doctor": lambda: room.room_doctor(
+            actor, args.get("skills"), args.get("tools_available"),
+            args.get("tools_used"), args.get("memory_items", 0),
+            args.get("chat_items", 0), args.get("last_export_days"),
+            args.get("roles")),
         "add_rule": lambda: room.add_rule(
             actor, args["rule"], args.get("source", "")),
         "list_rules": lambda: room.list_rules(actor),
