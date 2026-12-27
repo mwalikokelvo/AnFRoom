@@ -1,0 +1,196 @@
+name: Release build (apps)
+# Builds the downloadable apps only. Publishing a release stays a
+# user tap outside this repo (guard G05): no scripted publishing.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/release-build.yml"
+      - "kevoroom/**"
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  APP_VERSION: "0.2.0"
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Version must match the package
+        run: grep -q "__version__ = \"$APP_VERSION\"" kevoroom/__init__.py
+      - run: pip install pyinstaller==6.11.1 pillow==11.0.0
+          cryptography==44.0.0
+      - run: python packaging/make_icons.py icons
+      - name: Build portable binary
+        run: >
+          python -m PyInstaller --onefile --name KevoRoom
+          --icon icons/icon-256.png
+          --add-data "kevoroom/static:kevoroom/static"
+          --collect-submodules kevoroom
+          packaging/launcher.py
+      - name: Smoke test the built app
+        run: |
+          ./dist/KevoRoom --version
+          ./dist/KevoRoom --no-browser --port 18765 \
+            --data-dir "$RUNNER_TEMP/kr-data" &
+          echo $! > "$RUNNER_TEMP/kr.pid"
+          for i in $(seq 1 40); do
+            curl -fs http://127.0.0.1:18765/health && break
+            sleep 0.5
+          done
+          curl -fs http://127.0.0.1:18765/health
+          curl -fs http://127.0.0.1:18765/ | head -c 200
+          echo
+      - name: Screenshots (desktop + mobile viewport, harness)
+        run: |
+          google-chrome --headless=new --no-sandbox --disable-gpu \
+            --window-size=1280,800 --virtual-time-budget=5000 \
+            --screenshot=kevoroom-desktop.png http://127.0.0.1:18765/
+          google-chrome --headless=new --no-sandbox --disable-gpu \
+            --window-size=390,844 --virtual-time-budget=5000 \
+            --screenshot=kevoroom-mobile.png http://127.0.0.1:18765/
+          kill "$(cat "$RUNNER_TEMP/kr.pid")" || true
+          ls -la kevoroom-desktop.png kevoroom-mobile.png
+      - name: Package tar.gz portable + AppImage
+        run: |
+          mkdir -p pkg/KevoRoom-$APP_VERSION-linux
+          cp dist/KevoRoom pkg/KevoRoom-$APP_VERSION-linux/
+          cp packaging/README-PACKAGING.md \
+            pkg/KevoRoom-$APP_VERSION-linux/README.md
+          cp icons/icon-512.png pkg/KevoRoom-$APP_VERSION-linux/
+          tar -czf KevoRoom-$APP_VERSION-linux-x86_64.tar.gz -C pkg \
+            KevoRoom-$APP_VERSION-linux
+          mkdir -p AppDir/usr/bin
+          cp dist/KevoRoom AppDir/usr/bin/KevoRoom
+          cp icons/icon-512.png AppDir/kevoroom.png
+          printf '%s\n' '#!/bin/sh' \
+            'exec "$(dirname "$0")/usr/bin/KevoRoom" "$@"' > AppDir/AppRun
+          chmod +x AppDir/AppRun
+          printf '%s\n' '[Desktop Entry]' 'Name=Kevo Room' \
+            'Exec=KevoRoom' 'Icon=kevoroom' 'Type=Application' \
+            'Categories=Network;Chat;' > AppDir/kevoroom.desktop
+          curl -fsSL -o appimagetool \
+            https://github.com/AppImage/AppImageKit/releases/download/13/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run \
+            AppDir KevoRoom-$APP_VERSION-linux-x86_64.AppImage
+          ls -la KevoRoom-$APP_VERSION-linux-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-apps
+          path: |
+            KevoRoom-*-linux-x86_64.tar.gz
+            KevoRoom-*-linux-x86_64.AppImage
+            kevoroom-desktop.png
+            kevoroom-mobile.png
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Version must match the package
+        shell: bash
+        run: grep -q "__version__ = \"$APP_VERSION\"" kevoroom/__init__.py
+      - run: pip install pyinstaller==6.11.1 pillow==11.0.0
+          cryptography==44.0.0
+      - run: python packaging/make_icons.py icons
+      - name: Build portable exe
+        shell: bash
+        run: >
+          python -m PyInstaller --onefile --name KevoRoom
+          --icon icons/kevoroom.ico
+          --add-data "kevoroom/static;kevoroom/static"
+          --collect-submodules kevoroom
+          packaging/launcher.py
+      - name: Smoke test the built app
+        shell: pwsh
+        run: |
+          ./dist/KevoRoom.exe --version
+          $proc = Start-Process ./dist/KevoRoom.exe -PassThru `
+            -ArgumentList "--no-browser","--port","18765",`
+            "--data-dir","$env:RUNNER_TEMP\kr-data"
+          $ok = $false
+          foreach ($i in 1..40) {
+            try {
+              $r = Invoke-WebRequest http://127.0.0.1:18765/health `
+                -UseBasicParsing -TimeoutSec 2
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch { Start-Sleep -Milliseconds 500 }
+          }
+          Stop-Process -Id $proc.Id -Force
+          if (-not $ok) { throw "health check failed" }
+          Write-Host "health OK"
+      - name: Package zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item dist/KevoRoom.exe pkg/
+          Copy-Item packaging/README-PACKAGING.md pkg/README.md
+          Compress-Archive pkg/* `
+            "KevoRoom-$env:APP_VERSION-windows-x64.zip"
+          Copy-Item dist/KevoRoom.exe `
+            "KevoRoom-$env:APP_VERSION-windows-x64.exe"
+          Get-ChildItem KevoRoom-$env:APP_VERSION-windows-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-apps
+          path: |
+            KevoRoom-*-windows-x64.exe
+            KevoRoom-*-windows-x64.zip
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Version must match the package
+        run: grep -q "__version__ = \"$APP_VERSION\"" kevoroom/__init__.py
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-34" "build-tools;34.0.0" > /dev/null
+      - name: Signing key from secrets (self-signed, never in repo)
+        env:
+          KS_B64: ${{ secrets.KEVOROOM_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/kevoroom.jks"
+            echo "KEVOROOM_KEYSTORE_PATH=$RUNNER_TEMP/kevoroom.jks" \
+              >> "$GITHUB_ENV"
+            echo "release signing: self-signed key from secrets"
+          else
+            echo "release signing: DEBUG key fallback (label it)"
+          fi
+      - name: Build APK
+        working-directory: packaging/android
+        env:
+          KEVOROOM_KEYSTORE_PASS: ${{ secrets.KEVOROOM_KEYSTORE_PASS }}
+          KEVOROOM_KEY_ALIAS: ${{ secrets.KEVOROOM_KEY_ALIAS }}
+          KEVOROOM_KEY_PASS: ${{ secrets.KEVOROOM_KEY_PASS }}
+        run: |
+          curl -fsSL -o /tmp/gradle.zip \
+            https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          /tmp/gradle-8.7/bin/gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk \
+            "$GITHUB_WORKSPACE/KevoRoom-$APP_VERSION-android.apk"
+          ls -la "$GITHUB_WORKSPACE/KevoRoom-$APP_VERSION-android.apk"
+      - name: Verify APK signature + contents
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify \
+            --print-certs "KevoRoom-$APP_VERSION-android.apk"
+          unzip -l "KevoRoom-$APP_VERSION-android.apk" | head -n 40
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-app
+          path: KevoRoom-*-android.apk

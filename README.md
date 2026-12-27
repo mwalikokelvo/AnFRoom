@@ -25,6 +25,14 @@ Every install starts empty.**
   `/api/<method>`; stdlib-only Python + SQLite, zero dependencies
 
 
+## Download the apps
+
+Real downloadable apps are attached to each GitHub release:
+Android APK (on-device room host), Windows portable exe/zip, and
+Linux tar.gz/AppImage. Install steps, signing honesty, offline
+truth, and SHA-256 verification: `packaging/README-PACKAGING.md`.
+Source below remains the developer path.
+
 ## Run
 
 ```sh
