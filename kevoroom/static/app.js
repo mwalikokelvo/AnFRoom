@@ -121,6 +121,8 @@ function attentionCard(i) {
     const no = el("button", "Reject", "secondary"); no.type = "button";
     no.addEventListener("click", () => decide(i.ref, "Rejected"));
     row.append(yes, no);
+  } else if (i.lineage && i.actionable) {
+    row.append(modButton("Acknowledge", "ack_review", {review_id: i.ref}));
   } else if (i.kind === "in_review" && i.actionable) {
     const yes = el("button", "Verify"); yes.type = "button";
     yes.addEventListener("click", async () => {
@@ -998,8 +1000,9 @@ $("catalogue-search").addEventListener("click", async () => {
 
 function modButton(label, method, args, confirmText, secondary) {
   const b = el("button", label, secondary ? "secondary" : "");
-  b.type = "button";
+  const gen = generation; b.type = "button";
   b.addEventListener("click", async () => {
+    if (method === "ack_review" && (gen !== generation || !b.isConnected)) return;
     if (confirmText && !confirm(confirmText)) return;
     try {
       await api(method, args);
@@ -2435,6 +2438,18 @@ function updateSize(bytes) {
   if (bytes < 1048576) return Math.round(bytes / 102.4) / 10 + " KB";
   return Math.round(bytes / 104857.6) / 10 + " MB";
 }
+function pickUpdateAsset(info) {
+  const assets = Array.isArray(info.assets) ? info.assets
+    : (info.asset ? [info.asset] : []);
+  const ua = (navigator.userAgent || "").toLowerCase();
+  const find = (re) => assets.find((a) => re.test(a.name || "")) || null;
+  if (/android/.test(ua)) return find(/\.apk$/i);
+  if (/windows/.test(ua)) return find(/windows.*\.exe$/i) ||
+    find(/windows.*\.zip$/i);
+  if (/linux|x11/.test(ua)) return find(/\.appimage$/i) ||
+    find(/linux.*\.tar\.gz$/i);
+  return assets.length === 1 ? assets[0] : null; // release page chooses
+}
 function showUpdate(info) {
   if (updateShownFor === info.latest) return;
   updateShownFor = info.latest;
@@ -2448,22 +2463,27 @@ function showUpdate(info) {
     " (you have " + info.current + ")", "meta"));
   if (info.name) dlg.append(el("p", info.name));
   if (info.notes) dlg.append(el("p", info.notes, "update-notes"));
-  if (info.asset) dlg.append(el("p", info.asset.name +
-    (info.asset.size != null ? " \u00b7 " + updateSize(info.asset.size) : ""), "meta"));
+  const chosen = pickUpdateAsset(info);
+  dlg.append(el("p", chosen ? chosen.name +
+    (chosen.size != null ? " \u00b7 " + updateSize(chosen.size) : "")
+    : "Choose the download for your device on the release page.", "meta"));
   const row = el("div", "", "row update-actions");
   const now = el("button", "Update now"); now.type = "button";
   const later = el("button", "Later", "secondary"); later.type = "button";
   const skip = el("button", "Skip this version", "secondary"); skip.type = "button";
   row.append(now, later, skip);
   const after = el("div", "", "update-after"); after.hidden = true;
-  after.append(el("p", "Opened the download/release page. After the room " +
-    "server is updated, reload this app to pick up the new shell.", "meta"));
+  after.append(el("p", "Opened the download. Install the packaged app " +
+    "over the existing one, or unzip the source beside the old folder " +
+    "(keep your database and environment), stop the old server, run " +
+    "python -m kevoroom from the new folder, then reload this app. " +
+    "Rollback is the old app/folder again; nothing was auto-replaced.", "meta"));
   const reload = el("button", "Reload app", "secondary"); reload.type = "button";
   reload.addEventListener("click", () => window.location.reload());
   after.append(reload);
   dlg.append(row, after);
   now.addEventListener("click", () => {
-    window.open((info.asset && info.asset.url) || info.release_url,
+    window.open((chosen && chosen.url) || info.release_url,
                 "_blank", "noopener");
     after.hidden = false; reload.focus();
   });
@@ -2474,6 +2494,9 @@ function showUpdate(info) {
   skip.addEventListener("click", () => {
     localStorage.setItem(updateSkipKey, info.latest);
     dlg.close();
+  });
+  dlg.addEventListener("cancel", () => {
+    localStorage.setItem(updateSnoozeKey, String(Date.now() + 86400000));
   });
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);

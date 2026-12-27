@@ -9,27 +9,21 @@ as on desktop. E2EE client crypto is not bundled in the APK.
 import os
 import threading
 
-_started = False
+_thread = None
+_url = None
 _lock = threading.Lock()
 
 
 def start(files_dir):
-    """Start the server once; return the loopback URL."""
-    global _started
+    """Return the URL of this app's bound server, never a health probe."""
+    global _thread, _url
     with _lock:
-        if _started:
-            return "http://127.0.0.1:8765/"
+        if _thread is not None and _thread.is_alive():
+            return _url
+        _thread, _url = None, None
         os.makedirs(files_dir, exist_ok=True)
         db_path = os.path.join(files_dir, "kevoroom.db")
-        from kevoroom.server import serve
-        def _run():
-            global _started
-            try:
-                serve(db_path=db_path, port=8765)
-            finally:
-                with _lock:
-                    _started = False
-        thread = threading.Thread(target=_run, daemon=True)
-        thread.start()
-        _started = True
-        return "http://127.0.0.1:8765/"
+        from kevoroom.server import start_bound_host
+        # Stable origin for existing WebView storage; fail closed on conflict.
+        _thread, _url = start_bound_host(db_path, 8765)
+        return _url

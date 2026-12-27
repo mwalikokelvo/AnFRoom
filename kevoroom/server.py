@@ -47,7 +47,7 @@ def _static(name):
     _STATIC_CACHE[name] = ((st.st_mtime_ns, st.st_size), out)
     return out
 
-TOOLS = ["whoami", "inbox", "needs_you", "request_review", "ack_review",
+TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "ack_review",
          "close_review", "list_reviews", "send_steer", "list_steer", "ack_steer", "post", "claim_task", "heartbeat_claim", "release_claim",
          "complete_task", "verify_task", "request_decision", "decide", "presence",
          "adapter_templates", "register_adapter", "checkin", "stale_agents", "digest", "dashboard",
@@ -203,6 +203,7 @@ def _dispatch(room, token, method, args):
         "inbox": lambda: room.inbox(actor),
         "needs_you": lambda: __import__("kevoroom.attention", fromlist=["needs_you"]).needs_you(room, actor),
         "request_review": lambda: __import__("kevoroom.review_steer", fromlist=["request_review"]).request_review(room, actor, args["room"], args["reviewer"], args["subject_ref"], args.get("title", ""), args.get("ack_timeout_seconds", 3600)),
+        "request_handoff": lambda: __import__("kevoroom.review_steer", fromlist=["request_handoff"]).request_handoff(room, actor, args["room"], args["receiver"], args["subject_ref"], args["lineage"], args.get("ack_timeout_seconds", 14400)),
         "ack_review": lambda: __import__("kevoroom.review_steer", fromlist=["ack_review"]).ack_review(room, actor, args["review_id"]),
         "close_review": lambda: __import__("kevoroom.review_steer", fromlist=["close_review"]).close_review(room, actor, args["review_id"], args["outcome"], args.get("note", "")),
         "list_reviews": lambda: __import__("kevoroom.review_steer", fromlist=["list_reviews"]).list_reviews(room, actor, args.get("pending_only", True)),
@@ -1116,16 +1117,74 @@ def check_bind_host(host):
             "or localhost only (HTTPS tunnel/proxy for remote access)")
     return host
 
-def serve(db_path=None, host="127.0.0.1", port=None):
+def serve(db_path=None, host="127.0.0.1", port=None, on_bound=None):
     check_bind_host(host)
     room = Room(db_path or os.environ.get("KEVOROOM_DB", "kevoroom.db"))
-    port = port or int(os.environ.get("PORT", "8765"))
+    port = int(os.environ.get("PORT", "8765")) if port is None else port
     tick = os.environ.get("KEVOROOM_AUTOMATION_TICK_SECONDS", "")
     if tick:
         interval = int(tick)
         if interval < 60:
             raise ValueError("KEVOROOM_AUTOMATION_TICK_SECONDS must be >= 60")
-        start_scheduler(room, interval)
-        print(f"Automation scheduler tick every {interval}s")
-    print(f"Kevo Room on http://{host}:{port} (health: /health, api: /api/<method>, mcp: /mcp)")
-    BoundedThreadingHTTPServer((host, port), make_handler(room)).serve_forever()
+    with BoundedThreadingHTTPServer((host, port), make_handler(room)) as server:
+        address = server.server_address
+        if on_bound is not None:
+            on_bound(address)
+        if tick:
+            start_scheduler(room, interval)
+            print(f"Automation scheduler tick every {interval}s")
+        print(f"Kevo Room on http://{address[0]}:{address[1]} (health: /health, api: /api/<method>, mcp: /mcp)")
+        server.serve_forever()
+
+
+def start_bound_host(db_path, port, timeout=30):
+    """Start exactly one loopback server; wait for its own successful bind.
+
+    Never probe a possibly unrelated HTTP service. If startup times out,
+    the delayed callback refuses to serve and the server context closes.
+    """
+    event = threading.Event()
+    guard = threading.Lock()
+    state = {"address": None, "error": None, "abandoned": False}
+
+    def bound(address):
+        with guard:
+            if state["abandoned"]:
+                raise RuntimeError("room startup was abandoned")
+            host, bound_port = address
+            if host != "127.0.0.1" or not 1 <= bound_port <= 65535:
+                raise RuntimeError("unexpected bound room address")
+            state["address"] = address
+            event.set()
+
+    def run():
+        try:
+            serve(db_path=db_path, port=port, on_bound=bound)
+        except Exception as exc:
+            with guard:
+                state["error"] = exc
+        finally:
+            with guard:
+                if state["error"] is None:
+                    state["error"] = RuntimeError("room stopped")
+                event.set()
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    event.wait(timeout)
+    with guard:
+        # The lock decides whether publication or abandonment wins. A
+        # wait timeout alone is not authoritative: bind may have published
+        # in the interval before this lock was acquired.
+        if state["error"] is not None:
+            raise RuntimeError("room failed to bind") from state["error"]
+        if state["address"] is None:
+            state["abandoned"] = True
+            raise RuntimeError("room startup timed out")
+        host, bound_port = state["address"]
+        if host != "127.0.0.1" or not 1 <= bound_port <= 65535:
+            state["abandoned"] = True
+            raise RuntimeError("unexpected bound room address")
+        if not thread.is_alive():
+            raise RuntimeError("room stopped during startup")
+        return thread, f"http://{host}:{bound_port}/"

@@ -6,6 +6,7 @@ Render-plan only: no execution, no network, no Edge-TTS (voice/service
 rights not cleared). Use own voice or licensed local TTS.
 """
 import re
+import math
 
 ALLOWED_TTS = {"own_voice", "kokoro", "piper", "chatterbox"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -21,6 +22,11 @@ def validate_style_sheet(sheet):
         if not sheet.get(k):
             p.append(f"missing {k}")
     pal = sheet.get("palette") or {}
+    if not isinstance(pal, dict):
+        p.append("palette must be an object")
+        pal = {}
+    if not isinstance(sheet.get("transitions"), list):
+        p.append("transitions must be a list")
     for k, v in pal.items():
         if not HEX.match(str(v)):
             p.append(f"palette.{k} must be #rrggbb")
@@ -33,22 +39,36 @@ def validate_style_sheet(sheet):
     return p
 
 
+def _finite_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def validate_storyboard(scenes):
     p, t = [], 0.0
-    if not scenes:
-        return ["storyboard needs at least one scene"]
+    if not isinstance(scenes, list) or not scenes:
+        return ["storyboard needs at least one scene in a list"]
     for i, s in enumerate(scenes):
+        if not isinstance(s, dict):
+            p.append(f"scene {i}: must be an object")
+            continue
         if not s.get("visual"):
             p.append(f"scene {i}: missing visual")
         d = s.get("duration_s", 0)
-        if isinstance(d, bool) or not isinstance(d, (int, float)) or not (d == d) or d in (float("inf"), float("-inf")) or d <= 0:
+        if not _finite_number(d) or d <= 0:
             p.append(f"scene {i}: duration_s must be positive")
         else:
-            t += d
-        if s.get("tts") and s["tts"] not in ALLOWED_TTS:
+            t += float(d)
+        if s.get("tts") and (not isinstance(s["tts"], str) or s["tts"] not in ALLOWED_TTS):
             p.append(f"scene {i}: tts {s['tts']} not cleared; use own voice "
                      "or licensed local TTS, never Edge-TTS")
-    if t > 180:
+    if not _finite_number(t):
+        p.append("storyboard total duration must be finite")
+    elif t > 180:
         p.append("reel over 180s; split or shorten")
     return p
 
@@ -154,6 +174,8 @@ def style_rule_pack(sheet):
     cloned or incomplete sheet can never become a standing rule.
     """
     problems = validate_style_sheet(sheet)
+    if not isinstance(sheet, dict):
+        return "", problems
     for k in ("cuts", "motion", "sound"):
         if not sheet.get(k):
             problems.append(f"missing {k} rule")
@@ -189,75 +211,110 @@ def render_receipt(project):
     long_id/long_duration_s (shorts), source_range [start,end] (shorts),
     scenes [{visual,duration_s,sound,tts?,mouth_closed?,narration?}],
     tracks {en: bool, es: bool}, tools [..], telemetry_disabled,
-    owner_face, owner_voice, owner_tap, flow_credits_today.
+    owner_face, owner_voice, preview_approved, owner_tap, flow_credits_today.
+    Approval flags are supplied metadata, not independently verified proof;
+    neither readiness result authorizes execution or upload.
     """
     p = []
-    p += validate_workspace_contract(project.get("folders") or [])
-    _, style_problems = style_rule_pack(project.get("style_sheet") or {})
+    if not isinstance(project, dict):
+        p.append("project must be an object")
+        project = {}
+    folders = project.get("folders", [])
+    if not isinstance(folders, list):
+        p.append("folders must be a list")
+        folders = []
+    p += validate_workspace_contract(folders)
+    _, style_problems = style_rule_pack(project.get("style_sheet"))
     p += style_problems
-    scenes = project.get("scenes") or []
-    board = validate_storyboard(scenes) if scenes else ["no scenes"]
+    scenes = project.get("scenes", [])
+    board = validate_storyboard(scenes)
+    if not isinstance(scenes, list):
+        scenes = []
     if project.get("format") == "long":  # 180s cap is for reels/shorts
         board = [x for x in board if "over 180s" not in x]
     p += board
+    total = sum(float(s["duration_s"]) for s in scenes if isinstance(s, dict)
+                and _finite_number(s.get("duration_s")) and s["duration_s"] > 0)
+    if not _finite_number(total):
+        total = None
     for i, s in enumerate(scenes):
+        if not isinstance(s, dict):
+            continue
         sound = str(s.get("sound", "")).lower()
         if sound not in SOUND_KINDS:
             p.append(f"scene {i}: sound-always gate — sound must be one of "
                      f"{sorted(SOUND_KINDS)}, silent is rejected")
         if sound != "dialogue":
-            if not s.get("mouth_closed"):
+            if s.get("mouth_closed") is not True:
                 p.append(f"scene {i}: non-dialogue scene needs mouth_closed")
             if s.get("narration"):
                 p.append(f"scene {i}: no invented narration over "
                          "ambient/foley scenes")
     fmt = project.get("format")
     if fmt == "short":
-        rng = project.get("source_range") or []
-        if not project.get("long_id"):
+        rng = project.get("source_range")
+        long_duration = project.get("long_duration_s")
+        if not isinstance(project.get("long_id"), str) or not project["long_id"].strip():
             p.append("long-first gate: a Short must name its source long_id")
-        if len(rng) != 2 or not all(isinstance(x,(int,float)) and not isinstance(x,bool) for x in rng) or not (0 <= rng[0] < rng[1]):
-            p.append("long-first gate: Short needs source_range [start,end]")
-        elif project.get("long_duration_s") and rng[1] > project["long_duration_s"]:
-            p.append("long-first gate: source_range exceeds the long video")
+        valid_duration = _finite_number(long_duration) and long_duration > 0
+        if not valid_duration:
+            p.append("long-first gate: Short needs finite positive long_duration_s")
+        if (not isinstance(rng, list) or len(rng) != 2
+                or not all(_finite_number(x) for x in rng)
+                or not (0 <= rng[0] < rng[1])):
+            p.append("long-first gate: Short needs finite source_range [start,end]")
+        else:
+            if valid_duration and rng[1] > long_duration:
+                p.append("long-first gate: source_range exceeds the long video")
+            if total is None or total > rng[1] - rng[0]:
+                p.append("long-first gate: storyboard duration exceeds source_range")
     elif fmt != "long":
         p.append("format must be 'long' or 'short' (long first)")
-    tracks = project.get("tracks") or {}
+    tracks = project.get("tracks", {})
+    if not isinstance(tracks, dict):
+        p.append("tracks must be an object")
+        tracks = {}
     for lang in ("en", "es"):
-        if not tracks.get(lang):
+        if tracks.get(lang) is not True:
             p.append(f"missing {lang.upper()} track (EN+ES always)")
-    for tool in project.get("tools") or []:
+    tools = project.get("tools", [])
+    if not isinstance(tools, list):
+        p.append("tools must be a list")
+        tools = []
+    accepted_tools = {re.sub(r"[^a-z]", "", tool) for tool in LOCAL_TOOLS}
+    for tool in tools:
         t = re.sub(r"[^a-z]", "", str(tool).lower())
         if "edgetts" in t or "microsoftedge" in t:
             p.append("Edge-TTS refused: cloud voice, commercial rights "
                      "not cleared; use local Piper/Kokoro")
-        elif t == "hyperframes" and not project.get("telemetry_disabled"):
+        elif t == "hyperframes" and project.get("telemetry_disabled") is not True:
             p.append("HyperFrames only with telemetry disabled "
                      "(HYPERFRAMES_NO_TELEMETRY=1) and local render")
-        elif t not in LOCAL_TOOLS and t != "hyperframes":
+        elif t not in accepted_tools and t != "hyperframes":
             p.append(f"tool {tool} not in local render lane "
                      f"{sorted(LOCAL_TOOLS)}")
     if project.get("owner_face") or project.get("owner_voice"):
         p.append("neither the owner's face nor voice may appear")
-    credits = project.get("flow_credits_today") or 0
-    if isinstance(credits, bool) or not isinstance(credits, (int, float)):
-        p.append("Flow budget gate: credits must be a number"); credits = 0
+    if project.get("preview_approved") is not True:
+        p.append("preview before render gate: explicit preview approval required")
+    credits = project.get("flow_credits_today", 0)
+    if not _finite_number(credits) or credits < 0:
+        p.append("Flow budget gate: credits must be finite and nonnegative"); credits = 0
     if credits > 50:
         p.append("Flow budget gate: over 50 credits/day")
     return {
         "problems": p,
         "ready_to_render": not p,
-        "upload_ready": not p and bool(project.get("owner_tap")),
+        "upload_ready": not p and project.get("owner_tap") is True,
         "execute": False,
         "receipt": {
             "folders": list(WORKSPACE_CONTRACT),
             "format": fmt,
             "scenes": len(scenes),
-            "total_s": sum(s["duration_s"] for s in scenes
-                           if isinstance(s.get("duration_s"), (int, float))
-                           and not isinstance(s.get("duration_s"), bool)),
-            "tracks": sorted(k for k, v in tracks.items() if v),
-            "tools": list(project.get("tools") or []),
+            "total_s": total,
+            "tracks": sorted(str(k) for k, v in tracks.items() if v is True),
+            "tools": tools,
+            "approval_basis": "caller-declared metadata, not verified approval",
             "gates": ["long-first", "sound-always", "EN+ES",
                       "no owner face/voice", "owner tap before upload",
                       "local Piper/Whisper/FFmpeg", "preview before render"],
