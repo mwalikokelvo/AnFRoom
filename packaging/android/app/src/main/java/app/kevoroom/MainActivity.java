@@ -9,6 +9,17 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -33,11 +44,15 @@ public class MainActivity extends Activity {
     private static final String PREFS = "kevoroom";
     private static final String KEY_REMOTE = "remote_url";
     private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+    private static final int FILE_PICK = 41;
+    private final ArrayList<Uri> pendingShared = new ArrayList<>();
     private int localGeneration;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        collectShared(getIntent());
         String remote = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getString(KEY_REMOTE, "");
         if (remote != null && !remote.isEmpty()) {
@@ -45,6 +60,106 @@ public class MainActivity extends Activity {
         } else {
             showLocal();
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        collectShared(intent);
+        deliverShared();
+    }
+
+    private void collectShared(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (Intent.ACTION_SEND.equals(action)) {
+            Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (uri != null) pendingShared.add(uri);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            ArrayList<Uri> uris =
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (uris != null) pendingShared.addAll(uris);
+        }
+    }
+
+    /** Stream shared files into the intake queue as base64 pieces.
+     *  Name is JSON-quoted; base64 needs no escaping. 25 MB cap
+     *  matches the server intake limit. */
+    private void deliverShared() {
+        if (web == null || pendingShared.isEmpty()) return;
+        final ArrayList<Uri> uris = new ArrayList<>(pendingShared);
+        pendingShared.clear();
+        new Thread(() -> {
+            for (Uri uri : uris) {
+                try {
+                    String name = displayName(uri);
+                    ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                    try (InputStream in =
+                             getContentResolver().openInputStream(uri)) {
+                        if (in == null) continue;
+                        byte[] chunk = new byte[65536];
+                        int n;
+                        while ((n = in.read(chunk)) > 0) {
+                            buf.write(chunk, 0, n);
+                            if (buf.size() > 25 * 1024 * 1024) break;
+                        }
+                    }
+                    if (buf.size() > 25 * 1024 * 1024) continue;
+                    String b64 = Base64.encodeToString(
+                        buf.toByteArray(), Base64.NO_WRAP);
+                    final String quoted = JSONObject.quote(name);
+                    runOnUiThread(() -> {
+                        web.evaluateJavascript(
+                            "window.kevoIntakeShared&&window.kevoIntakeShared("
+                            + quoted + ",'',false)", null);
+                        for (int i = 0; i < b64.length(); i += 200000) {
+                            String part = b64.substring(
+                                i, Math.min(b64.length(), i + 200000));
+                            web.evaluateJavascript(
+                                "window.kevoIntakeShared&&window.kevoIntakeShared("
+                                + "'','" + part + "',false)", null);
+                        }
+                        web.evaluateJavascript(
+                            "window.kevoIntakeShared&&window.kevoIntakeShared("
+                            + "'','',true)", null);
+                    });
+                } catch (Exception ignored) {
+                    // Unreadable share: the picker remains available.
+                }
+            }
+        }).start();
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor c = getContentResolver().query(
+                uri, new String[]{OpenableColumns.DISPLAY_NAME},
+                null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String name = c.getString(0);
+                if (name != null && !name.isEmpty()) return name;
+            }
+        } catch (Exception ignored) { }
+        String seg = uri.getLastPathSegment();
+        return seg != null ? seg : "shared-file";
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != FILE_PICK || fileCallback == null) return;
+        Uri[] uris = null;
+        if (result == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                uris = new Uri[data.getClipData().getItemCount()];
+                for (int i = 0; i < uris.length; i++)
+                    uris[i] = data.getClipData().getItemAt(i).getUri();
+            } else if (data.getData() != null) {
+                uris = new Uri[]{data.getData()};
+            }
+        }
+        fileCallback.onReceiveValue(uris);
+        fileCallback = null;
     }
 
     private void showLocal() {
@@ -117,14 +232,43 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        settings.setAllowContentAccess(true); // user-picked files only, via chooser
         final String origin = originOf(url);
+        // Shell pinned to the chosen room origin (client below).
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(
+                    WebView view, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (fileCallback != null)
+                    fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("*/*");
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                    "application/pdf", "application/epub+zip",
+                    "application/x-mobipocket-ebook", "application/rtf",
+                    "text/plain", "text/rtf",
+                    "application/x-fictionbook+xml"});
+                try {
+                    startActivityForResult(pick, FILE_PICK);
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                deliverShared();
+            }
             @Override
             public boolean shouldOverrideUrlLoading(
                     WebView view, WebResourceRequest request) {
-                // Pin the shell to the chosen room origin; external
-                // links do not navigate this token-holding WebView.
                 return !originOf(request.getUrl().toString())
                         .equals(origin);
             }

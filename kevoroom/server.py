@@ -15,6 +15,7 @@ STATIC_FILES = {
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
+    "/intake.js": ("intake.js", "text/javascript; charset=utf-8"),
     "/motion.css": ("motion.css", "text/css; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -149,7 +150,10 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "decision_withdraw", "decision_asks", "review_record",
          "review_status", "review_resolve_escalation",
          "workflow_reframe", "workflow_start", "workflow_list",
-         "workflow_get", "workflow_fill", "workflow_advance"]
+         "workflow_get", "workflow_fill", "workflow_advance",
+         "file_intake_begin", "file_intake_chunk", "file_intake_preview",
+         "file_intake_commit", "file_intake_cancel", "file_intake_list",
+         "file_intake_get"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -256,6 +260,13 @@ def _dispatch(room, token, method, args):
         "workflow_get": lambda: __import__("kevoroom.workflow_files", fromlist=["get"]).get(room, actor, args["workflow_id"]),
         "workflow_fill": lambda: __import__("kevoroom.workflow_files", fromlist=["fill"]).fill(room, actor, args["workflow_id"], args.get("provided") or {}),
         "workflow_advance": lambda: __import__("kevoroom.workflow_files", fromlist=["advance_job"]).advance_job(room, actor, args["workflow_id"], args["stage"], args.get("output", ""), bool(args.get("approved"))),
+        "file_intake_begin": lambda: __import__("kevoroom.intake", fromlist=["begin"]).begin(room, actor, args["target_kind"], args["target_id"], args["filename"], args["size"]),
+        "file_intake_chunk": lambda: __import__("kevoroom.intake", fromlist=["chunk"]).chunk(room, actor, args["session_id"], args["idx"], args["data"]),
+        "file_intake_preview": lambda: __import__("kevoroom.intake", fromlist=["preview"]).preview(room, actor, args["session_id"]),
+        "file_intake_commit": lambda: __import__("kevoroom.intake", fromlist=["commit"]).commit(room, actor, args["session_id"], args.get("sha256", "")),
+        "file_intake_cancel": lambda: __import__("kevoroom.intake", fromlist=["cancel"]).cancel(room, actor, args["session_id"]),
+        "file_intake_list": lambda: __import__("kevoroom.intake", fromlist=["list_files"]).list_files(room, actor, args["target_kind"], args["target_id"]),
+        "file_intake_get": lambda: __import__("kevoroom.intake", fromlist=["get_file"]).get_file(room, actor, args["file_id"], args.get("offset", 0), args.get("limit", 20000)),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
