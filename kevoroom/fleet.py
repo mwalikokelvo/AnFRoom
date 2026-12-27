@@ -24,6 +24,7 @@ from __future__ import annotations
 import html
 import ipaddress
 import json
+import math
 import os
 import tempfile
 from dataclasses import dataclass, field
@@ -56,6 +57,19 @@ def _require_bool(value, name):
     # A serialized "false" must never read as awake/approved.
     if not isinstance(value, bool):
         raise ValueError(f"{name} must be a boolean, got {value!r}")
+    return value
+
+
+def _require_time(value, name):
+    """A finite nonnegative numeric clock value; never coerce strings/bools."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite nonnegative number")
+    try:
+        value = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be a finite nonnegative number") from None
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be a finite nonnegative number")
     return value
 
 
@@ -288,7 +302,9 @@ span{{opacity:.7;font-size:.85em}} .asleep{{opacity:.45}} li{{margin:10px 0}}
 # worker additionally needs a receipt bound to that exact job, worker,
 # controller and a short expiry, read-only. The runner must check
 # validate_approval before the read; until a live runner does, this is
-# policy with a checkable token, not proven enforcement (UNVERIFIED).
+# structural policy only, not authenticated approval or proven enforcement.
+
+MAX_APPROVAL_SECONDS = 3600
 
 @dataclass(frozen=True)
 class ApprovalReceipt:
@@ -304,29 +320,56 @@ class ApprovalReceipt:
 def issue_approval(decision: Decision, machines: list[Machine], *,
                    now: float, ttl_seconds: float = 300,
                    nonce: str = "") -> ApprovalReceipt:
-    """Mint a per-read receipt for a flagged decision. Refuses when the
-    decision needs no approval, is queued, or the fleet has no single
-    controller to bind to."""
+    """Describe a flagged read for a known worker and single controller.
+
+    The caller must already have user approval; this helper cannot establish it.
+    """
     _validate_fleet(machines)
-    if not decision.approval_required or not decision.machine_id:
+    if decision.approval_required is not True or not decision.machine_id:
         raise ValueError("decision does not require approval")
+    _require_id(decision.job_id, "job")
+    if not any(m.id == decision.machine_id and m.role == "worker" and m.awake
+               for m in machines):
+        raise ValueError("approval needs an awake registered worker")
     controllers = [m for m in machines if m.role == "controller"]
     if len(controllers) != 1:
         raise ValueError("approval needs exactly one controller")
-    if ttl_seconds <= 0:
-        raise ValueError("ttl must be positive")
+    issued = _require_time(now, "now")
+    ttl = _require_time(ttl_seconds, "ttl")
+    if not 0 < ttl <= MAX_APPROVAL_SECONDS:
+        raise ValueError("ttl must be positive and no more than one hour")
+    expires = _require_time(issued + ttl, "expiry")
+    if not 0 < expires - issued <= MAX_APPROVAL_SECONDS:
+        raise ValueError("expiry must be later than issuance and within one hour")
     return ApprovalReceipt(
         job_id=decision.job_id, worker_id=decision.machine_id,
         controller_id=controllers[0].id, scope="read-only",
-        issued_at=float(now), expires_at=float(now) + float(ttl_seconds),
+        issued_at=issued, expires_at=expires,
         nonce=str(nonce))
 
 
 def validate_approval(receipt: ApprovalReceipt, *, job_id: str,
                       worker_id: str, controller_id: str, now: float,
                       scope: str = "read") -> tuple:
-    """(ok, reason). Anything unbound, expired or wider than a read is
-    refused — an unapproved read never validates."""
+    """(ok, reason), checking structure, not authenticity or replay.
+
+    The runner must enforce actual approval and bind it to one specific read.
+    """
+    if not isinstance(receipt, ApprovalReceipt):
+        return False, "invalid approval receipt"
+    try:
+        for value in (job_id, worker_id, controller_id, receipt.job_id,
+                      receipt.worker_id, receipt.controller_id):
+            _require_id(value, "approval")
+        current = _require_time(now, "now")
+        issued = _require_time(receipt.issued_at, "issued_at")
+        expires = _require_time(receipt.expires_at, "expires_at")
+    except ValueError:
+        return False, "invalid approval identity or time"
+    if worker_id == controller_id:
+        return False, "worker and controller must be distinct"
+    if not 0 < expires - issued <= MAX_APPROVAL_SECONDS:
+        return False, "invalid approval lifetime"
     if scope != "read" or receipt.scope != "read-only":
         return False, "approval covers read-only access only"
     if receipt.job_id != job_id:
@@ -334,12 +377,12 @@ def validate_approval(receipt: ApprovalReceipt, *, job_id: str,
     if receipt.worker_id != worker_id:
         return False, "approval was issued to a different worker"
     if receipt.controller_id != controller_id:
-        return False, "approval was issued for a different controller"
-    if now < receipt.issued_at:
+        return False, "approval was issued to a different controller"
+    if current < issued:
         return False, "approval is not yet valid"
-    if now > receipt.expires_at:
+    if current >= expires:
         return False, "approval has expired"
-    return True, "approved read"
+    return True, "receipt structure valid"
 
 
 # --- Node registry + health --------------------------------------------
@@ -358,6 +401,7 @@ class NodeRegistry:
     def register(self, machine: Machine, *, address: str = "",
                  now: float | None = None) -> Machine:
         _require_id(machine.id, "machine")
+        last_seen = None if now is None else _require_time(now, "now")
         if machine.id in self._nodes:
             raise ValueError(f"duplicate machine id: {machine.id}")
         taken = {n["machine"].address for n in self._nodes.values()}
@@ -374,7 +418,7 @@ class NodeRegistry:
         stored = Machine(**{**machine.__dict__, "address": addr})
         self._nodes[machine.id] = {
             "machine": stored,
-            "last_seen": None if now is None else float(now)}
+            "last_seen": last_seen}
         return stored
 
     def unregister(self, machine_id: str) -> bool:
@@ -390,17 +434,26 @@ class NodeRegistry:
     def heartbeat(self, machine_id: str, now: float) -> None:
         if machine_id not in self._nodes:
             raise ValueError(f"unknown node: {machine_id}")
-        self._nodes[machine_id]["last_seen"] = float(now)
+        self._nodes[machine_id]["last_seen"] = _require_time(now, "now")
 
     def health(self, machine_id: str, now: float, *,
                stale_after: float = 90, offline_after: float = 600) -> str:
-        """online | stale | offline | unknown (never heard from)."""
+        """online | stale | offline | unknown (missing or invalid time)."""
         node = self._nodes.get(machine_id)
         if node is None:
             raise ValueError(f"unknown node: {machine_id}")
         if node["last_seen"] is None:
             return "unknown"
-        age = float(now) - node["last_seen"]
+        try:
+            current = _require_time(now, "now")
+            seen = _require_time(node["last_seen"], "last_seen")
+            stale_after = _require_time(stale_after, "stale_after")
+            offline_after = _require_time(offline_after, "offline_after")
+        except ValueError:
+            return "unknown"
+        if current < seen or stale_after > offline_after:
+            return "unknown"
+        age = current - seen
         if age <= stale_after:
             return "online"
         if age <= offline_after:
@@ -408,12 +461,14 @@ class NodeRegistry:
         return "offline"
 
     def machines(self, now: float, **health_kw) -> list:
-        """Fleet for routing: only online nodes are awake. Stale,
-        offline and never-seen nodes get zero jobs, like a sleeper."""
+        """Routing requires both declared awake state and fresh heartbeat.
+
+        Unknown, stale and offline nodes get zero jobs, like a sleeper.
+        """
         out = []
         for mid in self.ids():
             m = self._nodes[mid]["machine"]
-            awake = self.health(mid, now, **health_kw) == "online"
+            awake = m.awake and self.health(mid, now, **health_kw) == "online"
             out.append(Machine(**{**m.__dict__, "awake": awake}))
         return out
 
@@ -440,10 +495,6 @@ class NodeRegistry:
             if not isinstance(rec, dict):
                 raise ValueError("node record must be an object")
             last_seen = rec.get("last_seen")
-            if last_seen is not None and (
-                    isinstance(last_seen, bool)
-                    or not isinstance(last_seen, (int, float))):
-                raise ValueError("last_seen must be a number or null")
             machine = Machine(
                 id=rec.get("id"), role=rec.get("role", "worker"),
                 kind=rec.get("kind", "real"), os=rec.get("os", "linux"),
