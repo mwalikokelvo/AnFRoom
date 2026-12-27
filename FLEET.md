@@ -1,0 +1,91 @@
+# Fleet routing
+
+Outcome: every job lands on a machine that is awake, capable, and allowed —
+or queues with a stated reason. Never on a sleeping laptop, never on
+hardware that cannot do the work, never with silent access to the
+controller's data.
+
+## The three layers (pattern, original implementation)
+
+1. **Network** — `NodeRegistry`: every node registers once and gets a
+   stable private address label in 100.64.0.0/10, heartbeats keep its
+   health (online / stale / offline / unknown), and routing only
+   trusts nodes heard from recently. The registry persists as JSON
+   (atomic write) and rejects duplicate ids, duplicate addresses and
+   malformed state (a serialized `"false"` is never awake).
+2. **Orchestration** — `kevoroom/fleet.py`: declare machines (role, real/
+   virtual, OS/arch, always-on, awake, capabilities, load), declare jobs,
+   get a placement with human reasons plus a rejection reason per machine
+   that was passed over.
+3. **Workers** — distinct jobs per machine: CI and Windows/Linux VMs on
+   the always-on Linux box; iOS/macOS builds and macOS VMs only on
+   Apple-silicon hardware; overflow compute to whichever worker is freer.
+
+## Rules encoded
+
+- Sleeping machines get **zero jobs**, however capable.
+- Workers beat the controller for placement: work survives the lid closing.
+- Apple-platform kinds (`ios-build`, `macos-build`, `macos-vm`) require
+  Apple-silicon hardware even if another machine claims the capability —
+  arm64 macOS cannot be virtualised on Intel/Linux hosts.
+- Access is asymmetric: controller → workers **full**; worker →
+  controller **read-only + approval per read**; worker → worker **none**
+  by default. A job that needs controller data is flagged
+  `approval_required` at routing time, before anything runs.
+- No eligible machine ⇒ **queued** with reasons, never misplaced.
+- Batch routing counts placements toward load, so overflow spreads;
+  routing is deterministic (same fleet + jobs ⇒ same placements).
+
+## Check
+
+`python -m unittest tests.test_fleet -v` (16 tests) — sleeping-controller,
+VM/CI placement, Apple-silicon gate, approval flag + target-bound
+receipts, queue-instead-of-misplace, load balancing + determinism,
+access matrix, summary counts, duplicate/blank-id and malformed-state
+rejection, registry addresses/health/idle/persistence, escaped board.
+
+`render_board(machines, decisions)` returns a self-contained HTML fleet
+board (machines, states, placements, access rule) for screenshot proof.
+
+## Approval receipts
+
+Routing flags `approval_required`; a worker reading the controller
+additionally needs `issue_approval` — a receipt bound to that job,
+worker, controller, read-only scope and a short expiry — checked with
+`validate_approval` before the read. Unbound, expired or write-scope
+receipts never validate. Until a live runner checks receipts before
+real reads, this is policy with a checkable token, not proven
+enforcement: UNVERIFIED on real machines.
+
+## Honest limits vs a real mesh VPN (e.g. Tailscale)
+
+This registry is the equivalent *journey* — named nodes, stable
+private addresses, health, routing — with no account signup and no
+install on any machine. It is not the same *thing*:
+
+| Real mesh VPN | This registry |
+| --- | --- |
+| WireGuard tunnel, encrypted node-to-node | No tunnel, no encryption; address is a label |
+| NAT traversal + relay fallback, reach from anywhere | Reachability is whatever transport already exists (SSH/relay) |
+| MagicDNS names resolve to nodes | Names are registry ids only; nothing resolves them |
+| Coordination server + key exchange | Local JSON file; no keys, no server |
+| ACLs enforced in the data path | Access matrix + approval receipts are policy, runner-enforced |
+
+A real mesh VPN was previously blocked in this setup and is not
+retried here. If the user later chooses one, registry ids/addresses
+map 1:1 onto its node names/addresses and routing is unchanged.
+
+## Rejected, permanently: subscription pooling
+
+The source chain behind the intake video (original reel, summary-level
+only — the reel itself was not opened) described pooling many paid AI
+subscriptions through a proxy/load balancer. That stays rejected:
+subscriptions are per-account, never pooled or shared, and no
+capability kind for it exists (`subscription-pool` is refused as
+unknown, covered by test). Idle capacity is borrowed only from our
+own always-on machines (`idle_nodes`).
+
+## Not in this slice
+
+Actually dispatching to the chosen machine and live heartbeat senders
+(runner layer), and any account/subscription pooling (above).
