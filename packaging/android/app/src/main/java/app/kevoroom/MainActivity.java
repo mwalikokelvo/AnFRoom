@@ -18,7 +18,6 @@ import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
@@ -34,6 +33,7 @@ public class MainActivity extends Activity {
     private static final String PREFS = "kevoroom";
     private static final String KEY_REMOTE = "remote_url";
     private WebView web;
+    private int localGeneration;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,23 +48,29 @@ public class MainActivity extends Activity {
     }
 
     private void showLocal() {
+        final int generation = ++localGeneration;
         showMessage("Starting your room on this phone...");
         new Thread(() -> {
             String error = null;
+            String localUrl = null;
             try {
                 if (!Python.isStarted()) {
                     Python.start(new AndroidPlatform(this));
                 }
-                Python.getInstance().getModule("roomhost")
-                        .callAttr("start", getFilesDir().getAbsolutePath());
-                waitHealthy();
+                localUrl = Python.getInstance().getModule("roomhost")
+                        .callAttr("start", getFilesDir().getAbsolutePath()).toString();
+                if (!isBoundLocalUrl(localUrl)) {
+                    throw new IOException("invalid bound room URL");
+                }
             } catch (Exception e) {
                 error = String.valueOf(e.getMessage());
             }
             final String failure = error;
+            final String boundUrl = localUrl;
             runOnUiThread(() -> {
+                if (generation != localGeneration || isFinishing() || isDestroyed()) return;
                 if (failure == null) {
-                    showWeb("http://127.0.0.1:8765/");
+                    showWeb(boundUrl);
                 } else {
                     showMessage("Room failed to start: " + failure);
                 }
@@ -72,22 +78,17 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void waitHealthy() throws IOException, InterruptedException {
-        for (int i = 0; i < 120; i++) {
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(
-                        "http://127.0.0.1:8765/health").openConnection();
-                conn.setConnectTimeout(1000);
-                conn.setReadTimeout(1000);
-                if (conn.getResponseCode() == 200) {
-                    return;
-                }
-            } catch (IOException ignored) {
-                // Server still starting; retry below.
-            }
-            Thread.sleep(250);
+    private static boolean isBoundLocalUrl(String value) {
+        try {
+            URL u = new URL(value);
+            return "http".equals(u.getProtocol())
+                    && "127.0.0.1".equals(u.getHost())
+                    && u.getPort() > 0 && u.getPort() <= 65535
+                    && u.getUserInfo() == null && "/".equals(u.getPath())
+                    && u.getQuery() == null && u.getRef() == null;
+        } catch (Exception e) {
+            return false;
         }
-        throw new IOException("room server did not answer /health");
     }
 
     private void showWeb(String url) {
