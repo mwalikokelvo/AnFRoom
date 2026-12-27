@@ -130,7 +130,7 @@ class SignalProofTests(unittest.TestCase):
 (async()=>{
 const assert=require("node:assert/strict"), nodes=new Map(), events={}, pending=[], blobs=[], clicks=[], revoked=[];
 let generation=0, signalRequest=0, signalSession=null, paused, publicPaused, lastDashboard, activeView, askQuery, activeAsk;
-let token="fixture-owner", failRead=false, onCreate=null;
+let token="test-only-owner", failRead=false, onCreate=null;
 const tokenKey="fixture-key";
 const localStorage={getItem:()=>{if(failRead)throw Error("read unavailable");return token},setItem:(_,v)=>token=v,removeItem:()=>token=null};
 const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:"",value:"",disabled:false,replaceChildren(){this.textContent=""},remove(){},addEventListener(_,f){this.click=f}});return nodes.get(id)};
@@ -143,7 +143,7 @@ const functions=eval("(function(){"+proof+clear+signin+";return {runSignalReceip
 const valid={schema:1,app:"kevoroom",version:"0.2.0",platform:"linux",platform_scope:"room_host",
  self_test:"PASS",self_test_scope:"owner_authenticated_database_probe"};
 for(const k of ["uptime_seconds","soak","drops","reconnects","live_partner","queue_round_trip","core_journey","crash","log_tail"]) valid[k]="UNVERIFIED";
-const malicious={...valid, message:"PRIVATE_FIXTURE", token:"PRIVATE_FIXTURE", logs:"PRIVATE_FIXTURE"};
+const malicious={...valid, message:"PRIVATE_FIXTURE", token:"test-only-PRIVATE_FIXTURE", logs:"PRIVATE_FIXTURE"};
 const prepare=()=>functions.runSignalReceipt(false),save=()=>functions.runSignalReceipt(true);
 const resolve=(data=malicious)=>{const req=pending.shift();assert.equal(req.method,"signal_receipt");assert.deepEqual(req.args,{});req.resolve(data)};
 assert.equal(clicks.length,0);
@@ -161,13 +161,13 @@ p=prepare();functions.clearDashboard();resolve();await p;
 assert.equal($("signal-preview").textContent,"");assert.ok($("signal-save").disabled);
 p=prepare();$("forget").click();resolve();await p;
 assert.equal($("signal-preview").textContent,"");
-token="fixture-owner";p=prepare();$("token").value="new-fixture-owner";let q=$("save").click();
+token="test-only-owner";p=prepare();$("token").value="test-only-new-owner";let q=$("save").click();
 resolve();await p;assert.equal($("signal-preview").textContent,"");
 pending.shift().resolve({role:"owner"});await q;
 p=prepare();resolve();await p;p=save();pending.shift().reject(Error("PRIVATE_FIXTURE"));await p;
 assert.equal(clicks.length,1);assert.equal($("signal-preview").textContent,"");
 assert.ok(!$("signal-status").textContent.includes("PRIVATE_FIXTURE"));
-p=prepare();resolve();await p;p=save();const old=token;token="changed-fixture";events.storage({key:tokenKey});token=old;events.storage({key:tokenKey});resolve();await p;
+p=prepare();resolve();await p;p=save();const old=token;token="test-only-changed";events.storage({key:tokenKey});token=old;events.storage({key:tokenKey});resolve();await p;
 assert.equal(clicks.length,1);assert.equal($("signal-preview").textContent,"");
 p=prepare();resolve();await p;p=save();onCreate=()=>events.pagehide();resolve();await p;onCreate=null;
 assert.equal(clicks.length,1);assert.equal(revoked.length,2);assert.equal($("signal-preview").textContent,"");
