@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 
 from kevoroom.fleet import (Decision, Job, Machine, NodeRegistry,
                             access_matrix, fleet_summary, issue_approval,
@@ -205,3 +206,85 @@ class NodeRegistryTests(unittest.TestCase):
                 {"id": "b", "address": "100.64.0.2"}]})
         with self.assertRaises(ValueError):
             Machine("x", capabilities=frozenset({"subscription-pool"}))
+
+    def test_explicit_sleep_and_future_heartbeats_cannot_route(self):
+        reg = NodeRegistry()
+        reg.register(Machine("sleep", awake=False, always_on=True,
+                             capabilities=frozenset({"ci"})), now=100)
+        reg.register(Machine("future", always_on=True,
+                             capabilities=frozenset({"ci"})), now=200)
+        reg.register(Machine("unknown", capabilities=frozenset({"ci"})))
+        reg.heartbeat("sleep", 101)
+        self.assertEqual(reg.health("sleep", 102), "online")
+        self.assertEqual(reg.health("future", 102), "unknown")
+        self.assertIsNone(route(Job("j", "ci"), reg.machines(102)).machine_id)
+        self.assertEqual(reg.idle_nodes(102), [])
+        restored = NodeRegistry.from_dict(reg.to_dict())
+        self.assertIsNone(route(Job("j", "ci"), restored.machines(102)).machine_id)
+
+    def test_invalid_clocks_and_thresholds_fail_closed(self):
+        reg = self.registry()
+        for bad in (float("nan"), float("inf"), -float("inf"), -1,
+                    True, "1000", [], 10**1000):
+            with self.subTest(bad=repr(bad)[:80]):
+                with self.assertRaises(ValueError):
+                    reg.register(Machine("new"), now=bad)
+                self.assertNotIn("new", reg.ids())
+                with self.assertRaises(ValueError):
+                    reg.heartbeat("mini", bad)
+                self.assertEqual(reg.health("mini", bad), "unknown")
+                self.assertIsNone(route(Job("j", "ci"), reg.machines(bad)).machine_id)
+                with self.assertRaises(ValueError):
+                    NodeRegistry.from_dict({"nodes": [{"id": "new",
+                                                        "last_seen": bad}]})
+                for threshold in ("stale_after", "offline_after"):
+                    self.assertEqual(reg.health("mini", 1010, **{threshold: bad}),
+                                     "unknown")
+        self.assertEqual(reg.health("mini", 1010, stale_after=10, offline_after=9),
+                         "unknown")
+        self.assertEqual(reg.health("mini", 1090), "online")
+        self.assertEqual(reg.health("mini", 1091), "stale")
+        self.assertEqual(reg.health("mini", 1601), "offline")
+
+    def test_receipts_fail_closed_on_invalid_worker_or_times(self):
+        f = fleet()
+        decision = route(Job("j", "ci", needs_controller_data=True), f)
+        receipt = issue_approval(decision, f, now=1000, ttl_seconds=60)
+        args = dict(job_id="j", worker_id=decision.machine_id,
+                    controller_id="laptop", now=1010)
+        self.assertEqual(validate_approval(receipt, **args),
+                         (True, "receipt structure valid"))
+        for worker in ("laptop", "missing", ""):
+            with self.assertRaises(ValueError):
+                issue_approval(Decision("j", worker, True), f, now=1000)
+        with self.assertRaises(ValueError):
+            issue_approval(Decision("j", decision.machine_id, "false"), f, now=1000)
+        sleeping = [replace(m, awake=False) if m.id == decision.machine_id else m
+                    for m in f]
+        with self.assertRaises(ValueError):
+            issue_approval(decision, sleeping, now=1000)
+        for bad in (float("nan"), float("inf"), -float("inf"), -1,
+                    True, "1000", None, [], 10**1000):
+            for field in ("now", "ttl_seconds"):
+                kw = dict(now=1000)
+                kw[field] = bad
+                with self.assertRaises(ValueError):
+                    issue_approval(decision, f, **kw)
+            self.assertFalse(validate_approval(receipt, **{**args, "now": bad})[0])
+            for field in ("issued_at", "expires_at"):
+                self.assertFalse(validate_approval(replace(receipt, **{field: bad}),
+                                                   **args)[0])
+        for ttl in (0, 3601):
+            with self.assertRaises(ValueError):
+                issue_approval(decision, f, now=1000, ttl_seconds=ttl)
+        with self.assertRaises(ValueError):
+            issue_approval(decision, f, now=1e300)
+        for now in (999, 1060, 1061):
+            self.assertFalse(validate_approval(receipt, **{**args, "now": now})[0])
+        for expiry in (999, 1000, 4601):
+            self.assertFalse(validate_approval(replace(receipt, expires_at=expiry),
+                                               **args)[0])
+        bad_id = replace(receipt, job_id="")
+        self.assertFalse(validate_approval(bad_id, **{**args, "job_id": ""})[0])
+        same_id = replace(receipt, worker_id="laptop")
+        self.assertFalse(validate_approval(same_id, **{**args, "worker_id": "laptop"})[0])

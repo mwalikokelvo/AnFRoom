@@ -60,8 +60,7 @@ def _ensure(room):
 
 def _is_human(room, actor):
     fresh = room._agent(actor["id"])
-    return fresh, (fresh.get("kind") == "human"
-                   or fresh["role"] in ("owner", "human"))
+    return fresh, fresh.get("kind") == "human"
 
 
 def guard_transition(room, actor, entity, from_state, to_state):
@@ -77,13 +76,20 @@ def guard_transition(room, actor, entity, from_state, to_state):
 def _context(room, actor, room_id, write=False):
     rm = room._room(room_id)
     room._require_not_public(rm, "decision asks")
+    if rm["e2ee"]:
+        raise PermissionError("decision and review records are not supported in E2EE rooms")
     fresh, human = _is_human(room, actor)
     if fresh["revoked"]:
         raise PermissionError("agent revoked")
     # Emergency stop stops agents, not the user answering.
     if not human:
-        room._require_active(actor, rm)
-    room._require_member(actor, rm, write=write)
+        room._require_active(fresh, rm)
+    room._require_member(fresh, rm, write=write)
+    # Core's owner exception must not turn an AI-labelled owner into a human.
+    if not human and room.db.execute(
+            "SELECT 1 FROM members WHERE room_id=? AND agent_id=? "
+            "AND status='banned'", (rm["id"], fresh["id"])).fetchone():
+        raise PermissionError("banned from this room")
     return rm, fresh, human
 
 
@@ -101,6 +107,17 @@ def _ask_row(room, ask_id):
     if not r:
         raise ValueError("unknown decision ask")
     return dict(r)
+
+
+def _authorized_ask(room, actor, ask_id):
+    # Resolve only the opaque room identifier before permission checks;
+    # do not load plaintext from an unsupported E2EE room.
+    ref = room.db.execute("SELECT room_id FROM decision_asks WHERE id=?",
+                          (ask_id,)).fetchone()
+    if not ref:
+        raise ValueError("unknown decision ask")
+    _context(room, actor, ref["room_id"])
+    return _ask_row(room, ask_id)
 
 
 def _public_ask(row):
@@ -153,8 +170,7 @@ def answer(room, actor, ask_id, answer_text):
     """Human-only. Records the answer; executes nothing."""
     with room.lock:
         _ensure(room)
-        row = _ask_row(room, ask_id)
-        rm, _, _ = _context(room, actor, row["room_id"])
+        row = _authorized_ask(room, actor, ask_id)
         guard_transition(room, actor, "decision_ask",
                          row["state"], "answered")
         if row["state"] != "pending":
@@ -187,8 +203,7 @@ def withdraw(room, actor, ask_id):
     workstream slot. Answered asks are history, never withdrawn."""
     with room.lock:
         _ensure(room)
-        row = _ask_row(room, ask_id)
-        _context(room, actor, row["room_id"])
+        row = _authorized_ask(room, actor, ask_id)
         _, human = _is_human(room, actor)
         if actor["id"] != row["asker_id"] and not human:
             raise PermissionError("only the asker or a human withdraws")

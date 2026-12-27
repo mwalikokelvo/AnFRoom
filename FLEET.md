@@ -12,7 +12,8 @@ controller's data.
    health (online / stale / offline / unknown), and routing only
    trusts nodes heard from recently. The registry persists as JSON
    (atomic write) and rejects duplicate ids, duplicate addresses and
-   malformed state (a serialized `"false"` is never awake).
+   malformed state (a serialized `"false"` is never awake). Fresh heartbeats
+   do not override an explicit sleeping state; invalid/future clocks are unknown.
 2. **Orchestration** — `kevoroom/fleet.py`: declare machines (role, real/
    virtual, OS/arch, always-on, awake, capabilities, load), declare jobs,
    get a placement with human reasons plus a rejection reason per machine
@@ -38,7 +39,7 @@ controller's data.
 
 ## Check
 
-`python -m unittest tests.test_fleet -v` (16 tests) — sleeping-controller,
+`python -m unittest tests.test_fleet -v` (19 tests) — sleeping-controller,
 VM/CI placement, Apple-silicon gate, approval flag + target-bound
 receipts, queue-instead-of-misplace, load balancing + determinism,
 access matrix, summary counts, duplicate/blank-id and malformed-state
@@ -51,11 +52,13 @@ board (machines, states, placements, access rule) for screenshot proof.
 
 Routing flags `approval_required`; a worker reading the controller
 additionally needs `issue_approval` — a receipt bound to that job,
-worker, controller, read-only scope and a short expiry — checked with
-`validate_approval` before the read. Unbound, expired or write-scope
-receipts never validate. Until a live runner checks receipts before
-real reads, this is policy with a checkable token, not proven
-enforcement: UNVERIFIED on real machines.
+worker, controller, read-only scope and an expiry of at most one hour
+(default five minutes). `validate_approval` checks structure, identity
+labels, and the half-open time interval [issued, expires). A valid
+structure is not authenticated user approval or single-use enforcement:
+a trusted runner must obtain actual user approval, bind it to the exact
+read, and prevent replay before performing real reads. This module does
+not supply that runner: UNVERIFIED on real machines.
 
 ## Honest limits vs a real mesh VPN (e.g. Tailscale)
 
@@ -69,7 +72,7 @@ install on any machine. It is not the same *thing*:
 | NAT traversal + relay fallback, reach from anywhere | Reachability is whatever transport already exists (SSH/relay) |
 | MagicDNS names resolve to nodes | Names are registry ids only; nothing resolves them |
 | Coordination server + key exchange | Local JSON file; no keys, no server |
-| ACLs enforced in the data path | Access matrix + approval receipts are policy, runner-enforced |
+| ACLs enforced in the data path | Access matrix + structural receipts are policy; enforcement needs a runner |
 
 A real mesh VPN was previously blocked in this setup and is not
 retried here. If the user later chooses one, registry ids/addresses

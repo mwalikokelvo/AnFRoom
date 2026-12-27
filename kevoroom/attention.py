@@ -124,16 +124,22 @@ def needs_you(room, actor, now=None):
     # not haunt the queue after the partner recovered.
     if room.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
                        "AND name='runs'").fetchone():
+        run_vis = vis
+        run_params = vp
+        if not owner:
+            run_vis += (" AND EXISTS (SELECT 1 FROM conv_participants cp "
+                        "WHERE cp.conv_id=c.id AND cp.agent_id=?)")
+            run_params = (*vp, actor["id"])
         for r in room.db.execute(
                 "SELECT r.id,r.status,r.current_step,r.heartbeat,"
                 "c.id,c.title,rm.name,rm.id,a.name FROM runs r "
                 "JOIN conversations c ON c.id=r.conv_id "
                 "JOIN rooms rm ON rm.id=c.room_id "
                 "JOIN agents a ON a.id=r.agent_id "
-                f"WHERE {vis} AND r.status IN ('blocked','failed','waiting') "
+                f"WHERE {run_vis} AND r.status IN ('blocked','failed','waiting') "
                 "AND r.id=(SELECT r2.id FROM runs r2 WHERE r2.conv_id=r.conv_id "
                 "ORDER BY r2.started DESC,r2.rowid DESC LIMIT 1) "
-                "AND c.archived=0", vp):
+                "AND c.archived=0", run_params):
             kind = "waiting_run" if r[1] == "waiting" else "blocked_run"
             items.append(_item(kind, r[0], r[5], r[6], r[7], r[3], now,
                                "you" if owner else "owner", owner,

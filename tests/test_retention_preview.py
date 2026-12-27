@@ -59,6 +59,15 @@ class RetentionPreviewTest(unittest.TestCase):
         self.assertGreaterEqual(out["domains"]["audit"]["eligible"], 1)
         self.assertEqual(self.counts(), before)
 
+    def test_recent_active_task_remains_protected(self):
+        self.room.db.execute("UPDATE tasks SET updated=? WHERE id='t-open'", (NOW - DAY,))
+        self.room.db.commit()
+        before = self.counts()
+        out = preview(self.room, self.owner, keep_days=90, now=NOW)
+        self.assertEqual(out['domains']['tasks']['eligible'], 1)
+        self.assertEqual(out['domains']['tasks']['protected'], 1)
+        self.assertEqual(self.counts(), before)
+
     def test_receipt_carries_no_content(self):
         out = preview(self.room, self.owner, keep_days=90, now=NOW)
         blob = repr(out)
