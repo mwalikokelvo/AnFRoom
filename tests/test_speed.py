@@ -23,10 +23,13 @@ SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
 RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 # Deferred scripts still cost cold-load bytes (and ride the SW
 # cache), so they are accounted explicitly instead of hiding
-# outside the shell budget. intake.js measured Dec 27: 20,768 raw /
-# 6,541 gzipped. The shell budget above was NOT raised for it.
-DEFERRED = ("intake.js",)
-DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 24_000, 8_000
+# outside the shell budget. All deferred scripts measured Dec 27
+# (functioning-honesty round): intake + workflow-files +
+# listing-pack + portable + partner-runs = 46,565 raw / 15,460
+# gzipped. The shell budget above was NOT raised for them.
+DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
+            "portable.js", "partner-runs.js")
+DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
 
 
 class SpeedTest(unittest.TestCase):
