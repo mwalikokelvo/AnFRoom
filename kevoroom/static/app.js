@@ -493,13 +493,10 @@ async function load(quiet = false) {
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     const d = await api("dashboard", {day_start: Math.floor(midnight.getTime() / 1000)});
     if (gen !== generation) return;
-    const focused = document.activeElement;
-    const focusKey = focused && focused.id ? "#" + focused.id
-      : focused && focused.dataset && focused.dataset.view ? "view:" + focused.dataset.view : "";
     lastDashboard = d;
     if (checkedUpdateGeneration !== gen) {
       checkedUpdateGeneration = gen;
-      void checkForUpdate();
+      checkForUpdate();
     }
     $("summary").textContent = d.summary;
     renderCounts(d); renderTableSeats(d.presence); renderViews(d); renderActivity(d.activity || []);
@@ -535,8 +532,7 @@ async function load(quiet = false) {
       if (gen !== generation) return;
     }
     applySearch();
-    for (const next of [loadOffline, loadRecipes, loadBots, loadOptimizer, loadDesk,
-      loadTracker, loadPill, loadReplay, loadCatalogue]) {
+    for (const next of [loadOffline,loadRecipes,loadBots,loadOptimizer,loadDesk,loadTracker,loadPill,loadReplay,loadCatalogue]) {
       await next(gen);
       if (gen !== generation) return;
     }
@@ -612,13 +608,13 @@ $("save").addEventListener("click", async () => {
   setStatus("Checking owner sign-in…");
   try {
     const me = await api("whoami", {}, token);
-    if (pendingOwner !== attempt || generation !== attempt.gen) return;
+    if (pendingOwner !== attempt || attempt.gen !== generation) return;
     if (me.role !== "owner") throw new Error("That token is not the owner token.");
     localStorage.setItem(tokenKey, token);
     pendingOwner = null;
     $("token").value = ""; await load();
   } catch (e) {
-    if (pendingOwner !== attempt || generation !== attempt.gen) return;
+    if (pendingOwner !== attempt || attempt.gen !== generation) return;
     pendingOwner = null;
     if (previous) localStorage.setItem(tokenKey, previous);
     clearDashboard(); setStatus(e.message);
@@ -2234,7 +2230,7 @@ $("hw-dispatch").addEventListener("click", async () => {
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
-    work:["intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
+    work:["intake-h","portable-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
     more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h"]};
