@@ -110,6 +110,19 @@ class NeedsYouTest(unittest.TestCase):
         self.assertNotIn("blocked_run", kinds)
         self.assertIn("waiting_run", kinds)
 
+    def test_run_attention_requires_conversation_participation(self):
+        self.room.add_member(self.owner, "ops", self.out["agent_id"])
+        conv = self.room.create_conversation(self.builder, "ops", "Synthetic private thread")
+        run = self.room.start_run(self.builder, conv["id"], "fixture")
+        self.room.update_run(self.builder, run["run_id"], "blocked", "synthetic step")
+        for actor in (self.owner, self.builder):
+            items = needs_you(self.room, actor, now=self.now)["items"]
+            self.assertTrue(any(i["ref"] == run["run_id"] for i in items))
+        self.assertFalse(any(c["id"] == conv["id"] for c in self.room.list_conversations(self.outsider)))
+        items = needs_you(self.room, self.outsider, now=self.now)["items"]
+        self.assertFalse(any(i["ref"] == run["run_id"] for i in items))
+        self.assertFalse(any(i.get("conversation_id") == conv["id"] for i in items))
+
     def test_dispatch_route(self):
         self._task("Via api", "Needs User")
         out = dispatch(self.room, self.owner_reg["token"], "needs_you", {})
