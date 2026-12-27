@@ -285,7 +285,7 @@ def validate_budget(budget):
         v = budget[k]
         if isinstance(v, bool) or not isinstance(v, (int, float)) \
                 or not 0 < v <= cap:
-            raise ValueError(f"budget.{k}: number 0-{cap}")
+            raise ValueError(f"budget.{k}: number above 0, at most {cap}")
         out[k] = v
     return out
 
@@ -459,6 +459,9 @@ def factory_metrics(room, actor):
     budget = ({"jobs_declared": len(declared),
                **{k: sum(d.get(k, 0) for d in declared)
                   for k in BUDGET_FIELDS},
+               "declared_by_field": {
+                   k: sum(1 for d in declared if k in d)
+                   for k in BUDGET_FIELDS},
                "note": "declared at start; recorded CI above is "
                        "the spend, declared is the plan"}
               if declared else

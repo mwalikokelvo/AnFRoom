@@ -218,6 +218,8 @@ class BudgetTest(unittest.TestCase):
         self.assertIn("not declared",
                       self.r.factory_metrics(self.owner)["budget"])
         for bad in ({"ci_minutes": 0}, {"tokens": -1},
-                    {"money": 5}, {"owner_minutes": "ten"}, {}):
+                    {"money": 5}, {"owner_minutes": "ten"}, {},
+                    {"tokens": True}, {"tokens": float("nan")},
+                    {"ci_minutes": 601}, {"owner_minutes": 481}):
             with self.assertRaises(ValueError):
                 self.job(budget=bad)
