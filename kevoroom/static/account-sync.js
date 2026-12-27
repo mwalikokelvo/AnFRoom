@@ -91,7 +91,13 @@ function asDominates(a, b) {
 function asMerge(existing, incoming) {
   if (!existing) return [incoming, null];
   const sameVv = JSON.stringify(existing.vv) === JSON.stringify(incoming.vv);
-  if (sameVv && existing.ciphertext === incoming.ciphertext) return [existing, null];
+  if (sameVv) {
+    if (existing.ciphertext === incoming.ciphertext
+        && existing.tombstone === incoming.tombstone) return [existing, null];
+    const winner = existing.ciphertext >= incoming.ciphertext ? existing : incoming;
+    const loser = winner === existing ? incoming : existing;
+    return [winner, { id: winner.id, reason: "same-vv", winnerVv: winner.vv, loserVv: loser.vv }];
+  }
   if (!sameVv && asDominates(incoming.vv, existing.vv)) return [incoming, null];
   const receipt = (w, l, reason) => ({ id: w.id, reason, winnerVv: w.vv, loserVv: l.vv });
   if (!sameVv && asDominates(existing.vv, incoming.vv))
@@ -261,7 +267,10 @@ async function asLogin() {
 async function asUnlock() {
   const email = asStore.get("email", "");
   const { salt } = await asApi("POST", "/api/account/salt", { email });
-  asState.key = await asDeriveKey(enc.encode($as("as-unlock-password").value), unb64(salt));
+  const key = await asDeriveKey(enc.encode($as("as-unlock-password").value), unb64(salt));
+  const probe = Object.values(asStore.get("records", {})).find((r) => !r.tombstone);
+  if (probe) await asDecryptRecord(AS_NS, probe, key); // throws: wrong password
+  asState.key = key;
   asStatus("Unlocked on this device.");
   await asSync();
 }

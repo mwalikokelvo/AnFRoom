@@ -115,10 +115,6 @@
       </div>
       <p class="meta">A passkey signs you in; decrypting synced data still
       needs your password or recovery key.</p>
-      <div id="as-recovery" hidden>
-        <p><strong>Recovery key — shown once, save it now:</strong></p>
-        <p id="as-recovery-key" class="as-recovery-key"></p>
-      </div>
       <h3>Forgot password?</h3>
       <label for="as-reset-recovery">Recovery key</label>
       <input id="as-reset-recovery" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -150,6 +146,10 @@
         <button id="as-signout-everywhere" type="button" class="secondary">Sign out everywhere</button>
         <button id="as-delete" type="button" class="secondary">Delete account</button>
       </div>
+    </div>
+    <div id="as-recovery" hidden>
+      <p><strong>Recovery key — shown once, save it now:</strong></p>
+      <p id="as-recovery-key" class="as-recovery-key"></p>
     </div>
     <p id="as-status" role="status" aria-live="polite"></p>
   </section>

@@ -282,6 +282,12 @@ class AccountSyncTests(unittest.TestCase):
         self.assertEqual(status, 400)
         status, _ = self.srv.handle("GET", "/api/sync/anf", {})
         self.assertEqual(status, 401)
+        far_future = encrypt_record(self.key, "anf", "x", MARKER,
+                                    {self.dev_a: 1}, 9_999_999_999_999)
+        status, _ = self.srv.handle("PUT", "/api/sync/anf",
+                                    self.auth(self.token_a),
+                                    {"records": [far_future]})
+        self.assertEqual(status, 400)  # LWW poisoning refused
 
 
 # --- passkey ceremony, signed in pure Python -------------------------------

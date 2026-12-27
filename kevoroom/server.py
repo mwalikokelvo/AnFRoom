@@ -987,8 +987,12 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 if is_account_path(self.path):
                     status, obj = accounts.handle("POST", self.path,
                                                   self.headers, body)
+                    if status == 401:
+                        limiter.check(client, "auth_failure")
                     self._send(status, obj); return
                 status, obj = accounts.handle(method, path, self.headers, body)
+                if status == 401:
+                    limiter.check(client, "auth_failure")
                 self._send(status, obj)
             except PermissionError as e:
                 if not body_read:

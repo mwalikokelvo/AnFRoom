@@ -398,9 +398,19 @@ class AccountSync:
             "WHERE s.token_hash = ?", (token_hash,)).fetchone()
         if not row or row["revoked"] or row["expires"] < self._now():
             raise PermissionError("session invalid, revoked, or expired")
-        self.db.execute("UPDATE devices SET last_seen = ? WHERE id = ?",
-                        (int(self._now()), row["device_id"]))
+        with self.db:
+            self.db.execute("UPDATE devices SET last_seen = ? WHERE id = ?",
+                            (int(self._now()), row["device_id"]))
         return row["email"], row["device_id"]
+
+    _DUMMY_HASH = None
+
+    def _proof_ok(self, proof, row, field):
+        # Unknown account still pays one scrypt: no timing enumeration.
+        if AccountSync._DUMMY_HASH is None:
+            AccountSync._DUMMY_HASH = _scrypt_hash("0" * 64)
+        return _scrypt_ok(proof, row[field] if row
+                          else AccountSync._DUMMY_HASH) and bool(row)
 
     def _account(self, email):
         return self.db.execute(
@@ -438,7 +448,7 @@ class AccountSync:
         email = _email(body.get("email"))
         proof = _proof(body.get("authProof"))
         row = self._account(email)
-        if not row or not _scrypt_ok(proof, row["proof_hash"]):
+        if not self._proof_ok(proof, row, "proof_hash"):
             return 401, {"error": "email or password not recognised"}
         with self.db:
             token, device_id = self._new_session(
@@ -454,7 +464,7 @@ class AccountSync:
         email = _email(body.get("email"))
         recovery = _proof(body.get("recoveryProof"), "recoveryProof")
         row = self._account(email)
-        if not row or not _scrypt_ok(recovery, row["recovery_hash"]):
+        if not self._proof_ok(recovery, row, "recovery_hash"):
             return 401, {"error": "email or recovery key not recognised"}
         return 200, {"salt": row["salt"],
                      "wrappedKey": json.loads(row["wrapped_key"]),
@@ -476,7 +486,7 @@ class AccountSync:
             raise ValueError("newSalt must be 16 bytes")
         wrapped = _validate_wrapped(body.get("wrappedKey"))
         row = self._account(email)
-        if not row or not _scrypt_ok(recovery, row["recovery_hash"]):
+        if not self._proof_ok(recovery, row, "recovery_hash"):
             return 401, {"error": "email or recovery key not recognised"}
         with self.db:
             self.db.execute(
@@ -574,6 +584,14 @@ class AccountSync:
             raise ValueError("records must be a list of at most "
                              f"{MAX_RECORDS_PER_PUT}")
         validated = [_validate_record(r) for r in incoming]
+        horizon = int((self._now() + 7 * 24 * 3600) * 1000)
+        if any(r["updatedAt"] > horizon for r in validated):
+            raise ValueError("updatedAt too far in the future")
+        held = self.db.execute(
+            "SELECT COUNT(*) c FROM records WHERE email=? AND ns=?",
+            (email, ns)).fetchone()["c"]
+        if held + len(validated) > 10_000:
+            raise ValueError("namespace record cap reached")
         receipts = []
         with self.db:
             # Tombstones retained 90 days, then purged.
@@ -739,6 +757,8 @@ class AccountSync:
                 return self._route(method.upper(), path, headers, body)
             except PermissionError as e:
                 return 401, {"error": str(e)}
+            except sqlite3.IntegrityError:
+                return 409, {"error": "conflict; sign in instead"}
             except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
                 return 400, {"error": str(e) or "bad request"}
 
