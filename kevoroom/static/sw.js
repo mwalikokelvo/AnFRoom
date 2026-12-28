@@ -5,7 +5,7 @@
 const CACHE = "kevo-room-shell-v8";
 const SHELL = ["/", "/index.html", "/app.js", "/styles.css", "/motion.js", "/motion.css", "/listing-pack.js", "/manifest.webmanifest",
                "/icon.svg", "/icon-192.png", "/icon-512.png", "/intake.js",
-               "/workflow-files.js", "/portable.js", "/partner-runs.js"];
+               "/workflow-files.js", "/portable.js", "/partner-runs.js", "/folderlib.js"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

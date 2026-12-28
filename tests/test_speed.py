@@ -27,9 +27,13 @@ RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 # (functioning-honesty round): intake + workflow-files +
 # listing-pack + portable + partner-runs = 46,565 raw / 15,460
 # gzipped. The shell budget above was NOT raised for them.
+# Dec 27 item 24C adds folderlib.js (folder agents + tool
+# allowlists + prompt library panel, form built in JS): deferred
+# measured 55,263 raw / 18,438 gzipped; budgets raised to match,
+# shell budget still NOT raised.
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
-            "portable.js", "partner-runs.js")
-DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
+            "portable.js", "partner-runs.js", "folderlib.js")
+DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 57_000, 19_500
 
 
 class SpeedTest(unittest.TestCase):
