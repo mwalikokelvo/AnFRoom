@@ -136,7 +136,7 @@ let token="test-only-owner", failRead=false, onCreate=null;
 const tokenKey="fixture-key";
 const localStorage={getItem:()=>{if(failRead)throw Error("read unavailable");return token},setItem:(_,v)=>token=v,removeItem:()=>token=null};
 const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:"",value:"",disabled:false,replaceChildren(){this.textContent=""},remove(){},addEventListener(_,f){this.click=f}});return nodes.get(id)};
-const document={body:{append(){}},querySelectorAll:()=>[],createElement(){return {click(){clicks.push(this.download)},remove(){}}}};
+const document={body:{append(){}},querySelectorAll:()=>[],dispatchEvent(){return true},createElement(){return {click(){clicks.push(this.download)},remove(){}}}};
 const window={addEventListener:(k,f)=>events[k]=f};
 const URL={createObjectURL(blob){blobs.push(blob);if(onCreate)onCreate();return "blob:fixture"},revokeObjectURL:u=>revoked.push(u)};
 const setTimeout=f=>f(), renderViews=()=>{}, setStatus=()=>{}, load=async()=>{};
