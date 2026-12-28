@@ -10,7 +10,7 @@ paid SaaS shapes, patterns only, no code/look copied, nothing installed.
 - Automation flows (Zapier/Activepieces shape): local triggers and an
   allowlist of in-room actions only; a flow can never send, spend,
   post externally, or run code. Every run leaves a receipt.
-- Dictation desk (Wispr/Handy shape): hold-to-talk session records,
+- Dictation desk (Wispr/Handy shape): session records,
   deterministic transcript cleanup (fillers, spoken punctuation), and
   named-target insert records. Honest limit: speech recognition itself
   is the device's (or pasted text); this module never claims to hear.
@@ -27,7 +27,7 @@ from .core import _id, _now, _scan
 STAGES = ["lead", "qualified", "proposal", "won", "lost"]
 ISSUE_STATES = ["backlog", "todo", "in_progress", "in_review", "done", "cancelled"]
 BLOCK_TYPES = {"heading", "text", "todo", "row"}
-FLOW_ACTIONS = {"add_note_block", "move_deal", "create_issue", "ledger_memo"}
+FLOW_ACTIONS = {"add_note_block", "move_deal", "create_issue", "memo_block"}
 FLOW_TRIGGERS = {"manual", "deal_won", "issue_done", "entry_posted"}
 
 SCHEMA = """
@@ -69,6 +69,12 @@ def _text(v, field, limit=300):
     return v
 
 
+def _int(v, field):
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise ValueError(f"{field} must be an integer")
+    return v
+
+
 def _rows(room, sql, args=()):
     return [dict(r) for r in room.db.execute(sql, args)]
 
@@ -79,7 +85,7 @@ def contact_add(room, actor, name, email="", company=""):
     cid = _id()
     room.db.execute("INSERT INTO twin_contacts VALUES(?,?,?,?,?)",
                     (cid, _text(name, "name", 120),
-                     str(email or "")[:160], str(company or "")[:120], _now()))
+                     _scan(str(email or ""), str(company or "")) or str(email or "")[:160], str(company or "")[:120], _now()))
     room.db.commit(); room._audit(actor["id"], "twin_contact_add", name)
     return {"id": cid, "name": name}
 
@@ -89,7 +95,7 @@ def deal_add(room, actor, contact_id, title, amount_cents=0, probability=0):
     if not room.db.execute("SELECT 1 FROM twin_contacts WHERE id=?",
                            (contact_id,)).fetchone():
         raise ValueError("unknown contact")
-    amount, prob = int(amount_cents), int(probability)
+    amount, prob = _int(amount_cents, "amount_cents"), _int(probability, "probability")
     if amount < 0 or not 0 <= prob <= 100:
         raise ValueError("amount_cents >= 0 and probability 0..100 required")
     did, now = _id(), _now()
@@ -104,26 +110,27 @@ def deal_move(room, actor, deal_id, stage):
     room._require_owner(actor); _ensure(room)
     if stage not in STAGES:
         raise ValueError(f"stage must be one of {STAGES}")
-    cur = room.db.execute("UPDATE twin_deals SET stage=?, updated=? WHERE id=?",
-                          (stage, _now(), deal_id))
-    if cur.rowcount == 0:
+    prev = room.db.execute("SELECT stage FROM twin_deals WHERE id=?",
+                           (deal_id,)).fetchone()
+    if not prev:
         raise ValueError("unknown deal")
+    room.db.execute("UPDATE twin_deals SET stage=?, updated=? WHERE id=?",
+                    (stage, _now(), deal_id))
     room.db.commit(); room._audit(actor["id"], "twin_deal_move", f"{deal_id}:{stage}")
-    if stage == "won":
+    if stage == "won" and prev["stage"] != "won":
         _fire(room, actor, "deal_won", {"deal_id": deal_id})
     return {"id": deal_id, "stage": stage}
 
 
 def pipeline(room, actor):
-    _ensure(room)
+    room._require_owner(actor); _ensure(room)
     deals = _rows(room, "SELECT * FROM twin_deals ORDER BY created")
     out = {}
     for s in STAGES:
         rows = [d for d in deals if d["stage"] == s]
         out[s] = {"count": len(rows),
                   "amount_cents": sum(d["amount_cents"] for d in rows),
-                  "weighted_cents": sum(d["amount_cents"] * d["probability"] // 100
-                                        for d in rows),
+                  "weighted_cents": sum(d["amount_cents"] * (100 if s == "won" else 0 if s == "lost" else d["probability"]) // 100 for d in rows),
                   "deals": rows}
     return {"stages": out,
             "contacts": _rows(room, "SELECT * FROM twin_contacts ORDER BY created"),
@@ -141,7 +148,8 @@ def account_add(room, actor, name, kind="asset"):
                         (aid, _text(name, "account name", 80), kind, _now()))
     except sqlite3.IntegrityError:
         room.db.rollback(); raise ValueError("account already exists")
-    room.db.commit(); return {"id": aid, "name": name, "kind": kind}
+    room.db.commit(); room._audit(actor["id"], "twin_account_add", name)
+    return {"id": aid, "name": name, "kind": kind}
 
 
 def entry_post(room, actor, memo, lines):
@@ -153,10 +161,13 @@ def entry_post(room, actor, memo, lines):
     names = {r["name"] for r in _rows(room, "SELECT name FROM twin_accounts")}
     clean, td, tc = [], 0, 0
     for ln in lines:
+        if not isinstance(ln, dict):
+            raise ValueError("each line must be an object")
         acct = str(ln.get("account", ""))
         if acct not in names:
             raise ValueError(f"unknown account {acct!r}; add it first")
-        d, c = int(ln.get("debit_cents", 0)), int(ln.get("credit_cents", 0))
+        d = _int(ln.get("debit_cents", 0), "debit_cents")
+        c = _int(ln.get("credit_cents", 0), "credit_cents")
         if d < 0 or c < 0 or (d and c) or not (d or c):
             raise ValueError("each line is debit xor credit, positive cents")
         td += d; tc += c
@@ -172,7 +183,7 @@ def entry_post(room, actor, memo, lines):
 
 
 def trial_balance(room, actor):
-    _ensure(room)
+    room._require_owner(actor); _ensure(room)
     bal = {}
     for e in _rows(room, "SELECT lines FROM twin_entries"):
         for ln in json.loads(e["lines"]):
@@ -189,8 +200,9 @@ def issue_add(room, actor, title, cycle="", priority=0):
     iid, now = _id(), _now()
     room.db.execute("INSERT INTO twin_issues VALUES(?,?,?,?,?,?,?)",
                     (iid, _text(title, "title", 200), "backlog",
-                     str(cycle or "")[:40], int(priority), now, now))
-    room.db.commit(); return {"id": iid, "state": "backlog"}
+                     _scan(str(cycle or "")) or _scan(str(cycle or "")) or str(cycle or "")[:40], _int(priority, "priority"), now, now))
+    room.db.commit(); room._audit(actor["id"], "twin_issue_add", title)
+    return {"id": iid, "state": "backlog"}
 
 
 def issue_move(room, actor, issue_id, state):
@@ -208,7 +220,7 @@ def issue_move(room, actor, issue_id, state):
 
 
 def board(room, actor, cycle=""):
-    _ensure(room)
+    room._require_owner(actor); _ensure(room)
     rows = _rows(room, "SELECT * FROM twin_issues ORDER BY priority DESC, created")
     if cycle:
         rows = [r for r in rows if r["cycle"] == cycle]
@@ -225,7 +237,11 @@ def flow_add(room, actor, name, trigger, steps):
         raise ValueError(f"trigger must be one of {sorted(FLOW_TRIGGERS)}")
     if not isinstance(steps, list) or not steps:
         raise ValueError("a flow needs at least one step")
+    if len(steps) > 20:
+        raise ValueError("a flow has at most 20 steps")
     for st in steps:
+        if not isinstance(st, dict) or not isinstance(st.get("args", {}), dict):
+            raise ValueError("each step must be an object with object args")
         if st.get("action") not in FLOW_ACTIONS:
             raise ValueError(
                 f"action {st.get('action')!r} not allowed; local allowlist "
@@ -239,11 +255,24 @@ def flow_add(room, actor, name, trigger, steps):
                          json.dumps(steps), _now()))
     except sqlite3.IntegrityError:
         room.db.rollback(); raise ValueError("flow name already exists")
-    room.db.commit(); return {"id": fid, "name": name}
+    room.db.commit(); room._audit(actor["id"], "twin_flow_add", name)
+    return {"id": fid, "name": name}
 
 
 def _run_steps(room, actor, flow, context):
     done = []
+    try:
+        return _run_steps_inner(room, actor, flow, context, done)
+    except Exception as exc:
+        rid = _id()
+        room.db.execute("INSERT INTO twin_flow_runs VALUES(?,?,?,?)",
+                        (rid, flow["id"], json.dumps(
+                            {"steps_done": done, "error": str(exc)}), _now()))
+        room.db.commit()
+        raise
+
+
+def _run_steps_inner(room, actor, flow, context, done):
     for st in json.loads(flow["steps"]):
         a, args = st["action"], st.get("args", {})
         if a == "add_note_block":
@@ -254,7 +283,7 @@ def _run_steps(room, actor, flow, context):
                       args.get("stage", "qualified"))
         elif a == "create_issue":
             issue_add(room, actor, args.get("title", f"from flow {flow['name']}"))
-        elif a == "ledger_memo":
+        elif a == "memo_block":
             block_add(room, actor, "ledger-memos", "text",
                       args.get("text", "flow memo"))
         done.append(a)
@@ -278,26 +307,31 @@ def flow_run(room, actor, flow_id):
 
 
 def _fire(room, actor, trigger, context):
-    if getattr(room, "_twin_firing", 0) >= 3:
-        return
-    room._twin_firing = getattr(room, "_twin_firing", 0) + 1
-    try:
+    # Total-run budget across nested fires: breadth cannot explode.
+    if getattr(room, "_twin_budget", None) is None:
+        room._twin_budget = [50]
+        try:
+            _fire_inner(room, actor, trigger, context)
+        finally:
+            room._twin_budget = None
+    else:
         _fire_inner(room, actor, trigger, context)
-    finally:
-        room._twin_firing -= 1
 
 
 def _fire_inner(room, actor, trigger, context):
     for flow in _rows(room, "SELECT * FROM twin_flows WHERE trigger=? AND enabled=1",
                       (trigger,)):
-        try:
-            _run_steps(room, actor, flow, context)
-        except Exception as exc:  # receipt the failure, never fake success
+        if room._twin_budget[0] <= 0:
             rid = _id()
             room.db.execute("INSERT INTO twin_flow_runs VALUES(?,?,?,?)",
-                            (rid, flow["id"],
-                             json.dumps({"error": str(exc)}), _now()))
-            room.db.commit()
+                            (rid, flow["id"], json.dumps(
+                                {"error": "flow run budget exhausted"}), _now()))
+            room.db.commit(); continue
+        room._twin_budget[0] -= 1
+        try:
+            _run_steps(room, actor, flow, context)
+        except Exception:
+            pass  # _run_steps already receipted the failure
 
 
 # -- Dictation desk -------------------------------------------------------
@@ -310,7 +344,17 @@ _SPOKEN = [(" new paragraph ", "\n\n"), (" new line ", "\n"),
 def clean_transcript(raw):
     text = " " + str(raw or "").strip() + " "
     for spoken, mark in _SPOKEN:
-        text = text.replace(spoken, mark + " ")
+        if mark.startswith("\n"):
+            continue
+        if mark in ",:":
+            text = text.replace(spoken, mark + " ")
+        else:
+            text = re.sub(r"\s" + re.escape(spoken.strip()) +
+                          r"(?=\s+(?:new (?:line|paragraph)\b)|\s*$)",
+                          mark, text)
+    for spoken, mark in _SPOKEN:
+        if mark.startswith("\n"):
+            text = text.replace(spoken, mark + " ")
     text = _FILLERS.sub("", text)
     text = re.sub(r"\s+([.,?!:])", r"\1", text)
     text = re.sub(r"[ \t]+", " ", text)
@@ -354,7 +398,8 @@ def block_add(room, actor, page, type_, text, props=None):
                     (bid, _text(page, "page", 80), type_,
                      _text(text, "block text", 4000),
                      json.dumps(props), _now()))
-    room.db.commit(); return {"id": bid, "page": page, "type": type_}
+    room.db.commit(); room._audit(actor["id"], "twin_block_add", page)
+    return {"id": bid, "page": page, "type": type_}
 
 
 def block_toggle(room, actor, block_id):
@@ -372,7 +417,7 @@ def block_toggle(room, actor, block_id):
 
 def database_view(room, actor, page, filter_prop="", filter_value="",
                   sort_prop="", group_prop=""):
-    _ensure(room)
+    room._require_owner(actor); _ensure(room)
     rows = _rows(room, "SELECT * FROM twin_blocks WHERE page=? ORDER BY created",
                  (page,))
     for r in rows:
@@ -392,7 +437,7 @@ def database_view(room, actor, page, filter_prop="", filter_value="",
 
 # -- Snapshot / receipt ---------------------------------------------------
 def snapshot(room, actor):
-    _ensure(room)
+    room._require_owner(actor); _ensure(room)
     return {"pipeline": pipeline(room, actor),
             "trial_balance": trial_balance(room, actor),
             "board": board(room, actor),
@@ -411,3 +456,14 @@ def receipt(room, actor):
                        "issues": sum(snap["board"]["counts"].values()),
                        "flows": len(snap["flows"]),
                        "dictation": len(snap["dictation"])}}
+
+
+def counts(room, actor):
+    room._require_owner(actor); _ensure(room)
+    q = lambda sql: room.db.execute(sql).fetchone()[0]
+    stages = {s: q(f"SELECT COUNT(*) FROM twin_deals WHERE stage='{s}'")
+              for s in STAGES}
+    return {"stages": stages, "contacts": q("SELECT COUNT(*) FROM twin_contacts"),
+            "issues": q("SELECT COUNT(*) FROM twin_issues"),
+            "notes": q("SELECT COUNT(*) FROM twin_blocks WHERE page='notes'"),
+            "flows": q("SELECT COUNT(*) FROM twin_flows")}

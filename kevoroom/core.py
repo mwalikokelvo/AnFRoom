@@ -1489,6 +1489,9 @@ class Room:
     def twin_snapshot(self, actor):
         from .open_twins import snapshot
         with self.lock: return snapshot(self, actor)
+    def twin_counts(self, actor):
+        from .open_twins import counts
+        with self.lock: return counts(self, actor)
     def twin_receipt(self, actor):
         from .open_twins import receipt
         with self.lock: return receipt(self, actor)
@@ -1929,6 +1932,7 @@ class Room:
         from .gate import _ensure as _ensure_gate; _ensure_gate(self)
         from .registry import _ensure as _ensure_registry; _ensure_registry(self)
         from .ack_tracker import _ensure as _ensure_ack; _ensure_ack(self)
+        from .open_twins import _ensure as _ensure_twins; _ensure_twins(self)
         out = {}
         for table in ("rooms", "members", "messages", "tasks", "decisions", "audit", "adapters",
                       "devices", "room_key_wraps",
@@ -1945,7 +1949,10 @@ class Room:
                       "intake_checks", "builder_checks", "hr_checks",
                       "room_service_checks", "prefect_checks",
                       "git_repos", "board_marks", "git_proposals", "assist_requests",
-                      "capabilities", "correction_rules"):
+                      "capabilities", "correction_rules",
+                      "twin_contacts", "twin_deals", "twin_accounts",
+                      "twin_entries", "twin_issues", "twin_flows",
+                      "twin_flow_runs", "twin_dictation", "twin_blocks"):
             out[table] = [dict(r) for r in self.db.execute(f"SELECT * FROM {table}")]
         out["agents"] = [dict(r) for r in self.db.execute(
             "SELECT id,name,role,kind,capabilities,paused,revoked,last_heartbeat,created FROM agents")]

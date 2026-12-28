@@ -30,9 +30,9 @@ look copied, nothing installed, no spending.
 | Wispr → Handy | MIT (brand assets excluded), no paid tier | Desktop only, local models 31 MB–1.6 GB, first-run download | Dictation desk: cleanup + named-target record; recognition is device's, labelled |
 | Notion → AppFlowy | AGPL-3.0 client; current server closed-source commercial | Docker ~14 services; free 1 seat + 3 guests, web-only | Notes blocks + database views filter/sort/group |
 
-## Functioning vs manual (in the panel itself)
+## Functioning vs manual (panel labels API-only slices)
 
-Functions: pipeline math, balanced-entry refusal, board counts,
+Panel functions: add contact/issue/note, dictation cleanup, counts. API functions: pipeline math, balanced-entry refusal, board counts,
 flow execution with receipts (allowlist only — never send, spend,
 post externally, or run code), transcript cleanup, block database
 views. Manual, labelled: ledger is records only, not tax software;

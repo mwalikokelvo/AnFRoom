@@ -22,7 +22,7 @@ class OpenTwinsTest(unittest.TestCase):
                                   "args": {"page": "wins", "text": "deal won"}}])
         self.room.twin_deal_move(self.owner, d["id"], "won")
         snap = self.room.twin_snapshot(self.owner)
-        self.assertEqual(snap["pipeline"]["stages"]["won"]["weighted_cents"], 5000)
+        self.assertEqual(snap["pipeline"]["stages"]["won"]["weighted_cents"], 10000)
         self.assertEqual(len(snap["flow_runs"]), 1)
         view = self.room.twin_database_view(self.owner, "wins")
         self.assertEqual(view["count"], 1)
@@ -89,6 +89,41 @@ class OpenTwinsTest(unittest.TestCase):
         self.assertEqual(len(view["groups"]["open"]), 2)
         t = self.room.twin_block_add(self.owner, "db", "todo", "task")
         self.assertTrue(self.room.twin_block_toggle(self.owner, t["id"])["done"])
+
+    def test_reads_owner_only_and_scan_fields(self):
+        with self.assertRaises(PermissionError):
+            self.room.twin_snapshot(self.bot)
+        with self.assertRaises(PermissionError):
+            self.room.twin_counts(self.bot)
+        with self.assertRaises(ValueError):
+            self.room.twin_contact_add(self.owner, "X",
+                                       company="password=hunter2secret")
+        with self.assertRaises(ValueError):
+            self.room.twin_issue_add(self.owner, "X",
+                                     cycle="sk-1234567890abcdefghij")
+
+    def test_flow_failure_receipt_and_budget(self):
+        f = self.room.twin_flow_add(self.owner, "bad-move", "manual",
+                                    [{"action": "create_issue",
+                                      "args": {"title": "partial"}},
+                                     {"action": "move_deal",
+                                      "args": {"deal_id": "ghost",
+                                               "stage": "won"}}])
+        with self.assertRaises(ValueError):
+            self.room.twin_flow_run(self.owner, f["id"])
+        runs = self.room.twin_snapshot(self.owner)["flow_runs"]
+        self.assertEqual(len(runs), 1)
+        self.assertIn("create_issue", runs[0]["detail"])
+        self.assertIn("error", runs[0]["detail"])
+
+    def test_clean_transcript_keeps_ordinary_words(self):
+        self.assertEqual(clean_transcript("the period of time"),
+                         "The period of time.")
+
+    def test_export_includes_twin_tables(self):
+        self.room.twin_contact_add(self.owner, "Ada")
+        out = self.room.export(self.owner)
+        self.assertEqual(len(out["twin_contacts"]), 1)
 
     def test_tools_registered_and_receipt_stable(self):
         for name in ("twin_snapshot", "twin_entry_post", "twin_flow_run"):
