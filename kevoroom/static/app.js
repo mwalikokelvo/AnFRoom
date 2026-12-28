@@ -8,7 +8,10 @@ let lastDashboard = null;
 let checkedUpdateGeneration = -1;
 let activeView = "all";
 let askQuery = "";
-let loading = false;
+let loading = null;
+let pendingOwner = null;
+let activeRepo = "";
+let replayId = null, replayView = null;
 let activeAsk = "";
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 function scrollToId(id) {
@@ -23,8 +26,58 @@ function el(tag, text, cls) {
   if (cls) n.className = cls;
   return n;
 }
-async function api(method, args = {}) {
-  const token = localStorage.getItem(tokenKey) || "";
+/* Mobile form UX: plain error under the box; DOB number-pad mask
+   with age echo, never a calendar. Guarded by tools/form_check.py. */
+function fieldError(input, message) {
+  clearFieldError(input);
+  const err = el("p", message, "field-error");
+  err.id = input.id + "-error";
+  err.setAttribute("role", "alert");
+  input.after(err);
+  input.setAttribute("aria-invalid", "true");
+  input.setAttribute("aria-describedby", err.id);
+  input.addEventListener("input", () => clearFieldError(input),
+    {once: true});
+  input.focus();
+}
+function clearFieldError(input) {
+  const err = input.id && document.getElementById(input.id + "-error");
+  if (err) err.remove();
+  input.removeAttribute("aria-invalid");
+  if (input.getAttribute("aria-describedby") === input.id + "-error")
+    input.removeAttribute("aria-describedby");
+}
+function formatDob(value) {
+  const d = String(value).replace(/\D/g, "").slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)]
+    .filter(Boolean).join("/");
+}
+function dobAge(value, now) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value).trim());
+  if (!m) return null;
+  const born = new Date(+m[3], +m[1] - 1, +m[2]);
+  if (born.getMonth() !== +m[1] - 1 || born.getDate() !== +m[2])
+    return null;
+  const today = now || new Date();
+  let age = today.getFullYear() - born.getFullYear();
+  if (today < new Date(today.getFullYear(), born.getMonth(),
+                       born.getDate())) age -= 1;
+  return age >= 0 && age <= 130 ? age : null;
+}
+document.querySelectorAll("[data-dob]").forEach((input) => {
+  const echo = document.querySelector(
+    `[data-dob-age-for="${input.id}"]`);
+  input.addEventListener("input", () => {
+    input.value = formatDob(input.value);
+    if (!echo) return;
+    const age = dobAge(input.value);
+    echo.textContent = input.value.length < 10 ? ""
+      : age === null ? "Check that date — use MM/DD/YYYY."
+      : "Age " + age + ".";
+  });
+});
+async function api(method, args = {}, ownerCandidate) {
+  const token = ownerCandidate === undefined ? localStorage.getItem(tokenKey) || "" : ownerCandidate;
   if (!token) throw new Error("Enter your owner token first.");
   const r = await fetch("/api/" + method, {
     method: "POST",
@@ -58,7 +111,11 @@ function factoryChips(f) {
   box.append(el("p", "Factory " + f.state + " \u00b7 round " + f.round +
     " \u00b7 rework " + f.reworks + " of " + f.max_reworks +
     " \u00b7 criteria " + f.criteria_met.length + "/" + f.criteria.length +
-    (f.pending.length ? " \u00b7 waiting on " + f.pending.join(", ") : ""), "meta"));
+    (f.pending.length ? " \u00b7 waiting on " + f.pending.join(", ") : "") +
+    (f.take_it_far && f.take_it_far.open_severe.length ?
+      " \u00b7 open severe " + f.take_it_far.open_severe.map(
+        (x) => x.id + " sev" + x.severity).join(", ") +
+      " (approve refused until fix+proof+fresh review)" : ""), "meta"));
   return box;
 }
 async function factoryDecide(taskId, action) {
@@ -82,15 +139,22 @@ function fill(id, items, empty, total) {
 }
 function clearDashboard() {
   generation += 1;
+  globalThis.clearSignalReceipt?.(); globalThis.clearDecisions?.();
   $("update-dialog")?.remove();
-  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup", "retention-out", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect"].forEach((id) => $(id).replaceChildren());
+  "needs flight blocked done presence recipes catalogue moderation activity partner-table counts work-view routines notifications git-repos lanes board seats integrations gate assists optimizer replay-lanes replay-latest replay-notes offline-presence offline-queue key-backup bots desk-first-run desk-what-leaves ack-counts commit-detail replay-meta replay-blueprint-out replay-picker ack-briefs ack-routines ack-lessons ack-completions ack-scholar ack-intake ack-builder ack-hr ack-room ack-prefect".split(" ").forEach((id) => $(id).replaceChildren());
+  $("retention-out").replaceChildren();
   document.querySelectorAll("[id^=lp-]").forEach((n) => { n.value = n.id === "lp-intent" ? "showcase" : n.id === "lp-metric-source" ? "self_reported" : ""; });
+  replayId = replayView = null; activeRepo = ""; botTemplates = []; botsKilled = false;
+  $("bots-kill-state").textContent = "Unknown until sign-in."; $("bots-kill").textContent = "Stop all bots";
+  $("replay-note-text").value = ""; $("replay-cursor-label").textContent = "";
+  $("replay-blueprint-out").hidden = true;
+  pillGen += 1; clearTimeout(pillTimer); pillTimer = null; pillTalkPending = false;
+  $("pill-input").value = ""; renderPill({state:"idle", label:"Idle", pill:"", lanes:[]});
   $("lp-result")?.replaceChildren(); if ($("lp-copy")) $("lp-copy").disabled = true;
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
   $("pause-state").textContent = "Pause state unknown until loaded.";
-  replayId = replayView = null;
   globalThis.clearPartnerRuns?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
   $("stop").textContent = "Pause all agents";
@@ -479,28 +543,25 @@ async function askRoom(raw, announce = true, scroll = true) {
   } catch (e) { setStatus(e.message); }
 }
 async function load(quiet = false) {
-  if (loading) return;
-  loading = true;
+  const gen = generation;
+  if (pendingOwner || loading === gen) return;
+  loading = gen;
   try {
     if (!quiet) setStatus("Loading\u2026");
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
-    const gen = generation;
     const d = await api("dashboard", {day_start: Math.floor(midnight.getTime() / 1000)});
-    if (gen !== generation) return;  // forgotten/cleared while loading
-    const focused = document.activeElement;
-    const focusKey = focused && focused.id ? "#" + focused.id
-      : focused && focused.dataset && focused.dataset.view ? "view:" + focused.dataset.view : "";
+    if (gen !== generation) return;
     lastDashboard = d;
     if (checkedUpdateGeneration !== gen) {
       checkedUpdateGeneration = gen;
-      void checkForUpdate();
+      checkForUpdate();
     }
     $("summary").textContent = d.summary;
     renderCounts(d); renderTableSeats(d.presence); renderViews(d); renderActivity(d.activity || []);
     renderWork(d); renderRoutines(d.routines || []); renderNotifications(d.notifications || []);
-    renderGitRepos(d.git_repos || []); renderBoard(d.board);
+    globalThis.renderGitRepos?.(d.git_repos || []); renderBoard(d.board);
     renderSeats(d.seats); renderIntegrations(d.integrations);
-    renderGate(d.gate); renderAssists(d.assists || []);
+    globalThis.renderGate?.(d.gate); globalThis.renderAssists?.(d.assists || []);
     maybeNotify(d);
     $("digest").textContent = d.summary;
     try {
@@ -525,26 +586,23 @@ async function load(quiet = false) {
       try {
         const out = await api("ask", {query: activeAsk});
         if (gen === generation) renderActivity(out.items);
-      } catch (e) { activeAsk = ""; }
+      } catch (e) { if (gen === generation) activeAsk = ""; }
+      if (gen !== generation) return;
     }
     applySearch();
-    await loadOffline(gen);
-    await loadRecipes(gen);
-    await loadBots(gen);
-    await loadOptimizer(gen);
-    await loadDesk(gen);
-    await loadTracker(gen);
-    await loadPill(gen);
-    await loadReplay(gen);
-    await loadCatalogue(gen);
+    for (const next of [loadOffline,globalThis.loadRecipes,loadBots,globalThis.loadOptimizer,globalThis.loadDesk,loadTracker,globalThis.loadTwins,globalThis.loadAnalytics,globalThis.loadTips,loadPill,loadReplay,globalThis.loadCatalogue]) {
+      await next?.(gen);
+      if (gen !== generation) return;
+    }
     if (!quiet) setStatus("Loaded " + new Date(d.generated_at * 1000).toLocaleTimeString() + ".");
     $("live-state").textContent = "Live \u00b7 updated " +
       new Date(d.generated_at * 1000).toLocaleTimeString() + " \u00b7 refreshes every 15s";
   } catch (e) {
+    if (gen !== generation) return;
     if (quiet && lastDashboard) setStatus("Live refresh failed; showing last good state.");
     else { clearDashboard(); setStatus(e.message); }
   }
-  finally { loading = false; }
+  finally { if (loading === gen) loading = null; }
 }
 $("ask-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -554,8 +612,8 @@ $("ask-form").addEventListener("submit", async (e) => {
 $("new-view").addEventListener("click", async () => {
   const query = $("ask").value.trim();
   if (!query) {
-    $("ask").focus();
-    setStatus("Type an Ask query first, for example activity:waiting repo:AnF.");
+    fieldError($("ask"),
+      "Type an Ask query first, for example activity:waiting repo:AnF.");
     return;
   }
   try {
@@ -600,21 +658,32 @@ setInterface(localStorage.getItem("kevoroom-interface") || "table");
 renderViews(null);
 $("save").addEventListener("click", async () => {
   const token = $("token").value.trim();
-  if (!token) { setStatus("Paste your owner token first."); return; }
-  const previous = localStorage.getItem(tokenKey);
-  localStorage.setItem(tokenKey, token);
+  if (!token) { fieldError($("token"), "Paste your owner token first."); return; }
+  globalThis.clearSignalReceipt?.();
+  const previous = pendingOwner ? pendingOwner.previous : localStorage.getItem(tokenKey);
+  localStorage.removeItem(tokenKey);
+  clearDashboard();
+  const attempt = pendingOwner = {previous, gen: generation};
+  setStatus("Checking owner sign-in\u2026");
   try {
-    const me = await api("whoami");
+    const me = await api("whoami", {}, token);
+    if (pendingOwner !== attempt || attempt.gen !== generation) return;
     if (me.role !== "owner") throw new Error("That token is not the owner token.");
-    $("token").value = ""; await load();
+    localStorage.setItem(tokenKey, token);
+    pendingOwner = null;
+    $("token").value = ""; document.dispatchEvent(new Event("kevoroom-signed-in")); await load();
   } catch (e) {
+    if (pendingOwner !== attempt || attempt.gen !== generation) return;
+    pendingOwner = null;
     if (previous) localStorage.setItem(tokenKey, previous);
-    else localStorage.removeItem(tokenKey);
-    clearDashboard(); setStatus(e.message);
+    clearDashboard(); fieldError($("token"), e.message);
+    if (previous) void load(true);
   }
 });
 $("forget").addEventListener("click", () => {
+  pendingOwner = null;
   localStorage.removeItem(tokenKey); $("token").value = ""; clearDashboard();
+  document.dispatchEvent(new Event("kevoroom-signed-out"));
   setStatus("Owner token forgotten on this device.");
 });
 $("refresh").addEventListener("click", async () => {
@@ -648,35 +717,6 @@ toggle("text", "large", "kevoroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 if (localStorage.getItem(tokenKey)) load();
 
-function recipeCard(r) {
-  const c = el("article", "", "card");
-  c.append(el("h3", r.name + " \u2014 " + (r.enabled ? "enabled" : "disabled")));
-  c.append(el("p", "When " + r.trigger + " then " + r.action + " \u00b7 v" + r.version +
-              " \u00b7 max " + r.rate_limit + "/hour", "meta"));
-  const last = (r.recent_runs || [])[0];
-  if (last) c.append(el("p", "Last run: " + last.status + " (" + last.event_key + ")", "meta"));
-  const row = el("div", "", "row");
-  const dry = el("button", "Dry-run", "secondary"); dry.type = "button";
-  dry.addEventListener("click", async () => {
-    try {
-      const out = await api("automation_dry_run", {recipe_id: r.id});
-      setStatus("Dry-run " + r.name + ": " +
-        (out.runs.length ? out.runs.map((x) => x.status).join(", ") : "nothing would fire") + ".");
-    } catch (e) { setStatus(e.message); }
-  });
-  const toggleBtn = el("button", r.enabled ? "Disable" : "Enable"); toggleBtn.type = "button";
-  toggleBtn.addEventListener("click", async () => {
-    if (!confirm((r.enabled ? "Disable" : "Enable") + " recipe " + r.name + "?")) return;
-    try {
-      await api("automation_set_enabled", {recipe_id: r.id, enabled: !r.enabled});
-      setStatus("Recipe " + r.name + " " + (r.enabled ? "disabled." : "enabled."));
-      await load();
-    } catch (e) { setStatus(e.message); }
-  });
-  row.append(dry, toggleBtn); c.append(row);
-  return c;
-}
-let replayId = null, replayView = null;
 function renderReplay(v) {
   replayView = v;
   const meta = $("replay-meta");
@@ -728,8 +768,11 @@ function renderReplay(v) {
   fill("replay-notes", notes, "No reviewer notes yet.");
 }
 async function loadReplay(gen, at, incident) {
+  const direct = gen == null;
+  if (direct) gen = generation;
   try {
     const list = await api("replay_list", {});
+    if (gen !== generation) return;
     const picker = $("replay-picker");
     picker.replaceChildren(...list.map((r) => Object.assign(
       el("option", r.title + " · " + r.events),
@@ -749,17 +792,19 @@ async function loadReplay(gen, at, incident) {
       : await api("replay_view", {recording_id: replayId,
           timeline: $("replay-timeline").value,
           at: at == null ? null : Number(at)});
-    if (gen != null && gen !== generation) return;
+    if (gen !== generation) return;
     renderReplay(v);
-  } catch (e) { if (gen == null) setStatus(e.message); }
+  } catch (e) { if (direct && gen === generation) setStatus(e.message); }
 }
 $("replay-capture").addEventListener("click", async () => {
+  const gen = generation;
   try {
     const out = await api("replay_capture", {title: "Room snapshot"});
+    if (gen !== generation) return;
     replayId = out.recording_id; replayView = null;
     setStatus("Captured local-only recording: " + out.events + " events.");
     await loadReplay(null);
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 });
 $("replay-incident").addEventListener("click", () =>
   replayId ? loadReplay(null, null, true) : setStatus("No recording yet."));
@@ -778,8 +823,10 @@ $("replay-apply-blueprint").addEventListener("click", async () => {
 $("replay-timeline").addEventListener("change", () => { replayView = null; loadReplay(null); });
 $("replay-cursor").addEventListener("change", (e) => loadReplay(null, e.target.value));
 $("replay-note-add").addEventListener("click", async () => {
+  const gen = generation;
   const text = $("replay-note-text").value.trim();
-  if (!replayId || !text) { setStatus("Write a reviewer note first."); return; }
+  if (!text) { fieldError($("replay-note-text"), "Write a reviewer note first."); return; }
+  if (!replayId) { setStatus("Capture or pick a recording first."); return; }
   try {
     const seqs = Object.values(replayView?.latest_at.entities || {})
       .map((e) => e.seq);
@@ -788,50 +835,24 @@ $("replay-note-add").addEventListener("click", async () => {
     if (!seq) { setStatus("No event at cursor."); return; }
     await api("replay_note", {recording_id: replayId, seq,
       verdict: $("replay-note-verdict").value, text});
+    if (gen !== generation) return;
     $("replay-note-text").value = "";
     await loadReplay(null);
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 });
 $("replay-blueprint").addEventListener("click", async () => {
+  const gen = generation;
   if (!replayId) return setStatus("No recording yet.");
   try {
     const bp = await api("replay_blueprint", {recording_id: replayId,
       timeline: $("replay-timeline").value});
+    if (gen !== generation) return;
     const out = $("replay-blueprint-out");
     out.hidden = false;
     out.textContent = "Shareable blueprint (layout only, no ids or labels):\n" +
       JSON.stringify(bp, null, 2);
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 });
-async function loadRecipes(gen) {
-  const recipes = await api("automation_list");
-  if (gen !== undefined && gen !== generation) return;
-  fill("recipes", recipes.map(recipeCard), "No automation recipes yet.");
-}
-$("recipe-create").addEventListener("click", async () => {
-  const recipe = {
-    name: $("recipe-name").value.trim(),
-    room: $("recipe-room").value.trim(),
-    trigger: $("recipe-trigger").value,
-    action: $("recipe-action").value,
-    action_config: {title: $("recipe-title").value.trim()},
-    enabled: false
-  };
-  try {
-    const made = await api("automation_create", {recipe});
-    setStatus("Recipe created disabled: " + made.name + ". Dry-run it, then enable.");
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-$("automation-tick").addEventListener("click", async () => {
-  try {
-    const out = await api("automation_tick");
-    setStatus(out.paused ? "Emergency stop on: no automation ran."
-                         : "Automation tick done: " + out.results.length + " enabled recipe(s).");
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-
 let botTemplates = [];
 let botsKilled = false;
 function botCard(b) {
@@ -911,118 +932,11 @@ async function loadBots(gen) {
     ? "Kill switch on: no bot runs." : "Kill switch off. Drafts still never run.";
   $("bots-kill").textContent = botsKilled ? "Allow bots again" : "Stop all bots";
   fill("bots", out.bots.map(botCard), "No bots yet. Make a draft below \u2014 it starts off.");
-  if (!botTemplates.length) botTemplates = (await api("bots_templates")).templates;
-}
-$("bot-template").addEventListener("change", () => {
-  const t = botTemplates[Number($("bot-template").value)];
-  if (!t) return;
-  $("bot-name").value = t.name; $("bot-outcome").value = t.outcome;
-  $("bot-tier").value = t.model_tier;
-  $("bot-trigger").value = t.trigger.kind === "event" ? t.trigger.event : t.trigger.kind;
-  if (t.trigger.interval_minutes) $("bot-interval").value = t.trigger.interval_minutes;
-  document.querySelectorAll(".bot-tool").forEach((x) => { x.checked = t.tools.includes(x.value); });
-  $("bot-textback").value = t.text_back ? t.text_back.text : "";
-});
-$("bot-create").addEventListener("click", async () => {
-  const when = $("bot-trigger").value;
-  const trigger = when === "manual" ? {kind: "manual"}
-    : when === "schedule" ? {kind: "schedule", interval_minutes: Number($("bot-interval").value)}
-    : {kind: "event", event: when};
-  const definition = {name: $("bot-name").value.trim(),
-    outcome: $("bot-outcome").value.trim(), room: $("bot-room").value.trim(),
-    trigger, model_tier: $("bot-tier").value,
-    tools: [...document.querySelectorAll(".bot-tool:checked")].map((x) => x.value),
-    limits: {runs_per_day: Number($("bot-runs").value),
-             tool_calls_per_run: Number($("bot-calls").value)},
-    secret_handles: []};
-  if ($("bot-textback").value.trim()) definition.text_back = {text: $("bot-textback").value.trim(),
-      timezone: "local"};  // the server computer's own clock; a browser IANA name may not exist there
-  try {
-    const made = await api("bots_create", {definition});
-    setStatus("Draft created, off: " + made.name + ". Test it with fake tools next.");
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-$("bots-kill").addEventListener("click", async () => {
-  try {
-    const out = await api("bots_kill", {on: !botsKilled});
-    setStatus(out.say); await load();
-  } catch (e) { setStatus(e.message); }
-});
-
-function catalogueCard(item) {
-  const c = el("article", "", "card");
-  const installed = item.installed_version
-    ? " \u00b7 installed v" + item.installed_version : " \u00b7 not installed";
-  c.append(el("h3", item.name + " \u2014 " + item.kind + " v" + item.version + installed));
-  c.append(el("p", item.description, "meta"));
-  c.append(el("p", "Sandbox scopes: " + item.scopes.join(", ") +
-              " \u00b7 signer " + item.signer_fingerprint.slice(0, 19) + "\u2026", "meta"));
-  const row = el("div", "", "row");
-  const installBtn = el("button", item.installed_version === item.version
-    ? "Installed" : "Preview & install");
-  installBtn.type = "button";
-  installBtn.disabled = item.installed_version === item.version;
-  installBtn.addEventListener("click", async () => {
-    try {
-      const diff = await api("marketplace_preview", {slug: item.slug});
-      const lines = ["Install " + item.slug + " v" + diff.to_version + "?",
-        "Scopes: " + diff.scopes.join(", ")];
-      if (diff.scopes_added.length)
-        lines.push("New scopes: " + diff.scopes_added.join(", "));
-      if (diff.signer_changed) lines.push("WARNING: signer changed.");
-      if (!confirm(lines.join("\n"))) return;
-      await api("marketplace_install",
-                      {slug: item.slug, version: diff.to_version, approve: true});
-      setStatus("Installed " + item.slug + " v" + diff.to_version + ".");
-      await load();
-    } catch (e) { setStatus(e.message); }
-  });
-  row.append(installBtn);
-  if (item.installed_version) {
-    const rollbackBtn = el("button", "Roll back", "secondary");
-    rollbackBtn.type = "button";
-    rollbackBtn.addEventListener("click", async () => {
-      try {
-        if (!item.previous_version) throw new Error("No previous version.");
-        const diff = await api("marketplace_preview",
-                               {slug: item.slug, version: item.previous_version});
-        const lines = ["Roll back " + item.slug + " to v" + diff.to_version + "?",
-          "Scopes: " + diff.scopes.join(", ")];
-        if (diff.signer_changed) lines.push("WARNING: signer changed.");
-        if (!confirm(lines.join("\n"))) return;
-        const out = await api("marketplace_rollback",
-                              {slug: item.slug, version: diff.to_version,
-                               approve: true});
-        setStatus("Rolled back " + item.slug + " to v" + out.to_version + ".");
-        await load();
-      } catch (e) { setStatus(e.message); }
-    });
-    const uninstallBtn = el("button", "Uninstall", "secondary");
-    uninstallBtn.type = "button";
-    uninstallBtn.addEventListener("click", async () => {
-      if (!confirm("Uninstall " + item.slug + "?")) return;
-      try {
-        await api("marketplace_uninstall", {slug: item.slug, approve: true});
-        setStatus("Uninstalled " + item.slug + ".");
-        await load();
-      } catch (e) { setStatus(e.message); }
-    });
-    row.append(rollbackBtn, uninstallBtn);
+  if (!botTemplates.length) {
+    const templates = (await api("bots_templates")).templates;
+    if (gen === undefined || gen === generation) botTemplates = templates;
   }
-  c.append(row);
-  return c;
 }
-async function loadCatalogue(gen) {
-  const items = await api("marketplace_search",
-                          {query: $("catalogue-query").value.trim()});
-  if (gen !== undefined && gen !== generation) return;
-  fill("catalogue", items.map(catalogueCard), "Catalogue is empty.");
-}
-$("catalogue-search").addEventListener("click", async () => {
-  try { await loadCatalogue(generation); } catch (e) { setStatus(e.message); }
-});
-
 function modButton(label, method, args, confirmText, secondary) {
   const b = el("button", label, secondary ? "secondary" : "");
   const gen = generation; b.type = "button";
@@ -1097,16 +1011,6 @@ function renderModeration(queue, isPublicPaused) {
   });
   fill("moderation", cards, "Moderation queue is clear.");
 }
-$("public-stop").addEventListener("click", async () => {
-  const next = !publicPaused;
-  if (!confirm(next ? "Pause all public rooms now?" : "Resume public rooms?")) return;
-  try {
-    await api("public_set_paused", {paused: next});
-    setStatus(next ? "Public rooms paused." : "Public rooms resumed.");
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-
 // -- unified work interfaces: same conversations/runs, nine presentations --
 let drawerConv = null;
 let lastNeedsCount = null;
@@ -1532,13 +1436,14 @@ function renderTracker(d) {
       vCell(p.verdict, "prefect-healthy", p.reasons.join(", "))]),
     "No Prefect checks yet."));
 }
+
 async function loadTracker(gen) {
   try {
     const out = await api("tracker_snapshot");
     if (gen !== generation) return;
     renderTracker(out);
   } catch (e) {
-    if (localStorage.getItem(tokenKey))
+    if (gen === generation && localStorage.getItem(tokenKey))
       $("ack-counts").textContent = "Tracker failed to load: " + e.message;
   }
 }
@@ -1820,125 +1725,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// -- git read-only side: Lanes, Board pin/snooze, Seats, Integrations --
-let activeRepo = "";
-function renderGitRepos(repos) {
-  const box = $("git-repos"); box.replaceChildren();
-  (repos || []).forEach((r) => {
-    const b = el("button", r.name, "view-chip"); b.type = "button";
-    b.setAttribute("aria-pressed", String(activeRepo === r.name));
-    b.addEventListener("click", () => loadLanes(r.name));
-    box.append(b);
-  });
-  if (!(repos || []).length)
-    box.append(el("p", "No repos registered yet. Register one below (read-only).", "empty"));
-  else if (!activeRepo) loadLanes(repos[0].name);
-}
-async function loadLanes(name) {
-  activeRepo = name;
-  try {
-    const ov = await api("git_overview", {name});
-    renderGitRepos(lastDashboard ? lastDashboard.git_repos : []);
-    const box = $("lanes"); box.replaceChildren();
-    box.append(el("p", ov.repo + " \u00b7 branch " + (ov.branch || "(detached)") +
-      " \u00b7 HEAD " + ov.head + " \u00b7 WIP " + ov.wip_count +
-      " file(s) \u00b7 checked " + new Date(ov.checked_at * 1000).toLocaleTimeString() +
-      " \u00b7 read-only", "meta"));
-    if (ov.wip_count) {
-      box.append(el("p", "WIP staged: " + (ov.wip.staged.join(", ") || "—") +
-        " \u00b7 unstaged: " + (ov.wip.unstaged.join(", ") || "—") +
-        " \u00b7 untracked: " + (ov.wip.untracked.join(", ") || "—"), "meta"));
-    }
-    const graph = el("div", "", "lane-graph");
-    ov.commits.forEach((c) => {
-      const row = el("button", "", "lane-row"); row.type = "button";
-      const dots = el("span", "", "lane-dots");
-      for (let i = 0; i < Math.max(1, c.lane_count); i++) {
-        dots.append(el("span", i === c.lane ? "\u25cf" : "\u2502",
-                       i === c.lane ? "lane-dot-on" : "lane-dot-off"));
-      }
-      row.append(dots, el("span",
-        c.short + " " + c.subject +
-        (c.refs.length ? "  [" + c.refs.join(", ") + "]" : "") +
-        " \u00b7 " + c.author + " \u00b7 " + relativeTime(c.at) + " ago"));
-      row.addEventListener("click", () => loadCommit(ov.repo, c.sha));
-      graph.append(row);
-    });
-    box.append(graph);
-    const branches = el("div");
-    branches.append(el("h3", "Branches"));
-    ov.branches.forEach((b) => {
-      branches.append(el("p", (b.current ? "* " : "") + b.name + " " + b.sha +
-        (b.upstream ? " \u2192 " + b.upstream + " (+" + b.ahead + "/-" + b.behind + ")" : "") +
-        (b.is_main ? " \u00b7 main locked" : "") +
-        (b.never_merge ? " \u00b7 NEVER MERGE" : "") +
-        " \u00b7 " + b.subject, "meta"));
-    });
-    box.append(branches);
-    box.append(el("h3", "Worktrees / seats on disk"));
-    if (!ov.worktrees.length) box.append(el("p", "No worktrees.", "empty"));
-    ov.worktrees.forEach((w) => box.append(el("p",
-      (w.branch || "(detached)") + " \u00b7 " + (w.head || "") + " \u00b7 " + w.path, "meta")));
-    box.append(el("h3", "Stashes"));
-    if (!ov.stashes.length) box.append(el("p", "No stashes.", "empty"));
-    ov.stashes.forEach((st) => box.append(el("p", st.subject, "meta")));
-    if (ov.tags.length)
-      box.append(el("p", "Tags: " + ov.tags.join(", "), "meta"));
-  } catch (e) { setStatus(e.message); }
-}
-async function loadCommit(repo, sha) {
-  try {
-    const c = await api("git_commit", {name: repo, sha});
-    const box = $("commit-detail"); box.replaceChildren();
-    box.append(el("h3", c.subject));
-    box.append(el("p", c.sha + " \u00b7 " + c.author + " \u00b7 " +
-      new Date(c.at * 1000).toLocaleString(), "meta"));
-    if (c.body) box.append(el("p", c.body, "meta"));
-    box.append(el("p", "Files: " +
-      c.files.map((f) => f.status + " " + f.path).join(", "), "meta"));
-    const pre = el("pre", c.diff.slice(0, 20000), "diff-view");
-    box.append(pre);
-    if (c.diff_truncated) box.append(el("p", "Diff truncated.", "meta"));
-    scrollToId("commit-detail");
-  } catch (e) { setStatus(e.message); }
-}
-$("repo-register").addEventListener("click", async () => {
-  try {
-    const never = $("repo-never").value.split(",").map((x) => x.trim()).filter(Boolean);
-    const out = await api("git_register_repo", {
-      name: $("repo-name").value.trim(), path: $("repo-path").value.trim(),
-      github: $("repo-github").value.trim(), never_merge: never});
-    setStatus("Registered read-only repo: " + out.name + ".");
-    activeRepo = out.name;
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-async function fileStory(kind) {
-  if (!activeRepo) { setStatus("Register/select a repo first."); return; }
-  const path = $("file-path").value.trim();
-  if (!path) { setStatus("Enter a repo-relative file path."); return; }
-  try {
-    const box = $("file-story"); box.replaceChildren();
-    if (kind === "history") {
-      const out = await api("git_file_history", {name: activeRepo, path});
-      box.append(el("h3", "History: " + out.path));
-      if (!out.history.length) box.append(el("p", "No history found.", "empty"));
-      out.history.forEach((h) => box.append(el("p",
-        h.short + " " + h.subject + " \u00b7 " + h.author + " \u00b7 " +
-        new Date(h.at * 1000).toLocaleDateString(), "meta")));
-    } else {
-      const out = await api("git_blame", {name: activeRepo, path});
-      box.append(el("h3", "Blame: " + out.path));
-      const pre = el("pre", out.lines.map((l) =>
-        l.line + " " + l.sha + " " + (l.author || "") + "  " + l.text).join("\n"),
-        "diff-view");
-      box.append(pre);
-      if (out.truncated) box.append(el("p", "Blame truncated.", "meta"));
-    }
-  } catch (e) { setStatus(e.message); }
-}
-$("file-history").addEventListener("click", () => fileStory("history"));
-$("file-blame").addEventListener("click", () => fileStory("blame"));
+// -- Board pin/snooze, Seats, Integrations (shell) --
 function boardCard(item) {
   const c = el("article", "", "card work-card");
   c.append(el("h3", (item.pinned ? "\u2605 " : "") + item.title));
@@ -2021,116 +1808,6 @@ function renderIntegrations(data) {
   });
 }
 
-// -- the Gate: queue, approvals, assists (proposals only) --
-function gateCard(p) {
-  const c = el("article", "", "card work-card");
-  c.append(el("h3", p.kind + " " + p.branch + " \u2192 " + p.target_branch +
-    " \u2014 " + p.status));
-  c.append(el("p", [p.repo, p.pr_ref, "checks " + p.checks_state,
-    "review " + p.review_state,
-    p.reviewer ? "reviewer " + p.reviewer : "",
-    p.author ? "author " + p.author : "", p.profile,
-    p.result ? "result: " + p.result : ""].filter(Boolean).join(" \u00b7 "), "meta"));
-  if (p.evidence_url) c.append(el("p", "Evidence: " + p.evidence_url, "meta evidence"));
-  if (p.status === "proposed") {
-    const row = el("div", "", "row");
-    const yes = el("button", p.kind === "merge" ? "Approve into Gate queue" : "Approve");
-    yes.type = "button";
-    yes.addEventListener("click", async () => {
-      if (!confirm("Approve Gate " + p.kind + " " + p.branch + "?")) return;
-      try {
-        const out = await api("gate_approve", {proposal_id: p.id, approve: true});
-        setStatus("Gate: " + out.status + ".");
-        await load();
-      } catch (e) { setStatus(e.message); }
-    });
-    const no = el("button", "Reject", "secondary"); no.type = "button";
-    no.addEventListener("click", async () => {
-      try {
-        await api("gate_approve", {proposal_id: p.id, approve: false});
-        await load();
-      } catch (e) { setStatus(e.message); }
-    });
-    row.append(yes, no); c.append(row);
-  }
-  return c;
-}
-function renderGate(gate) {
-  const box = $("gate"); box.replaceChildren();
-  if (!gate) { box.append(el("p", "Gate loads after sign-in.", "empty")); return; }
-  box.append(el("p", "Queued merges: " + gate.queued.length +
-    " \u00b7 executing: " + gate.executing.length +
-    " \u00b7 approved actions: " + gate.approved.length +
-    " \u00b7 proposed: " + gate.proposed.length +
-    " \u00b7 one merge at a time \u00b7 force-push: never", "meta"));
-  const all = [...gate.executing, ...gate.queued, ...gate.approved, ...gate.proposed];
-  if (!all.length) box.append(el("p", "Gate queue is empty.", "empty"));
-  all.forEach((p) => box.append(gateCard(p)));
-}
-$("gate-create").addEventListener("click", async () => {
-  const kind = $("gate-kind").value;
-  const raw = $("gate-payload").value.trim();
-  const payload = {};
-  if (kind === "cherry_pick")
-    payload.commits = raw.split(/[,\s]+/).filter(Boolean);
-  else if (kind === "partial_stash")
-    payload.files = raw.split(/[,\n]+/).map((x) => x.trim()).filter(Boolean);
-  else if (kind === "conflict_resolve") payload.patch = raw;
-  else if (kind === "stash") payload.message = raw || "kevo-room stash";
-  try {
-    await api("gate_create_proposal", {
-      kind, repo: $("gate-repo").value.trim(),
-      branch: $("gate-branch").value.trim(),
-      target_branch: $("gate-target").value.trim() || "main",
-      pr_ref: $("gate-pr").value.trim(),
-      author: $("gate-author").value.trim(), payload});
-    setStatus("Gate proposal created; it needs evidence + your approval.");
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-function renderAssists(assists) {
-  const box = $("assists"); box.replaceChildren();
-  if (!assists || !assists.length) {
-    box.append(el("p", "No assist requests.", "empty"));
-    return;
-  }
-  assists.forEach((a) => {
-    const c = el("article", "", "card");
-    c.append(el("h3", a.kind + " \u2014 " + a.status));
-    c.append(el("p", a.context.slice(0, 300), "meta"));
-    if (a.response) c.append(el("p", "Proposal: " + a.response.slice(0, 1000)));
-    if (a.status === "answered") {
-      const row = el("div", "", "row");
-      const yes = el("button", "Accept (does not apply)"); yes.type = "button";
-      yes.addEventListener("click", async () => {
-        try {
-          const out = await api("assist_decide", {assist_id: a.id, accept: true});
-          setStatus(out.next_step);
-          await load(true);
-        } catch (e) { setStatus(e.message); }
-      });
-      const no = el("button", "Reject", "secondary"); no.type = "button";
-      no.addEventListener("click", async () => {
-        try {
-          await api("assist_decide", {assist_id: a.id, accept: false});
-          await load(true);
-        } catch (e) { setStatus(e.message); }
-      });
-      row.append(yes, no); c.append(row);
-    }
-    box.append(c);
-  });
-}
-$("assist-create").addEventListener("click", async () => {
-  try {
-    await api("assist_create", {kind: $("assist-kind").value,
-      context: $("assist-context").value.trim(), repo: activeRepo || ""});
-    setStatus("Assist requested; a partner answers with a proposal.");
-    await load(true);
-  } catch (e) { setStatus(e.message); }
-});
-
-
 // Offline relay actions.
 $("offline-send").addEventListener("click", async () => {
   try {
@@ -2167,74 +1844,56 @@ $("backup-create").addEventListener("click", async () => {
   } catch (e) { setStatus(e.message); }
 });
 
-// Teach-back: user teaches, app asks about gaps (Dec 13 fluency illusion).
-$("tb-start").addEventListener("click", async () => {
-  try {
-    const r = await api("teachback_start",
-      {source: $("tb-source").value, mode: $("tb-mode").value});
-    $("tb-prompt").textContent = r.prompt;
-    $("tb-source").hidden = true; $("tb-source-label").hidden = true;
-    $("tb-result").replaceChildren();
-  } catch (e) { setStatus(e.message); }
-});
-$("tb-check").addEventListener("click", async () => {
-  try {
-    const r = await api("teachback_check",
-      {source: $("tb-source").value, explanation: $("tb-explain").value,
-       mode: $("tb-mode").value});
-    const box = $("tb-result"); box.replaceChildren();
-    box.append(el("p", r.reply));
-    (r.questions || []).forEach((q) => box.append(el("p", "? " + q)));
-    if (r.gaps && r.gaps.length)
-      box.append(el("p", "Gaps: " + r.gaps.join(", "), "meta"));
-    box.append(el("p", "Confidence " + Math.round(r.confidence * 100) +
-      "% — " + (r.confidence_note || ""), "meta"));
-  } catch (e) { setStatus(e.message); }
-});
-
-
-// Harness runs: same-task comparison, unfair/unverified never wins.
-$("hr-compare").addEventListener("click", async () => {
-  try {
-    const runs = JSON.parse($("hr-runs").value || "[]");
-    const r = await api("harness_compare", {runs, need: $("hr-need").value});
-    const box = $("hr-result"); box.replaceChildren();
-    box.append(el("p", r.verdict));
-    (r.profiles || []).forEach((p) => box.append(el("p",
-      p.tool + " (" + (p.model || "model unstated") + "): " + p.style +
-      ", asked " + p.asked_before_code + ", scope violations " +
-      p.scope_violations.length + ", " + p.minutes + " min, " +
-      (p.verified ? "verified" : "UNVERIFIED"), "meta")));
-    (r.mismatches || []).forEach((m) => box.append(el("p", "Unfair: " + m, "meta")));
-    (r.notes || []).forEach((n) => box.append(el("p", "Note: " + n, "meta")));
-  } catch (e) { setStatus(e.message); }
-});
-
-// Harness workbench: dispatch one task to the three harness styles.
-$("hw-dispatch").addEventListener("click", async () => {
-  try {
-    const r = await api("harness_dispatch", {task: $("hw-task").value,
-      start_commit: $("hw-commit").value,
-      token_budget: Number($("hw-budget").value) || 300000});
-    const box = $("hw-result"); box.replaceChildren();
-    box.append(el("p", r.lanes.length + " lanes, " + r.waves +
-      " wave(s), prompt " + r.prompt_hash + " — " + r.note));
-    r.lanes.forEach((l) => box.append(el("p",
-      "Wave " + l.wave + " · " + l.label + " · branch " + l.branch +
-      " · tools " + l.tools_allowed.join("/") + " · " +
-      l.token_budget + " tokens. " + l.instruction_pack[0], "meta")));
-  } catch (e) { setStatus(e.message); }
-});
-
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
-  const groups={overview:["hero-h","views-h","signin-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
-    work:["partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
+  const groups={overview:["hero-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
+    work:["decisions-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
+  const lazyDone={};
+  function lazy(name,host,label,after){
+    if(lazyDone[name])return; lazyDone[name]=true;
+    const s=document.createElement("script"); s.src="/"+name;
+    s.onload=()=>{const h=document.getElementById(host);
+      if(h)[...h.childNodes].forEach(n=>{if(n.nodeType===3 &&
+        n.textContent.includes("could not load"))n.remove();});
+      if(after)after();};
+    s.onerror=()=>{lazyDone[name]=false; const h=document.getElementById(host);
+      if(h) h.textContent=label+" could not load (offline?). Reopen this group to retry.";};
+    document.body.append(s);}
   function show(group){
+    // Lazy panels load on first opening their group, never cold load.
+    if(group==="more"){lazy("listing-pack.js","lp-form","Project pack");
+      lazy("toolbox.js","toolbox-app","Toolbox");
+      lazy("security-desk.js","security-desk-app","Security desk");
+      lazy("agent-guard.js","agent-guard-app","Agent guards");
+      lazy("self-improve.js","self-improve-app","Self-improvement");
+      lazy("app-shelf.js","app-shelf-app","App shelf");
+      lazy("key-shield.js","key-shield-app","Key Shield");
+      lazy("seven-layers.js","seven-layers-app","Seven-Layers Desk");
+      lazy("stack-desk.js","stack-desk-app","Stack Desk");
+      lazy("drift-gates.js","drift-gates-app","Drift gates");
+      lazy("paved-paths.js","paved-paths-app","Paved Paths");
+      lazy("fresh-probe.js","fresh-probe-app","Fresh-Context Probe");
+      lazy("factory-dispatch.js","factory-dispatch-app","Factory Dispatch");
+      lazy("more.js","doctor","More panels",()=>{
+        const d=document.getElementById("doctor");
+        if(d && d.textContent.includes("could not load")) d.textContent="";
+        globalThis.loadDesk?.(generation);
+        globalThis.loadOptimizer?.(generation);
+        globalThis.loadCatalogue?.(generation);
+        globalThis.loadRecipes?.(generation);});}
+    if(group==="code"){lazy("code.js","lanes","Code panels",()=>{
+        if(lastDashboard){globalThis.renderGitRepos?.(lastDashboard.git_repos||[]);
+          globalThis.renderGate?.(lastDashboard.gate);
+          globalThis.renderAssists?.(lastDashboard.assists||[]);}});}
+    if(group==="work"){lazy("decisions.js","decisions-app","Decision board");
+      lazy("analytics.js","la-state","Local analytics",
+        ()=>globalThis.loadAnalytics?.());
+      lazy("tips.js","tip-counts","Tip ledger",
+        ()=>globalThis.loadTips?.());}
     document.querySelectorAll("main section").forEach(s=>{
       const h=s.querySelector("h1,h2"); const g=h?owner[h.id]:null;
       s.hidden = g ? g!==group : group!=="overview";
@@ -2256,67 +1915,6 @@ $("hw-dispatch").addEventListener("click", async () => {
     jump(); requestAnimationFrame(jump);}
 })();
 
-async function loadDesk(gen) {
-  try {
-    const out = await api("desk_snapshot");
-    if (gen !== generation) return;
-    const first = document.getElementById("desk-first-run");
-    if (first) first.textContent = "First-run local test: " +
-      out.first_run.label + " \u2014 " + out.first_run.detail;
-    const host = document.getElementById("desk-what-leaves");
-    if (!host) return;
-    const table = el("table", "", "desk-table");
-    const head = el("tr");
-    ["Route", "Tier", "Screen", "Mic", "Text", "Training"].forEach(
-      (h) => head.append(el("th", h)));
-    table.append(head);
-    out.what_leaves.rows.forEach((r) => {
-      const tr = el("tr");
-      [r.label, r.tier, r.screen, r.mic, r.text, r.training].forEach(
-        (v) => tr.append(el("td", v)));
-      table.append(tr);
-    });
-    host.replaceChildren(table);
-  } catch (e) { /* desk optional until owner sign-in */ }
-}
-async function loadOptimizer(gen) {
-  try {
-    const out = await api("optimizer_proposals");
-    if (gen !== generation) return;
-    const open = out.proposals.filter((p) => p.status === "held" || p.status === "ready_safe");
-    fill("optimizer", open.map(optimizerCard),
-         "No held proposals. Overnight review is clean.", open.length);
-  } catch (e) { /* optimizer optional until first run */ }
-}
-function optimizerCard(p) {
-  const c = el("article", "", "card");
-  c.append(el("h3", p.file + ":" + p.line + " \u2014 " +
-              (p.status === "held" ? "held for approval" : "safe, ready")));
-  c.append(el("p", p.reason, "meta"));
-  const pre = el("pre", p.diff); c.append(pre);
-  const row = el("div", "", "row");
-  const ok = el("button", "Approve patch"); ok.type = "button";
-  ok.addEventListener("click", async () => {
-    if (!confirm("Approve this exact patch? It is not applied here; you apply it in the source repo.")) return;
-    try {
-      const out = await api("optimizer_decide", {proposal_id: p.id, approve: true});
-      setStatus("Approved. Patch: " + out.patch.replace(/\n/g, " "));
-      await load();
-    } catch (e) { setStatus(e.message); }
-  });
-  const no = el("button", "Reject", "secondary"); no.type = "button";
-  no.addEventListener("click", async () => {
-    try {
-      await api("optimizer_decide", {proposal_id: p.id, approve: false});
-      setStatus("Proposal rejected."); await load();
-    } catch (e) { setStatus(e.message); }
-  });
-  row.append(ok, no); c.append(row);
-  return c;
-}
-
-// Listening pill + parallel lanes (Skydive slice 1). Voice and typed
-// fallback are one surface; approval class parks in confirm; Stop is
 // the kill switch and always works.
 let pillState = "idle";
 let pillRecognition = null;
@@ -2328,7 +1926,8 @@ function renderPill(snap) {
   const prevPillState = pillState;
   pillState = snap.state;
   if (snap.state !== "listening" && pillRecognition) {
-    const rec = pillRecognition; pillRecognition = null; rec.stop();
+    const rec = pillRecognition; pillRecognition = null;
+    try { rec.stop(); } catch {}
   }
   $("pill").dataset.state = snap.state;
   $("pill-label").textContent = snap.label;
@@ -2365,9 +1964,9 @@ async function pillCall(method, args) {
   const gen = pillGen;
   try {
     const snap = await api(method, args);
-    if (gen !== pillGen) return null;  // stale response after kill/stop
+    if (gen !== pillGen) return null;
     renderPill(snap); return snap;
-  } catch (e) { setStatus(e.message); return null; }
+  } catch (e) { if (gen === pillGen) setStatus(e.message); return null; }
 }
 async function loadPill(gen) {
   try {
@@ -2379,15 +1978,15 @@ async function pillSubmit(title) {
   if (!title.trim()) return false;
   const gen = pillGen;
   try {
-    renderPill(await api("pill_submit", {title}));
-    // Safety-check is a named visible state, not a spinner. Timer is
-    // generation-bound: kill/resubmit can never check the wrong lane.
+    const snap = await api("pill_submit", {title});
+    if (gen !== pillGen) return false;
+    renderPill(snap);
     clearTimeout(pillTimer);
     pillTimer = setTimeout(() => {
       if (gen === pillGen) pillCall("pill_safety_check");
     }, 650);
     return true;
-  } catch (e) { setStatus(e.message); return false; }
+  } catch (e) { if (gen === pillGen) setStatus(e.message); return false; }
 }
 $("pill-go").addEventListener("click", async () => {
   const title = $("pill-input").value;
@@ -2413,8 +2012,10 @@ $("pill-talk").addEventListener("click", async () => {
   }
   if (pillRecognition || pillTalkPending) return;
   pillTalkPending = true;
+  const ownerGen = generation;
   const gen = pillGen;
   const snap = await pillCall("pill_listen", {mode: "push_to_talk"});
+  if (ownerGen !== generation) return;
   pillTalkPending = false;
   if (!snap || snap.state !== "listening" || gen !== pillGen) {
     if (gen !== pillGen) pillCall("pill_stop_listening");
@@ -2434,6 +2035,7 @@ $("pill-talk").addEventListener("click", async () => {
       pillSubmit(e.results[0][0].transcript);
   };
   rec.onerror = () => {
+    if (gen !== pillGen) return;
     setStatus("Mic stopped \u2014 type instead.");
     if (gen === pillGen && pillState === "listening")
       pillCall("pill_stop_listening");
@@ -2452,81 +2054,21 @@ $("pill-talk").addEventListener("click", async () => {
 /* Auto-update popup: the server checks GitHub (cached 6h); this
    device only asks the room. Silent offline / no release. Later
    snoozes 24h, Skip hides that version only -- a newer one pops.
-   Update opens the asset/release page; nothing installs or
-   restarts itself. Reload is offered for after the server update. */
+   One tap downloads the update inside the app with progress,
+   pause/resume, cancel, retry and SHA-256 verification; the user
+   is never rerouted to a release page or browser (Dec 28 rule).
+   Activating is an honest, labelled OS step; nothing installs or
+   restarts itself silently. */
 const updateSkipKey = "kevoroom-update-skip";
 const updateSnoozeKey = "kevoroom-update-snooze";
-let updateShownFor = "";
-function updateSize(bytes) {
-  if (!bytes && bytes !== 0) return "";
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1048576) return Math.round(bytes / 102.4) / 10 + " KB";
-  return Math.round(bytes / 104857.6) / 10 + " MB";
-}
-function pickUpdateAsset(info) {
-  const assets = Array.isArray(info.assets) ? info.assets
-    : (info.asset ? [info.asset] : []);
-  const ua = (navigator.userAgent || "").toLowerCase();
-  const find = (re) => assets.find((a) => re.test(a.name || "")) || null;
-  if (/android/.test(ua)) return find(/\.apk$/i);
-  if (/windows/.test(ua)) return find(/windows.*\.exe$/i) ||
-    find(/windows.*\.zip$/i);
-  if (/linux|x11/.test(ua)) return find(/\.appimage$/i) ||
-    find(/linux.*\.tar\.gz$/i);
-  return assets.length === 1 ? assets[0] : null; // release page chooses
-}
-function showUpdate(info) {
-  if (updateShownFor === info.latest) return;
-  updateShownFor = info.latest;
-  const dlg = el("dialog", "", "update-dialog");
-  dlg.id = "update-dialog";
-  dlg.setAttribute("aria-labelledby", "update-title");
-  const title = el("h2", "Update available"); title.id = "update-title";
-  dlg.append(el("p", "Kevo Room update", "eyebrow"), title);
-  const when = info.published_at ? " \u00b7 " + info.published_at.slice(0, 10) : "";
-  dlg.append(el("p", "Version " + info.latest + when +
-    " (you have " + info.current + ")", "meta"));
-  if (info.name) dlg.append(el("p", info.name));
-  if (info.notes) dlg.append(el("p", info.notes, "update-notes"));
-  const chosen = pickUpdateAsset(info);
-  dlg.append(el("p", chosen ? chosen.name +
-    (chosen.size != null ? " \u00b7 " + updateSize(chosen.size) : "")
-    : "Choose the download for your device on the release page.", "meta"));
-  const row = el("div", "", "row update-actions");
-  const now = el("button", "Update now"); now.type = "button";
-  const later = el("button", "Later", "secondary"); later.type = "button";
-  const skip = el("button", "Skip this version", "secondary"); skip.type = "button";
-  row.append(now, later, skip);
-  const after = el("div", "", "update-after"); after.hidden = true;
-  after.append(el("p", "Opened the download. Install the packaged app " +
-    "over the existing one, or unzip the source beside the old folder " +
-    "(keep your database and environment), stop the old server, run " +
-    "python -m kevoroom from the new folder, then reload this app. " +
-    "Rollback is the old app/folder again; nothing was auto-replaced.", "meta"));
-  const reload = el("button", "Reload app", "secondary"); reload.type = "button";
-  reload.addEventListener("click", () => window.location.reload());
-  after.append(reload);
-  dlg.append(row, after);
-  now.addEventListener("click", () => {
-    window.open((chosen && chosen.url) || info.release_url,
-                "_blank", "noopener");
-    after.hidden = false; reload.focus();
-  });
-  later.addEventListener("click", () => {
-    localStorage.setItem(updateSnoozeKey, String(Date.now() + 86400000));
-    dlg.close();
-  });
-  skip.addEventListener("click", () => {
-    localStorage.setItem(updateSkipKey, info.latest);
-    dlg.close();
-  });
-  dlg.addEventListener("cancel", () => {
-    localStorage.setItem(updateSnoozeKey, String(Date.now() + 86400000));
-  });
-  dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
-  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
-  now.focus();
+let updateLazyDone = false;
+function showUpdateLazy(info) {
+  if (globalThis.showUpdate) { globalThis.showUpdate(info); return; }
+  if (updateLazyDone) return; updateLazyDone = true;
+  const s = document.createElement("script"); s.src = "/update.js";
+  s.onload = () => globalThis.showUpdate?.(info);
+  s.onerror = () => { updateLazyDone = false; };  // next check retries
+  document.body.append(s);
 }
 async function checkForUpdate() {
   try {
@@ -2543,29 +2085,29 @@ async function checkForUpdate() {
     if (!info || !info.available || !info.latest) return;
     if (localStorage.getItem(updateSkipKey) === info.latest) return;
     if (Number(localStorage.getItem(updateSnoozeKey) || 0) > Date.now()) return;
-    showUpdate(info);
+    showUpdateLazy(info);
   } catch (e) { /* offline: silent, room unaffected */ }
 }
 setInterval(checkForUpdate, 21600000);  // every 6 hours
 
-// Room Doctor: read-only agent-setup health check (skills, unused
-// tools, memories vs chats, own export, roles). Unknown stays unknown.
-async function runDoctor() {
-  try {
-    const out = await api("room_doctor", {});
-    const host = $("doctor");
-    host.replaceChildren(el("p", "Overall: " + out.overall + ". " + out.rule, "meta"));
-    out.checks.forEach((c) => {
-      const card = el("article", "", "card");
-      card.append(el("h3", c.id + " — " + c.status));
-      card.append(el("p", c.headline));
-      card.append(el("p", c.detail, "meta"));
-      card.append(el("p", "Next: " + c.next_step, "meta"));
-      host.append(card);
-    });
-  } catch (e) { setStatus(e.message); }
-}
-document.addEventListener("DOMContentLoaded", () => {
-  const b = $("doctor-run");
-  if (b) b.addEventListener("click", runDoctor);
-});
+
+// Account sync lazy-loads for signed-in devices or on section open,
+// so cold load never pays for the opt-in crypto client (SPEED.md).
+(() => { let done = false;
+  const load = () => { if (done) return; done = true;
+    const sc = document.createElement("script");
+    sc.src = "/account-sync.js"; document.body.append(sc); };
+  if (localStorage.getItem("as.token")) load();
+  document.getElementById("account-sync")
+    ?.addEventListener("click", load, { once: true });
+})();
+
+// Signal proof lazy-loads on first Prepare tap (SPEED.md).
+(() => { let done = false;
+  document.getElementById("signal-prepare")
+    ?.addEventListener("click", () => { if (done) return; done = true;
+      const sc = document.createElement("script");
+      sc.src = "/signal.js";
+      sc.onload = () => document.getElementById("signal-prepare")?.click();
+      document.body.append(sc); }, { once: true });
+})();

@@ -105,3 +105,62 @@ It now carries its own explicit budget in `tests/test_speed.py`
 budget itself (205,000 / 55,000) was not raised for it. Any future
 deferred script joins that accounting instead of hiding outside
 the shell.
+
+`account-sync.js` (opt-in account sync crypto client, 29,152 raw /
+~8,400 gzipped) is lazy, not deferred: `app.js` loads it only for a
+signed-in device (auto-sync preserved) or when the user opens the
+Account sync section, and it is not service-worker precached, so a
+cold load without an account never pays for it. It carries its own
+explicit budget in `tests/test_speed.py` (`LAZY`, 31,000 / 9,000);
+the shell and deferred caps were not raised for it.
+
+## Lazy group panels (Dec 28, 2026)
+
+Main's new panels (twins, analytics, security desk, tips, toolbox,
+form UX) pushed the shell to 213,598 raw / ~57,500 gzipped, over
+the 205,000 / 55,300 cap, and analytics/tips/security-desk loaded
+deferred with no budget accounting at all. Caps were not raised.
+Instead, on the account-sync branch (first in the landing
+sequence): More-group code (bots create/kill, catalogue,
+teach-back, harness, desk, optimizer, room doctor) moved verbatim
+from `app.js` to lazy `more.js` (12,097 raw / ~3,750 gzipped, cap
+12,500 / 4,000), loaded on first opening the More group like
+`toolbox.js`; analytics/tips/security-desk became lazy-on-group-open
+with their own caps. Every lazy file is in `LAZY_CAPS` in
+`tests/test_speed.py`, asserted per-file, not deferred, not
+SW-precached. Shell after: 203,497 raw / ~55,100 gzipped.
+
+## Landing-5 refresh (Dec 28, 2026)
+
+Main then landed app-shelf/self-improve/agent-guard/key-shield and
+the one-tap download dialog, raising shell to 230,000/61,000 and
+deferred to 56,500/19,400, with agent-guard/self-improve/app-shelf
+deferred but unaccounted. Refreshing #152 onto that main restores
+205,000/55,300 shell and 48,000/16,400 deferred, caps intact, no
+feature trimmed: update dialog verbatim to lazy `update.js`
+(13,056/4,070, loaded only when an update is available),
+agent-guard/self-improve/app-shelf/key-shield lazy on More open,
+automation recipes/create/tick + public-stop handlers verbatim to
+`more.js` (15,367/4,546). Shell after: 202,360/54,996; deferred
+47,996/16,272. Every lazy file per-file capped in `LAZY_CAPS`.
+
+## Landing-8 refresh (Dec 28, 2026)
+
+Main then raised shell to 230,000/62,000 and deferred to
+60,500/20,800, landing seven-layers/stack-desk/drift-gates/
+paved-paths/fresh-probe/factory-dispatch deferred (five of them
+unaccounted; stack-desk.js was not served at all, a 404 that was
+also SW-precached). Refreshing #152 onto that main restores the
+original 205,000/55,000 shell and 48,000/16,400 deferred caps,
+no feature trimmed, no cap raised: all six panels lazy on first
+More open (paved-paths/fresh-probe/factory-dispatch join the
+More rail group like main's seven/stack/drift instead of sitting
+unmapped on overview; Paved Paths tap-recording therefore starts
+on first More open each session and then persists), stack-desk.js
+now served, and the Code-group Lanes + Gate code moved verbatim
+from `app.js` to lazy `code.js` (11,207/3,431), loaded on first
+Code open with the dashboard reaching its renderers via
+`globalThis`. Shell after: 197,786/54,375 (margin 7,214/625);
+deferred 47,996/16,272. SW `kevo-room-shell-v13`, past main's
+v12; lazy panels not precached. Every lazy file per-file capped
+in `LAZY_CAPS`, combined cap the exact sum.

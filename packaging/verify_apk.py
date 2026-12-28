@@ -15,6 +15,7 @@ REQUIRED = (
     ("kevoroom/server.py", "kevoroom/server.pyc"),
     ("kevoroom/static/index.html",),
     ("kevoroom/static/app.js",),
+    ("kevoroom/static/update.js",),
 )
 
 
