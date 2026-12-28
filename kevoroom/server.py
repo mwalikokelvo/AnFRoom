@@ -14,6 +14,7 @@ STATIC_FILES = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/listing-pack.js": ("listing-pack.js", "text/javascript; charset=utf-8"),
     "/portable.js": ("portable.js", "text/javascript; charset=utf-8"),
+    "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -149,6 +150,11 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "replay_start", "replay_record", "replay_seal", "replay_list",
          "replay_view", "replay_note", "replay_blueprint",
          "replay_apply_blueprint", "replay_incident", "replay_capture",
+         "mission_create", "mission_list", "mission_get", "mission_event",
+         "edit_gate_request", "edit_gate_list", "edit_gate_decide",
+         "edit_gate_consume", "session_create", "session_list",
+         "session_get", "session_append", "session_compact",
+         "session_queue", "session_run_faux", "session_receipt",
          "portable_put", "portable_import", "portable_export",
          "portable_list", "decision_ask", "decision_answer",
          "decision_withdraw", "decision_asks", "review_record",
@@ -163,6 +169,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
+PORTABLE_METHODS = {"portable_put", "portable_import",
+                    "portable_export", "portable_list"}
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
@@ -174,10 +182,11 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
         # Bucket by client only: keying on the unauthenticated token would
         # let token rotation mint a fresh bucket per request.
         limiter.check(str(client_key), category)
-    # Dispatch-level locking for E2EE read paths (and bootstrap registration)
-    # so a concurrent revoke/rotation/pause cannot interleave with a read.
+    # Dispatch-level locking for E2EE reads, portable operations and bootstrap
+    # registration, so revoke/rotation/pause cannot interleave with auth and use.
     try:
-        if method in E2EE_READ_METHODS or method == "register_agent":
+        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS or
+                method == "register_agent"):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
@@ -337,6 +346,22 @@ def _dispatch(room, token, method, args):
         "replay_apply_blueprint": lambda: __import__("kevoroom.replay", fromlist=["x"]).apply_blueprint(room, actor, args["recording_id"], args["blueprint"]),
         "replay_incident": lambda: __import__("kevoroom.replay", fromlist=["x"]).incident_view(room, actor, args["recording_id"]),
         "replay_capture": lambda: __import__("kevoroom.replay", fromlist=["x"]).capture(room, actor, args.get("title", "Room snapshot")),
+        "mission_create": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).mission_create(room, actor, args["room"], args.get("job", ""), args.get("asking_thread", ""), args.get("team"), args.get("learned_rules"), args.get("routine"), args.get("gate")),
+        "mission_list": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).mission_list(room, actor, args["room"]),
+        "mission_get": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).mission_get(room, actor, args["mission_id"]),
+        "mission_event": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).mission_event(room, actor, args["mission_id"], args.get("event_type", ""), args.get("task_id"), args.get("role")),
+        "edit_gate_request": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).edit_gate_request(room, actor, args["room"], args.get("tool", ""), args.get("summary", "")),
+        "edit_gate_list": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).edit_gate_list(room, actor, args["room"]),
+        "edit_gate_decide": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).edit_gate_decide(room, actor, args["request_id"], args.get("approve", False)),
+        "edit_gate_consume": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).edit_gate_consume(room, actor, args["request_id"], args.get("tool", ""), args.get("summary", "")),
+        "session_create": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_create(room, actor, args["room"], args.get("title", ""), args.get("first_message", "")),
+        "session_list": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_list(room, actor, args["room"]),
+        "session_get": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_get(room, actor, args["session_id"]),
+        "session_append": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_append(room, actor, args["session_id"], args.get("parent_id"), args.get("text", ""), args.get("role", "user"), args.get("provider"), args.get("kind", "message")),
+        "session_compact": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_compact(room, actor, args["session_id"], args.get("summary", ""), args.get("keep_last", 0), args.get("head_id")),
+        "session_queue": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_queue(room, actor, args["session_id"], args.get("mode", ""), args.get("text", "")),
+        "session_run_faux": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_run_faux(room, actor, args["session_id"], args.get("replies"), args.get("head_id"), args.get("max_turns", 8)),
+        "session_receipt": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_receipt(room, actor, args["session_id"], args.get("head_id")),
         "list_views": lambda: room.list_views(actor),
         "save_view": lambda: room.save_view(actor, args["name"], args.get("query", "")),
         "delete_view": lambda: room.delete_view(actor, args["view_id"]),
