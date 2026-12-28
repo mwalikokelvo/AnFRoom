@@ -1,6 +1,37 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
+
+Corrective release. Supersedes the v0.2.0 packages, which are on
+install hold: packaged startup could open another local service
+if its own bind failed. 0.2.1 waits for its own bound server and
+fails closed on an occupied port (#164).
+
+- Update detection works end to end: version truth, no-token
+  path, honest status (#151).
+- Plaintext workflows refused in encrypted rooms; imported plans
+  confined to their folder and never trusted as approved (#161).
+- Receiver-acknowledged handoffs with deadline escalation (#167).
+- Project pack UI click-path with honest metric dates/labels;
+  Forget clears the pack fully (#159).
+- Reel Studio readiness tied to preview/source constraints;
+  no false ready (#162).
+- Workflow files UTF-8 on every platform; APK contents verified
+  inside the nested archive (#166).
+- Drag-and-drop intake for documents/media with committed-file
+  preservation (#168, #170); portable record export/import with
+  receipts and consistent permissions (#171, #173); partner runs,
+  edit gate and session receipts wired in (#172); model-claim
+  fit/hype check (#156).
+- One-account app-data sync (#152): account paths handled before
+  download routes, owner/token generation fence on the update
+  dialog; Windows pack manifest keys are POSIX and legacy packs
+  still verify. Two-device proof UNVERIFIED.
+- Signal receipt export (#165), owner-switch private boundary
+  (#169: candidate token never persisted before the owner check,
+  prior-owner panels cleared on switch/Forget), and decision
+  board + launchpad (#179, lazy on Work open, labelled controls).
+  Device/live-partner proof UNVERIFIED.
 
 - Update download route finished: the dialog POSTs same-origin
   `/update-download` (pause/resume/retry/cancel subpaths; the older
@@ -32,6 +63,10 @@
   severe findings block iterate/passed until fix+proof at the new
   head and a fresh review round; receipt in job/export. Device and
   live-partner proof UNVERIFIED.
+
+- Honest limits unchanged: unsigned Windows exe, self-signed
+  APK, E2EE crypto desktop-only, device/live-partner proof
+  UNVERIFIED.
 
 ## 0.2.0
 

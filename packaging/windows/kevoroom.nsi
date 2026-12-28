@@ -7,14 +7,14 @@
 ; This is the form shipped in v0.2.0 (built locally). The CI workflow
 ; instead builds a PyInstaller portable exe; both run the same room code.
 Unicode True
-Name "Kevo Room 0.2.0"
+Name "Kevo Room 0.2.1"
 OutFile "${OUTFILE}"
 Icon "${PAYLOAD}\kevoroom.ico"
 RequestExecutionLevel user
 SilentInstall silent
 Section
-  SetOutPath "$LOCALAPPDATA\KevoRoomApp\0.2.0"
+  SetOutPath "$LOCALAPPDATA\KevoRoomApp\0.2.1"
   File /r "${PAYLOAD}\*.*"
-  CreateShortcut "$DESKTOP\Kevo Room.lnk" "$LOCALAPPDATA\KevoRoomApp\0.2.0\python\python.exe" '"$LOCALAPPDATA\KevoRoomApp\0.2.0\app\launcher.py"' "$LOCALAPPDATA\KevoRoomApp\0.2.0\kevoroom.ico"
-  Exec '"$LOCALAPPDATA\KevoRoomApp\0.2.0\python\python.exe" "$LOCALAPPDATA\KevoRoomApp\0.2.0\app\launcher.py"'
+  CreateShortcut "$DESKTOP\Kevo Room.lnk" "$LOCALAPPDATA\KevoRoomApp\0.2.1\python\python.exe" '"$LOCALAPPDATA\KevoRoomApp\0.2.1\app\launcher.py"' "$LOCALAPPDATA\KevoRoomApp\0.2.1\kevoroom.ico"
+  Exec '"$LOCALAPPDATA\KevoRoomApp\0.2.1\python\python.exe" "$LOCALAPPDATA\KevoRoomApp\0.2.1\app\launcher.py"'
 SectionEnd
