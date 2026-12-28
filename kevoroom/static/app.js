@@ -58,7 +58,11 @@ function factoryChips(f) {
   box.append(el("p", "Factory " + f.state + " \u00b7 round " + f.round +
     " \u00b7 rework " + f.reworks + " of " + f.max_reworks +
     " \u00b7 criteria " + f.criteria_met.length + "/" + f.criteria.length +
-    (f.pending.length ? " \u00b7 waiting on " + f.pending.join(", ") : ""), "meta"));
+    (f.pending.length ? " \u00b7 waiting on " + f.pending.join(", ") : "") +
+    (f.take_it_far && f.take_it_far.open_severe.length ?
+      " \u00b7 open severe " + f.take_it_far.open_severe.map(
+        (x) => x.id + " sev" + x.severity).join(", ") +
+      " (approve refused until fix+proof+fresh review)" : ""), "meta"));
   return box;
 }
 async function factoryDecide(taskId, action) {

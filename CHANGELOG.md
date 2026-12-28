@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Factory take-it-far loop: severity-ranked weakest-first findings,
+  severe findings block iterate/passed until fix+proof at the new
+  head and a fresh review round; receipt in job/export. Device and
+  live-partner proof UNVERIFIED.
+
 ## 0.2.0
 
 First downloadable apps release. Before this, releases were source
