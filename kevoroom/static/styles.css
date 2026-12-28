@@ -492,3 +492,16 @@ button.ghost,.rail button,.view-chip,.view-delete{min-height:3rem;min-width:3rem
 .intake-item{border:1px solid var(--line,#8a9a8e);border-radius:12px;padding:.7rem;margin:.5rem 0}
 .intake-item progress{width:100%}
 .intake-reader{white-space:pre-wrap;max-height:16rem;overflow:auto;font:inherit}
+
+/* Partner runs: green/gold glass, no cream ground. */
+.pr-panel{background:linear-gradient(160deg,#0e4634,#082e22 55%,#051f17);color:#fff;border-color:#d9b64a}
+.pr-panel h2,.pr-selected{color:#f1d681}
+.pr-panel :is(.meta,.empty){color:#dbe5dc}
+.pr-panel :is(input,textarea){background:#06231b;border-color:#d9b64a;color:#fff}
+.pr-panel :is(input,textarea)::placeholder{color:#c9d8cc}
+.pr-panel button.primary{background:#d9b64a;border-color:#d9b64a;color:#241a02}
+.pr-panel button.secondary{background:transparent;border-color:#d9b64a;color:#fff}
+.pr-panel button:disabled{opacity:.55}
+.pr-panel :focus-visible{outline-color:#f2b705}
+.pr-selected{border:1px solid #d9b64a;border-radius:.65rem;background:rgba(217,182,74,.14);padding:.6rem .8rem;font-weight:700;overflow-wrap:anywhere}
+body.contrast .pr-panel button.primary{background:#ff0;border-color:#ff0;color:#000}
