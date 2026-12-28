@@ -50,6 +50,7 @@ class PartnerRunsTest(unittest.TestCase):
                             for t in m["tasks"]))
         self.assertEqual(m["state"]["status"], "blocked")
         self.assertIsNone(m["state"]["next_task"])
+        self.assertIsNone(m["state"]["failed_task"])
         initial_events = m["events"]
         # Proposed is not proof; reporting a synthetic outcome changes
         # neither the mission nor its replay recording.
@@ -126,6 +127,7 @@ class PartnerRunsTest(unittest.TestCase):
                          [m["mission_id"] + ":coder"])
         self.assertIsNone(view["state"]["next_task"])
         self.assertEqual(view["state"]["status"], "blocked")
+        self.assertIsNone(view["state"]["failed_task"])
         with self.assertRaisesRegex(ValueError, "prior outcome"):
             partner_runs.mission_event(self.room, self.critic, m["mission_id"],
                                        "task_completed", role="reviewer")
@@ -141,8 +143,16 @@ class PartnerRunsTest(unittest.TestCase):
         self.room.claim_task(self.builder, coder)
         self.room.complete_task(self.builder, coder, "fixture checks failed")
         self.room.verify_task(self.critic, coder, approve=False)
+        view = partner_runs.mission_get(self.room, self.owner, m["mission_id"])
+        self.assertIsNone(view["state"]["next_task"])
+        reportable = view["state"]["failed_task"]
+        self.assertEqual(reportable, m["mission_id"] + ":coder")
+        with self.assertRaisesRegex(ValueError, "durable outcome"):
+            partner_runs.mission_event(self.room, self.builder, m["mission_id"],
+                                       "task_completed", task_id=reportable)
         out = partner_runs.mission_event(self.room, self.builder, m["mission_id"],
-                                         "task_failed", role="coder")
+                                         "task_failed", task_id=reportable)
+        self.assertIsNone(out["state"]["failed_task"])
         self.assertEqual(out["state"]["failed"], [m["mission_id"] + ":coder"])
         self.assertEqual(out["state"]["status"], "blocked")
         self.assertIsNone(out["state"]["next_task"])

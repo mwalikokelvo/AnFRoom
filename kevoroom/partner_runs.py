@@ -166,6 +166,8 @@ def _unconfirmed_outcomes(mission, live):
 
 def _mission_state(mission, live):
     state = orchestration.resume_mission(mission)
+    # Reportable failure only; never a runnable task.
+    state["failed_task"] = None
     unconfirmed = _unconfirmed_outcomes(mission, live)
     if unconfirmed:
         # Keep the historical log intact, but never treat an old
@@ -176,6 +178,8 @@ def _mission_state(mission, live):
                      unconfirmed_outcomes=sorted(unconfirmed))
     elif state["next_task"]:
         next_live = live.get(state["next_task"])
+        if _outcome_matches(next_live, "task_failed"):
+            state["failed_task"] = state["next_task"]
         if (not _has_gate(next_live) or
                 next_live["status"] in ("Proposed", "Blocked", "Needs User", "Rejected")):
             state.update(status="paused" if state["status"] == "paused" else "blocked",

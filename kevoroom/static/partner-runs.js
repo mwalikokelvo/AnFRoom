@@ -87,7 +87,7 @@
   const missionEvent = (type) => run("Mission:", async () => {
     if (!missionId) throw new Error("Dispatch or list a mission first.");
     const m = await api("mission_get", {mission_id: missionId});
-    const next = m.state.next_task;
+    const next = m.state[type === "task_failed" ? "failed_task" : "next_task"];
     const event = type === "pause"
       ? (m.state.status === "paused" ? "mission_resumed"
                                      : "mission_paused")
