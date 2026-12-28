@@ -685,6 +685,13 @@
     </div>
     <div id="toolbox-app"></div>
   </section>
+  <section aria-labelledby="security-desk-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Static scan desk</p><h2 id="security-desk-h">Security scan — static only, not a pentest</h2></div>
+      <p class="meta">Owner only. Reads a local repo path: dependencies and lockfiles, redacted secret shapes, CSP in HTML, tracker hosts. Nothing executes, nothing leaves the room. A clean receipt is not proof of safety.</p>
+    </div>
+    <div id="security-desk-app"></div>
+  </section>
 </main>
 <div id="pill" data-state="idle" role="region" aria-label="Kevo listening pill">
   <span id="pill-dot" aria-hidden="true"></span>
@@ -724,6 +731,7 @@
 <script src="/portable.js" defer></script>
 <script src="/partner-runs.js" defer></script>
 <script src="/twins.js" defer></script>
+<script src="/security-desk.js" defer></script>
 <script src="/tips.js" defer></script>
 </body>
 </html>
