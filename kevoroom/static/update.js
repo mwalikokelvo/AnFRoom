@@ -244,8 +244,8 @@ function showUpdate(info) {
     now.disabled = true;
     try {
       const retrying = now.textContent.startsWith("Retry");
-      render(await updateApi(retrying ? "/api/update_download_retry"
-        : "/api/update_download", {name: chosen.name}));
+      render(await updateApi(retrying ? "/update-download/retry"
+        : "/update-download", {name: chosen.name}));
       startPolling();
     } catch (e) {
       statusLine.hidden = false;
@@ -256,13 +256,13 @@ function showUpdate(info) {
   pauseBtn.addEventListener("click", async () => {
     const resume = pauseBtn.textContent === "Resume";
     try {
-      render(await updateApi(resume ? "/api/update_download_resume"
-        : "/api/update_download_pause", {}));
+      render(await updateApi(resume ? "/update-download/resume"
+        : "/update-download/pause", {}));
       if (resume) startPolling();
     } catch (e) { statusLine.textContent = e.message; }
   });
   cancelBtn.addEventListener("click", async () => {
-    try { render(await updateApi("/api/update_download_cancel", {})); }
+    try { render(await updateApi("/update-download/cancel", {})); }
     catch (e) { statusLine.textContent = e.message; }
   });
   later.addEventListener("click", () => {

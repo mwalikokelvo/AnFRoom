@@ -79,7 +79,8 @@ class ReleaseInfoTest(unittest.TestCase):
                      "browser_download_url": "https://evil.example/x"}]),
             "0.1.0")
         self.assertTrue(info["available"])  # popup still shows
-        self.assertNotIn("evil.example", info["release_url"])
+        # No release-page route is carried in the payload at all.
+        self.assertNotIn("release_url", info)
         # Hostile asset dropped; pinned source zip is the download.
         self.assertNotIn("evil.example", info["asset"]["url"])
         self.assertEqual(info["asset"]["url"],
@@ -302,6 +303,12 @@ class HttpAndUiTest(unittest.TestCase):
             self.assertIn(text, update)
         self.assertIn('mode: "same-origin"', app)
         self.assertIn('if (!token || !lastDashboard) return;', app)
+        # Owner-switch fence: a check started for the old owner
+        # must not pop the dialog for the new one.
+        self.assertIn("gen !== generation", app)
+        self.assertIn('"/update-download"', update)
+        self.assertNotIn("/api/update_download", update)
+        self.assertNotIn("release_url", update)
         self.assertIn('headers: {"Authorization": "Bearer " + token}', app)
         self.assertNotIn("innerHTML", app)
         css = (STATIC / "styles.css").read_text(encoding="utf-8")

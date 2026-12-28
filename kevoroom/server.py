@@ -1424,7 +1424,9 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     limiter.check(client, "webhook")
                     self._send(200, handle_github_webhook(room, raw, self.headers))
                     return
-                if self.path != "/mcp" and not self.path.startswith("/api/"):
+                if self.path not in ("/mcp", "/update-download") and \
+                        not self.path.startswith(
+                            ("/api/", "/update-download/")):
                     self._send(404, {"error": "not found"}); return
                 # Throttle and (when a Bearer is presented) authenticate
                 # BEFORE parsing: an unauthenticated 1 MB body used to
@@ -1478,13 +1480,20 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                                           limiter=limiter, client_key=client)
                     else: raise ValueError(f"unknown mcp method {m}")
                     self._send(200, {"jsonrpc": "2.0", "id": body.get("id"), "result": result})
-                elif self.path.startswith("/api/update_download"):
-                    # One-tap in-app update download. The client names
-                    # an asset from the server's own release metadata;
-                    # it never supplies a URL (no SSRF, no reroute).
+                elif self.path.startswith("/api/update_download") or \
+                        self.path == "/update-download" or \
+                        self.path.startswith("/update-download/"):
+                    # One-tap in-app update download (POST
+                    # /update-download; /api/update_download* kept as
+                    # the older alias). The client names an asset
+                    # from the server's own release metadata; it
+                    # never supplies a URL (no SSRF, no reroute).
                     with room.lock:
                         room._require_owner(room.auth(token))
-                    action = self.path[len("/api/update_download"):]
+                    seg = self.path.rsplit("/", 1)[-1]
+                    action = "" if seg in ("update_download",
+                                           "update-download") \
+                        else "_" + seg.rsplit("_", 1)[-1]
                     args = body.get("args", body)
                     if action == "":
                         info = update_checker.check()

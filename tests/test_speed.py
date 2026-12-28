@@ -261,6 +261,22 @@ class SpeedTest(unittest.TestCase):
         self.assertIn('lazy("decisions.js","decisions-app"', app)
         self.assertIn('"decisions-h"', app)
 
+    def test_lazy_update_is_accounted_not_hidden(self):
+        raw = (STATIC / "update.js").stat().st_size
+        gz = len(_static("update.js")[1])
+        cap_raw, cap_gz = LAZY_CAPS["update.js"]
+        self.assertLessEqual(raw, cap_raw, f"update {raw} raw")
+        self.assertLessEqual(gz, cap_gz, f"update {gz} gzipped")
+        self.assertNotIn("update.js", DEFERRED)
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('src="/update.js"', index)
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        self.assertNotIn("update.js", sw)
+        app = (STATIC / "app.js").read_text(encoding="utf-8")
+        # Loaded only when an update is actually available.
+        self.assertIn("showUpdateLazy", app)
+        self.assertIn('s.src = "/update.js"', app)
+
     def test_every_lazy_file_capped_not_precached_not_deferred(self):
         index = (STATIC / "index.html").read_text(encoding="utf-8")
         sw = (STATIC / "sw.js").read_text(encoding="utf-8")

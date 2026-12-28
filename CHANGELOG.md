@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Update download route finished: the dialog POSTs same-origin
+  `/update-download` (pause/resume/retry/cancel subpaths; the older
+  `/api/update_download*` alias still works), progress polls
+  `/update-download-status`, and no release-page URL is carried in
+  the update payload at all — there is no route out of the app to
+  fetch an update. Dialog stays lazy `update.js` (loaded only when
+  an update is available, not precached); shell caps unchanged.
+  Resume proven against a synthetic local HTTP server (Range
+  honoured and ignored, wrong-offset 206 never spliced). Device
+  proof UNVERIFIED.
+
 - Fresh-Context Probe: partner/model plain vs told-test vs persona vs reverse-coded prompts, probe_plan/probe_report dispatch, manual answers labelled, shift/effect-size, one-click JSON/CSV. Device UNVERIFIED.
 
 - Process folders: partners share one folder per process instead of an agent per process — `python -m kevoroom.process_folder` init/lint/packet/pack/verify/index, format v1 shared with AnF/Books/Spanish/spine; verify is the room gate for shared packs (zip-slip rejected, hash manifest when present, lint-only receipt for app-made zips, secrets withheld, nothing auto-executed). Folder does not run itself. Tests `tests/test_process_folder.py`. Device UNVERIFIED.
