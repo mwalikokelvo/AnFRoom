@@ -21,6 +21,7 @@ STATIC_FILES = {
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
     "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
+    "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -195,7 +196,7 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "file_intake_get", "file_intake_delete",
          "file_intake_download", "file_intake_page",
          "toolbox_catalog", "toolbox_run",
-         "security_scan", "security_panel"]
+         "security_scan", "security_panel", "shelf_catalog", "shelf_qr"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -329,6 +330,8 @@ def _dispatch(room, token, method, args):
         "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
         "security_scan": lambda: __import__("kevoroom.security_desk", fromlist=["scan_for_actor"]).scan_for_actor(actor, args.get("path", "")),
         "security_panel": lambda: __import__("kevoroom.security_desk", fromlist=["panel_snapshot"]).panel_snapshot(),
+        "shelf_catalog": lambda: __import__("kevoroom.app_shelf", fromlist=["catalog"]).catalog(installed=args.get("installed") or {}),
+        "shelf_qr": lambda: __import__("kevoroom.app_shelf", fromlist=["qr_for"]).qr_for(args.get("app", ""), args.get("asset", ""), args.get("base", "")),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private"), args.get("budget")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
@@ -1084,6 +1087,70 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 # Release metadata is cached for 6h, but access is checked
                 # on every request before reaching the checker.
                 self._send(200, update_checker.check())
+            elif path == "/shelf/download":
+                # One click, download starts here: stream our own
+                # release asset through the shelf. Only assets in the
+                # allowlisted repos' latest releases resolve (see
+                # app_shelf.resolve_asset) — no open proxy, and the
+                # user is never rerouted to another site.
+                from urllib.parse import parse_qs, urlparse
+                import urllib.request as _ur
+                try:
+                    limiter.check(self.client_address[0], "shelf_download")
+                except PermissionError as e:
+                    self._send(429, {"error": str(e)}); return
+                q = parse_qs(urlparse(self.path).query)
+                try:
+                    from .app_shelf import resolve_asset
+                    asset, upstream = resolve_asset(
+                        (q.get("app") or [""])[0],
+                        (q.get("asset") or [""])[0])
+                except Exception as e:
+                    self._send(404, {"error": str(e)}); return
+                try:
+                    req = _ur.Request(upstream, headers={
+                        "User-Agent": "AlwaysForever-AppShelf"})
+                    with _ur.urlopen(req, timeout=30) as resp:
+                        length = resp.headers.get("Content-Length")
+                        self.send_response(200)
+                        self.send_header(
+                            "Content-Type", "application/octet-stream")
+                        safe_name = "".join(
+                            c for c in asset["name"]
+                            if c.isalnum() or c in "._-") or "download"
+                        self.send_header(
+                            "Content-Disposition",
+                            'attachment; filename="' + safe_name + '"')
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options",
+                                         "nosniff")
+                        if length:
+                            self.send_header("Content-Length", length)
+                        if asset.get("sha256"):
+                            self.send_header("X-Shelf-SHA256",
+                                             asset["sha256"])
+                        self.end_headers()
+                        import hashlib as _hl
+                        hasher, sent = _hl.sha256(), 0
+                        while True:
+                            chunk = resp.read(262144)
+                            if not chunk:
+                                break
+                            hasher.update(chunk); sent += len(chunk)
+                            self.wfile.write(chunk)
+                        # Receipt in server log only; a mismatch or
+                        # short stream is named, never hidden. The
+                        # panel shows the expected SHA for checking.
+                        if asset.get("sha256") and \
+                                hasher.hexdigest() != asset["sha256"]:
+                            print("shelf download SHA MISMATCH",
+                                  asset["name"], sent, flush=True)
+                        elif asset.get("size") and sent != asset["size"]:
+                            print("shelf download size mismatch",
+                                  asset["name"], sent,
+                                  asset["size"], flush=True)
+                except Exception:
+                    self.close_connection = True
             elif path in STATIC_FILES:
                 name, ctype = STATIC_FILES[path]
                 raw, gz, etag = _static(name)
