@@ -331,7 +331,7 @@ def review_status(room, actor, room_id, workstream, current_head_sha):
         stream = _stream(room, rm["id"], ws)
         heads = _heads(room, rm["id"], ws, stream["epoch"])
         bound = [h for h in heads if h["head_sha"] == sha]
-        passed = any(h["verdict"] == "pass" for h in bound)
+        passed = bool(bound) and bound[-1]["verdict"] == "pass"  # latest verdict wins; a later "changes" revokes an earlier pass
         stale_pass = [h["head_sha"] for h in heads
                       if h["verdict"] == "pass" and h["head_sha"] != sha]
         return {"workstream": ws, "current_head_sha": sha,

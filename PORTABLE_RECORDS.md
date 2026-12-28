@@ -4,11 +4,19 @@ Outcome: partner agents share context, talk, and track work through
 records the user owns and can carry between providers — no agent silo,
 no re-teaching a new agent from zero.
 
-This slice is the provider-neutral core (`kevoroom/portable_records.py`):
-versioned schemas any compatible app can read, with lossless
-export/import. No account, no network, no transport yet; a record-store
-transport can be added later without changing these shapes. Live
-transport choice (and any account/signup) needs the user's word.
+Provider-neutral core (`kevoroom/portable_records.py`) plus a
+functioning store (`kevoroom/portable_store.py`) wired into dispatch
+and the Portable context panel: `portable_put`, `portable_export`
+(downloads a bundle file), `portable_import`, `portable_list` —
+each returning a receipt (counts, per-record content hashes, bundle
+SHA-256). Import refuses tampered signatures and id conflicts
+whole-bundle; identical re-imports skip by name; private records
+are visible only to their author or a human owner. Members need
+read capability for list/export and post capability for put/import.
+Both writes check the complete record before storage; list/export
+refuse incompatible stored records without rewriting them. No account, no
+network: the bundle file is the transport until the user chooses a
+live one.
 
 ## Record kinds (`kevoroom.record.<kind>/1`)
 
@@ -34,7 +42,9 @@ transport choice (and any account/signup) needs the user's word.
   tuples/NaN/int-keys/private_key fields are rejected). A future
   schema version is rejected whole-bundle, never half-read.
 - Private by default; visibility is required, duplicate JSON keys
-  are rejected, import never widens it.
+  are rejected, import never widens it. Imported public records are
+  shared only inside the receiving room; signed records keep the original
+  signed declaration unchanged for verification and lossless re-export.
 - Same records, many views: a record written by one app is readable
   unchanged by another — the schema is the contract.
 
@@ -46,3 +56,5 @@ fail-closed validation, sign/verify/tamper (skips signing only when
 `cryptography` is absent; CI installs it).
 
 UNVERIFIED: live transport, other apps reading these records, device.
+Books reading-year/checkout-flag slice: not built, awaiting the
+user's explicit go-ahead.

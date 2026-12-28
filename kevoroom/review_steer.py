@@ -37,7 +37,10 @@ review/steer and can self-add, so a row adds no authority).
 Every non-owner must hold a member row that is not banned.
 Stdlib only.
 """
+import json
+
 from .core import _id, _now, _scan
+from .handoff import _txt
 
 STEER_MODES = ("queue", "steer", "interrupt")
 REVIEW_OUTCOMES = ("done", "declined")
@@ -52,7 +55,7 @@ CREATE TABLE IF NOT EXISTS review_requests(
  id TEXT PRIMARY KEY, room_id TEXT, requester_id TEXT,
  reviewer_id TEXT, subject_ref TEXT, title TEXT, status TEXT,
  ack_deadline INTEGER, created INTEGER, updated INTEGER,
- closed_at INTEGER DEFAULT 0, note TEXT DEFAULT '');
+ closed_at INTEGER DEFAULT 0, note TEXT DEFAULT '', handoff_lineage TEXT);
 CREATE TABLE IF NOT EXISTS steer_messages(
  id TEXT PRIMARY KEY, room_id TEXT, sender_id TEXT,
  target_id TEXT, session_ref TEXT, mode TEXT, body TEXT,
@@ -68,10 +71,33 @@ def _ensure(room):
     have = {r[0] for r in room.db.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND "
         "name IN ('review_requests','steer_messages')")}
-    if len(have) == 2:
-        return
-    room.db.executescript(SCHEMA)
-    room.db.commit()
+    if len(have) != 2:
+        room.db.executescript(SCHEMA)
+    if not _has_handoff_lineage(room):
+        room.db.execute("ALTER TABLE review_requests ADD COLUMN handoff_lineage TEXT")
+        room.db.commit()
+
+
+def _has_handoff_lineage(room):
+    return any(r[1] == "handoff_lineage" for r in room.db.execute(
+        "PRAGMA table_info(review_requests)"))
+
+
+def _lineage(value):
+    fields = {"decision", "links", "definition_of_done", "failed_approaches"}
+    if not isinstance(value, dict) or set(value) != fields:
+        raise ValueError("handoff needs exactly decision, links, definition_of_done, failed_approaches")
+    out = {}
+    for name in ("decision", "definition_of_done"):
+        out[name] = _txt(_text(value[name], name, 400, required=True), name)
+    for name in ("links", "failed_approaches"):
+        values = value[name]
+        if not isinstance(values, list) or len(values) > 10:
+            raise ValueError(f"{name} must be a list of at most 10 short strings")
+        out[name] = [_txt(_text(v, name, 400, required=True), name) for v in values]
+    if len(json.dumps(out, ensure_ascii=False)) > BODY_CAP:
+        raise ValueError(f"handoff lineage must be at most {BODY_CAP} chars")
+    return out
 
 
 def _text(value, field, cap, required=False):
@@ -138,10 +164,13 @@ def _member_or_owner(room, rm, agent, what="named agent"):
 
 def request_review(room, actor, room_ref, reviewer, subject_ref,
                    title="", ack_timeout_seconds=DEFAULT_ACK_TIMEOUT,
-                   now=None):
+                   now=None, *, _handoff=False, lineage=None):
     with room.lock:
         _ensure(room)
         rm = _room_checked(room, actor, room_ref)
+        if _handoff and rm["e2ee"]:
+            raise ValueError("E2EE room is body-blind: structured handoff refused")
+        packet = _lineage(lineage) if _handoff else None
         who = _resolve_agent(room, reviewer, "reviewer")
         if who["id"] == actor["id"]:
             raise PermissionError(
@@ -164,20 +193,33 @@ def request_review(room, actor, room_ref, reviewer, subject_ref,
         room.db.execute(
             "INSERT INTO review_requests(id,room_id,requester_id,"
             "reviewer_id,subject_ref,title,status,ack_deadline,"
-            "created,updated) VALUES(?,?,?,?,?,?,'requested',?,?,?)",
+            "created,updated,handoff_lineage) VALUES(?,?,?,?,?,?,'requested',?,?,?,?)",
             (rid, rm["id"], actor["id"], who["id"], subject, title,
-             now + ack_timeout_seconds, now, now))
+             now + ack_timeout_seconds, now, now,
+             json.dumps(packet, ensure_ascii=False) if _handoff else None))
         room.db.commit()
-        room._audit(actor["id"], "request_review", f"{rm['name']}:{subject}")
+        room._audit(actor["id"], "request_handoff" if _handoff else "request_review", f"{rm['name']}:{subject}")
         return {"review_id": rid, "status": "requested",
                 "reviewer_id": who["id"], "reviewer": who["name"],
                 "subject_ref": subject,
                 "ack_deadline": now + ack_timeout_seconds}
 
 
+def request_handoff(room, actor, room_ref, receiver, subject_ref, lineage,
+                    ack_timeout_seconds=14400, now=None):
+    """Use the existing review inbox's receiver binding, deadline and row.
+    This is an acknowledgement only, not verification or a task claim.
+    """
+    result = request_review(room, actor, room_ref, receiver, subject_ref,
+                            ack_timeout_seconds=ack_timeout_seconds, now=now,
+                            _handoff=True, lineage=lineage)
+    return {**result, "kind": "handoff", "receiver_id": result["reviewer_id"]}
+
+
 def _review(room, review_id):
     row = room.db.execute(
-        "SELECT * FROM review_requests WHERE id=?",
+        "SELECT id,room_id,requester_id,reviewer_id,subject_ref,status,"
+        "handoff_lineage IS NOT NULL AS is_handoff FROM review_requests WHERE id=?",
         (_text(review_id, "review_id", 80, required=True),)).fetchone()
     if not row:
         raise ValueError("unknown review request")
@@ -203,7 +245,9 @@ def ack_review(room, actor, review_id, now=None):
     with room.lock:
         _ensure(room)
         rev = _review(room, review_id)
-        _reviewer_only(room, actor, rev)
+        rm = _reviewer_only(room, actor, rev)
+        if rev["is_handoff"] and rm["e2ee"]:
+            raise PermissionError("E2EE room is body-blind: structured handoff refused")
         if rev["status"] != "requested":
             raise ValueError(f"cannot acknowledge a {rev['status']} review")
         now = int(now or _now())
@@ -211,7 +255,7 @@ def ack_review(room, actor, review_id, now=None):
             "UPDATE review_requests SET status='acknowledged',updated=? "
             "WHERE id=?", (now, rev["id"]))
         room.db.commit()
-        room._audit(actor["id"], "ack_review", rev["subject_ref"])
+        room._audit(actor["id"], "ack_handoff" if rev["is_handoff"] else "ack_review", rev["subject_ref"])
         return {"review_id": rev["id"], "status": "acknowledged"}
 
 
@@ -222,6 +266,8 @@ def close_review(room, actor, review_id, outcome, note="", now=None):
             raise ValueError("outcome must be done or declined")
         rev = _review(room, review_id)
         rm = _reviewer_only(room, actor, rev)
+        if rev["is_handoff"]:
+            raise ValueError("handoff is acknowledgment-only; use ack_review")
         if rev["status"] not in ("requested", "acknowledged"):
             raise ValueError(f"review already {rev['status']}")
         note = _text(note, "note", BODY_CAP)
@@ -247,8 +293,14 @@ def list_reviews(room, actor, pending_only=True):
             raise PermissionError("agent revoked")
         if fresh["role"] != "owner" and room._paused(fresh):
             return []
-        where = "WHERE rv.status IN ('requested','acknowledged')" \
-            if pending_only else "WHERE 1=1"
+        where = ("WHERE (rv.status='requested' OR (rv.status='acknowledged'"
+                 " AND rv.handoff_lineage IS NULL))") if pending_only else "WHERE 1=1"
+        # Preserve the legacy review listing, but do not read handoff
+        # lineage for actors stopped at the current core runner gate.
+        try:
+            room._require_active(fresh)
+        except PermissionError:
+            where += " AND rv.handoff_lineage IS NULL"
         if fresh["role"] != "owner":
             # Fresh active-membership gate per room: banned/removed
             # requesters and reviewers lose title/note access at
@@ -261,18 +313,27 @@ def list_reviews(room, actor, pending_only=True):
         else:
             params = ()
         rows = room.db.execute(
-            "SELECT rv.*,rm.name AS room,rm.e2ee,req.name AS requester,"
+            "SELECT rv.id,rv.room_id,rv.requester_id,rv.reviewer_id,rv.subject_ref,"
+            "rv.title,rv.status,rv.ack_deadline,rv.created,rv.updated,rv.closed_at,rv.note,"
+            "CASE WHEN rm.e2ee=0 THEN rv.handoff_lineage END AS handoff_lineage,"
+            "rm.name AS room,rm.e2ee,req.name AS requester,"
             "rev.name AS reviewer FROM review_requests rv "
             "JOIN rooms rm ON rm.id=rv.room_id "
             "JOIN agents req ON req.id=rv.requester_id "
             "JOIN agents rev ON rev.id=rv.reviewer_id "
             f"{where} AND rm.visibility NOT LIKE 'public%' "
+            "AND (rv.handoff_lineage IS NULL OR rm.e2ee=0) "
+            "AND (rv.handoff_lineage IS NULL OR rm.paused=0) "
             "ORDER BY rv.created", params)
         out = []
         for r in rows:
             d = dict(r)
             if d.pop("e2ee"):
                 d["title"] = d["note"] = ""  # body-blind, belt and braces
+            packet = d.pop("handoff_lineage")
+            if packet is not None:
+                d["kind"] = "handoff"
+                d["lineage"] = json.loads(packet)
             out.append(d)
         return out
 
