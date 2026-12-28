@@ -85,3 +85,41 @@ class ShortsDeskTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShortsHoldRegressions(unittest.TestCase):
+    def test_competing_cta_in_beat_blocks_ready(self):
+        spec = {**GOOD, "beats": [
+            {"say": "Subscribe and follow for more invoice tips.",
+             "show": "Real invoice list, Overdue filter tapped"},
+            *GOOD["beats"][1:]]}
+        p = check_script(spec)
+        self.assertFalse(p["checks"]["single_cta"])
+        self.assertFalse(p["ready"])
+        self.assertTrue(any("competing" in f for f in p["fixes"]))
+
+    def test_zero_views_positive_qualified_rejected(self):
+        with self.assertRaises(ValueError):
+            metrics_verdict([{"title": "x", "views": 0,
+                              "qualified": 500}])
+
+    def test_huge_counts_rejected_not_overflow(self):
+        for rows in ([{"title": "x", "views": 10 ** 400,
+                       "qualified": 1}],
+                     [{"title": "x", "views": 10 ** 13,
+                       "qualified": 1}]):
+            with self.assertRaises(ValueError):
+                metrics_verdict(rows)
+
+    def test_heuristic_honesty_and_unsupported_percent(self):
+        p = check_script({**GOOD, "beats": [
+            {"say": "This saves 90% of sorting time for teams.",
+             "show": "proof"}]})
+        self.assertFalse(p["checks"]["no_fake_stats"])
+        self.assertFalse(p["checks"]["proof_on_screen"])
+        self.assertFalse(p["ready"])
+        self.assertIn("heuristic", p["ready_meaning"])
+        self.assertIn("proof_on_screen", p["heuristic_checks"])
+        multi = check_script({**GOOD,
+                              "problem": "Invoices; reports; billing"})
+        self.assertFalse(multi["checks"]["one_problem_one_feature"])

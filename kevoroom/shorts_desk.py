@@ -22,13 +22,19 @@ MAX_BEATS, MAX_TEXT = 12, 600
 
 _FAKE = re.compile(
     r"(\d[\d,]*\+?\s*(happy\s+)?(customers|users|clients)|#\s*1\b|"
-    r"guaranteed|secret code|risk[- ]free|everyone is|viral)", re.I)
+    r"guaranteed|secret code|risk[- ]free|everyone is|viral|"
+    r"\d+(\.\d+)?\s*%)", re.I)
 _SLOP = re.compile(
     r"(elevate your|unlock the power|game[- ]chang|revolutioni[sz]e|"
     r"next[- ]level|seamless(ly)?|cutting[- ]edge|in today'?s world)", re.I)
 _CTA_VERBS = re.compile(
     r"\b(buy|subscribe|download|sign up|book|comment|click|join|try|"
     r"get|watch|follow|dm|link in bio)\b", re.I)
+# Strong next-step verbs: in the hook/beats they compete with the CTA.
+_COMPETING_CTA = re.compile(
+    r"\b(buy|subscribe|download|sign up|book|comment|click|join|"
+    r"follow|dm|link in bio)\b", re.I)
+_MAX_COUNT = 10 ** 12
 _FORBIDDEN = ("post", "publish", "upload", "schedule", "price",
               "auto_post", "account", "password", "token")
 
@@ -83,15 +89,25 @@ def check_script(spec):
     total_w = sum(_words(s) for s in spoken)
     total_s = _seconds(total_w)
     cta_hits = len(_CTA_VERBS.findall(cta))
+    competing = _COMPETING_CTA.findall(
+        " ".join([hook] + [b["say"] for b in clean]))
     all_text = " ".join(spoken + [problem, feature])
-    proof_beats = sum(1 for b in clean if b["show"])
+    # A show line must describe something concrete, not just claim
+    # "proof"/"demo" generically (heuristic; the user verifies).
+    proof_beats = sum(1 for b in clean if len(b["show"]) >= 20
+                      and b["show"].strip().lower() not in
+                      {"proof", "demo", "screen", "the screen"})
 
     checks = {
-        "one_problem_one_feature": True,  # single strings enforced above
+        # Heuristic only: single short strings, no list separators.
+        # Whether it is really one problem/feature is the user's call.
+        "one_problem_one_feature": all(
+            ";" not in t and " + " not in t and ". " not in t
+            for t in (problem, feature)),
         "hook_fast": hook_w <= HOOK_MAX_WORDS,
         "duration_in_target": TARGET_MIN_S <= total_s <= TARGET_MAX_S,
         "duration_legal_short": total_s <= HARD_MAX_S,
-        "single_cta": cta_hits == 1,
+        "single_cta": cta_hits == 1 and not competing,
         "captions_on": captions,
         "proof_on_screen": proof_beats >= 1,
         "no_fake_stats": not _FAKE.search(all_text),
@@ -111,6 +127,13 @@ def check_script(spec):
     if cta_hits != 1:
         fixes.append(f"cta has {cta_hits} action verbs; keep exactly one "
                      "next step")
+    if competing:
+        fixes.append("competing next step(s) in hook/beats "
+                     f"({', '.join(sorted(set(competing)))}); the only "
+                     "ask belongs in the cta")
+    if not checks["one_problem_one_feature"]:
+        fixes.append("problem/feature reads like a list; name one "
+                     "problem and one feature (heuristic check)")
     if not captions:
         fixes.append("turn captions on; most Shorts are watched muted")
     if not proof_beats:
@@ -142,6 +165,12 @@ def check_script(spec):
             "checks": checks, "fixes": fixes, "words": total_w,
             "est_seconds": total_s, "hook_words": hook_w,
             "proof_beats": proof_beats, "shots": shots,
+            "heuristic_checks": ["one_problem_one_feature",
+                                 "proof_on_screen", "no_fake_stats",
+                                 "no_slop_phrases"],
+            "ready_meaning": "heuristic checks pass; proof and claims "
+                             "are the user's to verify, not verified "
+                             "readiness or eligibility",
             "manual": "filming and posting are manual, on the user's "
                       "tap; nothing here posts or sends"}
     pack["markdown"] = _markdown(pack)
@@ -151,7 +180,8 @@ def check_script(spec):
 def _markdown(p):
     lines = [f"# Short: {p['feature']}", "",
              f"Problem: {p['problem']}",
-             f"Ready: {'yes' if p['ready'] else 'no'} · "
+             f"Ready (heuristic checks): "
+             f"{'yes' if p['ready'] else 'no'} · "
              f"~{p['est_seconds']}s · {p['words']} words", "", "## Shots"]
     for s in p["shots"]:
         lines.append(f"- {s['at_s']}s [{s['label']}] say: {s['say']}"
@@ -163,8 +193,10 @@ def _markdown(p):
 
 
 def _count(value, field):
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"{field} must be a non-negative integer")
+    if isinstance(value, bool) or not isinstance(value, int) \
+            or value < 0 or value > _MAX_COUNT:
+        raise ValueError(
+            f"{field} must be an integer between 0 and {_MAX_COUNT}")
     return value
 
 
@@ -192,7 +224,7 @@ def metrics_verdict(rows):
         title = _text(r.get("title"), f"rows[{i}].title", 160)
         views = _count(r.get("views"), f"rows[{i}].views")
         qualified = _count(r.get("qualified"), f"rows[{i}].qualified")
-        if qualified > views and views:
+        if qualified > views:
             raise ValueError(f"rows[{i}]: qualified cannot exceed views")
         rate = round(qualified / views, 5) if views else 0.0
         lower = _wilson_lower(qualified, views)
@@ -202,7 +234,9 @@ def metrics_verdict(rows):
             verdict = ("views-only trap: people watched, nobody qualified "
                        "acted; fix hook audience or cta, do not scale")
         elif lower >= 0.005:
-            verdict = "scale: qualified rate holds at the lower bound"
+            verdict = ("retest manually at a larger sample: qualified "
+                       "rate holds at the lower bound; no spend is "
+                       "implied or authorised here")
         elif qualified >= 3:
             verdict = "iterate: real interest, tighten hook/cta and retest"
         else:
