@@ -1,6 +1,7 @@
 "use strict";
 // Project pack: textContent only; nothing posts/prices/signs up.
-// Form built here (deferred) so the shell stays within budget;
+// Form built here (lazy on first More open) so the shell stays
+// within budget;
 // every field/label/copy matches the former static section.
 function lpField(box,id,label,kind,opts){
   const lab=el("label",label); lab.htmlFor=id; box.append(lab);
@@ -105,7 +106,9 @@ async function buildListingPack(){
     setStatus("Project pack built locally. Nothing was posted or priced.");
   }catch(e){if(gen!==generation)return;box.append(el("p",e.message));setStatus(e.message);}
 }
-document.addEventListener("DOMContentLoaded",()=>{
+let lpWired=false;
+function wireListingPack(){
+  if(lpWired)return; lpWired=true;
   buildListingForm();
   const b=$("lp-build"); if(b)b.addEventListener("click",buildListingPack);
   const c=$("lp-copy"); if(c)c.addEventListener("click",async()=>{
@@ -114,4 +117,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     try{await navigator.clipboard.writeText($("lp-markdown").value);
       if(gen===generation)setStatus("Markdown pack copied.");}
     catch(e){if(gen!==generation)return;$("lp-markdown").select();setStatus("Select and copy the Markdown pack.");}});
-});
+}
+if(document.readyState==="loading")
+  document.addEventListener("DOMContentLoaded",wireListingPack);
+else wireListingPack();

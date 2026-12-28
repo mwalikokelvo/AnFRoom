@@ -124,3 +124,17 @@ async function check(forget, fail) {
 
 if __name__ == "__main__":
     unittest.main()
+class HouseMonoTests(unittest.TestCase):
+    def test_mono_bundled_self_hosted_for_code_surfaces(self):
+        css = (STATIC / "styles.css").read_text(encoding="utf-8")
+        for name in ("AlwaysForeverMono-Regular.woff2", "AlwaysForeverMono-Bold.woff2"):
+            self.assertIn(f'url("fonts/{name}")', css)
+            data = (STATIC / "fonts" / name).read_bytes()
+            self.assertGreater(len(data), 5000, name)
+            self.assertEqual(data[:4], b"wOF2", name)
+        self.assertIn(
+            'code,kbd,samp,pre,.lane-dots,.diff-view{font-family:"Always Forever Mono",ui-monospace',
+            css)
+        import re
+        self.assertNotRegex(css, r"@font-face[^}]*https?:")
+        self.assertIn("Always Forever Mono", (STATIC / "fonts" / "OFL.txt").read_text(encoding="utf-8"))

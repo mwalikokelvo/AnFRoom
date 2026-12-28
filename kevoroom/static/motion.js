@@ -10,7 +10,7 @@
     morph_expand_ms: 320, roll_ms: 350, roll_min_ms: 250, roll_max_ms: 500,
     beat_ms: 400, hero_ms: 400, hero_back_ms: 300, stagger_ms: 40,
     stagger_max_items: 8, stagger_total_ms: 600, morph_after_ms: 600,
-    cancel_after_ms: 3000, readable_within_ms: 400, rise_px: 6, min_hit_px: 44,
+    cancel_after_ms: 3000, readable_within_ms: 400, rise_px: 6, min_hit_px: 48,
     press_scale: 0.97, exit_scale: 0.97, spring_stiffness: 400, spring_zeta: 0.7,
     spring_zeta_serious: 1.0, spring_zeta_small: 0.85};
   const NEVER_ROLL = ["clock", "playback", "streaming", "live_metric",
@@ -18,8 +18,7 @@
   const mq = typeof window !== "undefined" && window.matchMedia
     ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 
-  /* OS first; low power reuses the same path; an override may only
-     add reduction, never cancel a declared OS preference. */
+  /* OS first; low power reuses the same path; an override may only add reduction, never cancel a declared OS preference. */
   function reduced(opts) {
     opts = opts || {};
     if (mq && mq.matches) return true;
@@ -28,8 +27,7 @@
     return opts.override === true;
   }
 
-  /* Honest busy marker for ops whose outcome is reported elsewhere
-     (e.g. Refresh): aria-busy + duplicate block, no success claim. */
+  /* Honest busy marker for ops whose outcome is reported elsewhere (e.g. */
   function markBusy(button) {
     if (!button || button.dataset.anfBusy === "true") return null;
     button.dataset.anfBusy = "true";
@@ -49,16 +47,12 @@
       slot = document.createElement("p");
       slot.className = "anf-result";
       slot.setAttribute("aria-live", "polite");
-      button.after(slot); /* reserved in CSS, so success shifts nothing */
+      button.after(slot); /* reserved in CSS, so success shifts nothing. */
     }
     return slot;
   }
 
-  /* run() resolves {verified:true, outcome:"words", detail} or throws.
-     Unverified is shown as not verified -- never a check, never green.
-     The label stays; the hit area never shrinks; morph polish (a
-     spinner settling beside the words) only after 600ms of real work;
-     cancel only past 3s and only when the op can really cancel. */
+  /* run() resolves {verified:true, outcome:"words", detail} or throws. */
   async function runAsync(button, run, opts) {
     opts = opts || {};
     const done = markBusy(button);
@@ -112,8 +106,7 @@
       button.classList.remove("anf-morphed");
       button.dataset.anfState = state;
       slot.dataset.anfState = state;
-      /* A timeout confirms nothing and the op may still be running:
-         stay busy (duplicates blocked) until it really settles. */
+      /* A timeout confirms nothing and the op may still be running: stay busy (duplicates blocked) until it really settles. */
       if (state === "timeout" && work) work.then(done, done);
       else done();
     }
@@ -215,8 +208,7 @@
     return rows.length ? (rows.length - 1) * TOKENS.stagger_ms + TOKENS.enter_ms : 0;
   }
 
-  /* FLIP make-room: measure visible rows, mutate (data first, counts
-     included by the caller in the same beat), invert, play. */
+  /* FLIP make-room: measure visible rows, mutate (data first, counts included by the caller in the same beat), invert, play. */
   function makeRoom(container, mutate, opts) {
     const before = new Map();
     if (!reduced(opts)) [...container.children].forEach((n) => {
@@ -232,8 +224,7 @@
     });
   }
 
-  /* Exit: committed at the click, dead UI unclickable, focus home,
-     interruptible from the current opacity. Errors leave instantly. */
+  /* Exit: committed at the click, dead UI unclickable, focus home, interruptible from the current opacity. */
   function exit(el, opts) {
     opts = opts || {};
     el.style.pointerEvents = "none";
@@ -260,8 +251,7 @@
                                {duration: TOKENS.enter_ms, easing: "ease-out"});
   }
 
-  /* Spring settle: velocity-aware, interruptible, zeta >= 1 for
-     serious controls. Returns a handle; retarget keeps x and v. */
+  /* Spring settle: velocity-aware, interruptible, zeta >= 1 for serious controls. */
   function spring(opts) {
     const serious = ["wake", "alarm", "release", "repair", "spend"].includes(opts.kind);
     let zeta = opts.zeta != null ? opts.zeta

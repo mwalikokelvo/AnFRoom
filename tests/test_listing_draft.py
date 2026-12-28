@@ -187,7 +187,8 @@ class ListingPackTests(unittest.TestCase):
         with open(os.path.join(here,
                                "kevoroom/static/listing-pack.js")) as fh:
             pack = fh.read()
-        self.assertIn("/listing-pack.js", page)
+        self.assertNotIn('src="/listing-pack.js"', page)  # lazy, not deferred
+        self.assertIn('lazy("listing-pack.js","lp-form"', js)
         self.assertIn('id="listing-h"', page)
         self.assertIn('id="lp-form"', page)
         for marker in ('"lp-build"', '"lp-copy"', '"lp-markdown"',
@@ -266,7 +267,7 @@ function mk(tag){return{tag,children:[],value:'',textContent:'',
    (k&&k.children||[]).forEach(c=>{if(c.id)byId.set(c.id,c)});});},
  setAttribute(k,v){this[k]=v},addEventListener(){},replaceChildren(){}};}
 const form=mk('div');form.id='lp-form';byId.set('lp-form',form);
-global.document={getElementById:id=>byId.get(id)||null,
+global.document={readyState:'complete',getElementById:id=>byId.get(id)||null,
  createElement:mk,createTextNode:t=>({textContent:t,children:[]}),
  addEventListener:(ev,fn)=>{global.__ready=fn}};
 global.$=id=>document.getElementById(id);
@@ -274,7 +275,6 @@ global.el=(tag,text,cls)=>{const n=mk(tag);if(text)n.textContent=text;
  if(cls)n.className=cls;return n};
 let generation=0;
 """ + pack + """
-__ready();
 const ids=['lp-intent','lp-name','lp-pitch','lp-desc','lp-works',
  'lp-notworks','lp-transfers','lp-stack','lp-handover','lp-shots',
  'lp-demo','lp-metric-label','lp-metric-value','lp-metric-source',
@@ -306,13 +306,15 @@ const fs = require("fs");
 const path = process.argv[1];
 const app = fs.readFileSync(path+"/kevoroom/static/app.js","utf8");
 const listing = fs.readFileSync(path+"/kevoroom/static/listing-pack.js","utf8");
+const code = fs.readFileSync(path+"/kevoroom/static/code.js","utf8");
+const cutCode=(start,end)=>code.slice(code.indexOf(start),code.indexOf(end,code.indexOf(start)));
 const cut=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
 const harness = `
 const assert=require('assert');
 const nodes=new Map();
 function $(id){if(!nodes.has(id))nodes.set(id,{id,value:"",textContent:"",disabled:false,children:[],dataset:{},setAttribute(){},focus(){},append(...a){this.children.push(...a)},replaceChildren(){this.children=[];this.textContent=""},remove(){},select(){this.selected=true},addEventListener(event,fn){this[event]=fn}});return nodes.get(id)}
 function el(tag,text){return {tag,textContent:text,children:[],append(){},addEventListener(){}}}
-const document={querySelectorAll(selector){if(selector==="[id^=lp-]")return [...nodes.values()].filter(n=>n.id.startsWith("lp-"));return []},addEventListener(event,fn){this.ready=fn}};
+const document={readyState:"loading",querySelectorAll(selector){if(selector==="[id^=lp-]")return [...nodes.values()].filter(n=>n.id.startsWith("lp-"));return []},addEventListener(event,fn){this.ready=fn},dispatchEvent(){return true}};
 global.document=document;const tokenKey="fixture-owner-key";
 const store=new Map([[tokenKey,"fixture-A"]]);
 const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
@@ -324,11 +326,12 @@ const renderViews=()=>{};
 const loads=[];
 const load=async()=>{loads.push(localStorage.getItem(tokenKey));};
 const setStatus=t=>{$("status").textContent=t;};
+const fieldError=(n,m)=>setStatus(m);
 let calls=[];
 const fetch=(url,opts)=>new Promise((resolve,reject)=>{calls.push({url,owner:opts.headers.Authorization,ok:data=>resolve({ok:true,json:async()=>data}),fail:message=>reject(new Error(message))})});
 let clipboard;
 const navigator={clipboard:{writeText:()=>new Promise((resolve,reject)=>{clipboard={resolve,reject}})}};
-`+cut("async function api(", "function taskCard(")+cut("function clearDashboard()", "async function decide(")+cut("async function loadReplay(", '$("replay-capture").addEventListener')+cut("async function loadLanes(", "async function loadCommit(")+cut("async function loadCommit(", "\n}\n")+ "\n}"+cut("function renderPill(", "async function pillCall(")+cut("async function pillCall(", '$("pill-go").addEventListener')+cut('$("save").addEventListener', '$("refresh").addEventListener')+listing.slice(listing.indexOf("function lpLines"),listing.indexOf('document.addEventListener("DOMContentLoaded"'))+listing.slice(listing.indexOf('document.addEventListener("DOMContentLoaded"')).replace("  buildListingForm();","")+ `
+`+cut("async function api(", "function taskCard(")+cut("function clearDashboard()", "async function decide(")+cut("async function loadReplay(", '$("replay-capture").addEventListener')+cutCode("async function loadLanes(", "async function loadCommit(")+cutCode("async function loadCommit(", '$("repo-register")')+cut("function renderPill(", "async function pillCall(")+cut("async function pillCall(", '$("pill-go").addEventListener')+cut('$("save").addEventListener', '$("refresh").addEventListener')+listing.slice(listing.indexOf("function lpLines"),listing.indexOf("let lpWired"))+listing.slice(listing.indexOf("let lpWired")).replace("  buildListingForm();","")+ `
 (async()=>{
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 for(const id of ['lp-intent','lp-name','lp-pitch','lp-desc','lp-works','lp-notworks','lp-transfers','lp-stack','lp-handover','lp-shots','lp-demo','lp-metric-label','lp-metric-value','lp-metric-source','lp-metric-provider','lp-metric-asof','lp-revenue','lp-revmonths','lp-age','lp-markdown','lp-result','lp-copy','lp-build'])$(id);

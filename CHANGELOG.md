@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- Fresh-Context Probe: partner/model plain vs told-test vs persona vs reverse-coded prompts, probe_plan/probe_report dispatch, manual answers labelled, shift/effect-size, one-click JSON/CSV. Device UNVERIFIED.
+
+- Process folders: partners share one folder per process instead of an agent per process — `python -m kevoroom.process_folder` init/lint/packet/pack/verify/index, format v1 shared with AnF/Books/Spanish/spine; verify is the room gate for shared packs (zip-slip rejected, hash manifest when present, lint-only receipt for app-made zips, secrets withheld, nothing auto-executed). Folder does not run itself. Tests `tests/test_process_folder.py`. Device UNVERIFIED.
+
+- Stack Desk: 24 good/better/best platform picks claim-checked
+  Dec 28, 2026, rule-filtered picker, egress/MAU/email/fee cost
+  calculator, ours-map + Cloudflare consolidation plan. Signups,
+  domains, payments, deploys are user taps. Device UNVERIFIED.
+
+- Key Shield: owner-only memory-only secret broker — agents hold
+  `{{secret:name}}` placeholders, injection only to the approved
+  host/header, TTL expiry with delete receipts, redacted audit,
+  factory guard strips placeholders then shape-scans. Device and
+  live-partner proof UNVERIFIED.
+
+- Factory take-it-far loop: severity-ranked weakest-first findings,
+  severe findings block iterate/passed until fix+proof at the new
+  head and a fresh review round; receipt in job/export. Device and
+  live-partner proof UNVERIFIED.
+
 ## 0.2.0
 
 First downloadable apps release. Before this, releases were source
