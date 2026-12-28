@@ -20,6 +20,7 @@ STATIC_FILES = {
     "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
+    "/agent-guard.js": ("agent-guard.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -185,7 +186,13 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "file_intake_get", "file_intake_delete",
          "file_intake_download", "file_intake_page",
          "toolbox_catalog", "toolbox_run",
-         "security_scan", "security_panel"]
+         "security_scan", "security_panel",
+         "guard_state", "guard_risk_map", "guard_scopes",
+         "guard_grant", "guard_revoke", "guard_tool_call",
+         "guard_approval_request", "guard_approval_list",
+         "guard_approval_decide", "guard_receipts", "guard_verify",
+         "guard_alerts", "guard_monitor_disable",
+         "guard_receipts_clear", "guard_trifecta_check"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -231,6 +238,10 @@ def _dispatch(room, token, method, args):
                                        args.get("capabilities"), args.get("kind"), args.get("email"))
         return room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
     actor = room.auth(token)
+    # Agent-threat guards run before any handler: fence + trifecta on
+    # external-capable methods, Factory decisions owner-only, both
+    # receipted in the independent monitor (agent_guard.py).
+    __import__("kevoroom.agent_guard", fromlist=["enforce_dispatch"]).enforce_dispatch(room, actor, method, args)
     fn = {
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},
@@ -319,6 +330,21 @@ def _dispatch(room, token, method, args):
         "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
         "security_scan": lambda: __import__("kevoroom.security_desk", fromlist=["scan_for_actor"]).scan_for_actor(actor, args.get("path", "")),
         "security_panel": lambda: __import__("kevoroom.security_desk", fromlist=["panel_snapshot"]).panel_snapshot(),
+        "guard_state": lambda: __import__("kevoroom.agent_guard", fromlist=["state"]).state(room, actor),
+        "guard_risk_map": lambda: __import__("kevoroom.agent_guard", fromlist=["risk_map"]).risk_map(room, actor),
+        "guard_scopes": lambda: {"scopes": __import__("kevoroom.agent_guard", fromlist=["scopes"]).scopes(room, actor)},
+        "guard_grant": lambda: __import__("kevoroom.agent_guard", fromlist=["grant"]).grant(room, actor, args["agent_id"], args.get("tool", ""), args.get("action", "")),
+        "guard_revoke": lambda: __import__("kevoroom.agent_guard", fromlist=["revoke"]).revoke(room, actor, args["agent_id"], args.get("tool", ""), args.get("action", "")),
+        "guard_tool_call": lambda: __import__("kevoroom.agent_guard", fromlist=["tool_call"]).tool_call(room, actor, args.get("tool", ""), args.get("action", ""), args.get("payload"), args.get("destination"), args.get("context"), args.get("approval_id")),
+        "guard_approval_request": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_request"]).approval_request(room, actor, args.get("tool", ""), args.get("action", ""), args.get("payload"), args.get("summary", ""), args.get("destination"), args.get("context")),
+        "guard_approval_list": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_list"]).approval_list(room, actor, args.get("status")),
+        "guard_approval_decide": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_decide"]).approval_decide(room, actor, args["approval_id"], bool(args.get("approve"))),
+        "guard_receipts": lambda: {"receipts": __import__("kevoroom.agent_guard", fromlist=["receipts"]).receipts(room, actor, args.get("limit", 100))},
+        "guard_verify": lambda: __import__("kevoroom.agent_guard", fromlist=["verify_receipts"]).verify_receipts(room),
+        "guard_alerts": lambda: {"alerts": __import__("kevoroom.agent_guard", fromlist=["alerts"]).alerts(room, actor)},
+        "guard_monitor_disable": lambda: __import__("kevoroom.agent_guard", fromlist=["monitor_disable"]).monitor_disable(room, actor, "disable"),
+        "guard_receipts_clear": lambda: __import__("kevoroom.agent_guard", fromlist=["monitor_disable"]).monitor_disable(room, actor, "clear_receipts"),
+        "guard_trifecta_check": lambda: __import__("kevoroom.agent_guard", fromlist=["trifecta_check"]).trifecta_check(__import__("kevoroom.agent_guard", fromlist=["trifecta_legs"]).trifecta_legs(__import__("kevoroom.agent_guard", fromlist=["classify_payload"]).classify_payload(args.get("payload")), args.get("action", "read"), args.get("destination"), args.get("context"))),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private"), args.get("budget")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),

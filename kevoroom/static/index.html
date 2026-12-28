@@ -723,6 +723,13 @@
     </div>
     <div id="security-desk-app"></div>
   </section>
+  <section aria-labelledby="agent-guard-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Agent-threat guards</p><h2 id="agent-guard-h">Connected tools — least privilege, approvals, monitor</h2></div>
+      <p class="meta">Enforced in dispatch before any handler: per-agent tool+action scopes (default-deny), sensitive-data fence, approval for send/delete/publish/spend bound to the exact payload, lethal-trifecta check, and an append-only hash-chained monitor no agent can disable. With no executor wired for a tool, its calls park with a receipt — nothing leaves the room and nothing fakes success.</p>
+    </div>
+    <div id="agent-guard-app"></div>
+  </section>
 </main>
 <div id="pill" data-state="idle" role="region" aria-label="Kevo listening pill">
   <span id="pill-dot" aria-hidden="true"></span>
@@ -764,6 +771,7 @@
 <script src="/twins.js" defer></script>
 <script src="/analytics.js" defer></script>
 <script src="/security-desk.js" defer></script>
+<script src="/agent-guard.js" defer></script>
 <script src="/tips.js" defer></script>
 </body>
 </html>
