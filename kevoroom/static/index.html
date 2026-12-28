@@ -186,6 +186,35 @@
     <button id="tip-export" type="button">Export CSV</button>
   </section>
 
+  <section aria-labelledby="la-h">
+    <h2 id="la-h">Local analytics</h2>
+    <p>Consent-first and on this device only. OFF by default: nothing
+    is recorded before you opt in, revoking deletes your local rows,
+    and no third party is ever contacted. Screen/session recording
+    is NOT built, on purpose: a private room is not watched back.
+    Loading this panel records nothing.</p>
+    <p id="la-state" class="meta">Consent: unknown until sign-in (default OFF).</p>
+    <p id="la-counts" class="meta">—</p>
+    <div class="row">
+      <button id="la-opt-in" type="button">Opt in (local only)</button>
+      <button id="la-revoke" type="button">Revoke + delete my rows</button>
+    </div>
+    <label for="la-funnel-steps">Funnel steps (comma-separated event names)</label>
+    <input id="la-funnel-steps" type="text" autocomplete="off"
+      placeholder="opened_app, started_task, finished_task">
+    <button id="la-funnel-run" type="button">Run funnel</button>
+    <p id="la-funnel-out" class="meta"></p>
+    <label for="la-flag-key">Feature flag key (evaluated locally)</label>
+    <input id="la-flag-key" type="text" autocomplete="off">
+    <button id="la-flag-run" type="button">Evaluate flag</button>
+    <p id="la-flag-out" class="meta"></p>
+    <div class="row">
+      <button id="la-export" type="button">Export my rows</button>
+      <button id="la-delete" type="button">Delete my rows</button>
+    </div>
+    <p id="la-export-out" class="meta"></p>
+  </section>
+
   <section aria-labelledby="ack-tracker-h">
     <h2 id="ack-tracker-h">Brief ACKs &amp; routine proof</h2>
     <p>Who acknowledged their role brief, and when each cron routine next
@@ -731,6 +760,7 @@
 <script src="/portable.js" defer></script>
 <script src="/partner-runs.js" defer></script>
 <script src="/twins.js" defer></script>
+<script src="/analytics.js" defer></script>
 <script src="/security-desk.js" defer></script>
 <script src="/tips.js" defer></script>
 </body>

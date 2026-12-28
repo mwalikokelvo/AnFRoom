@@ -1535,6 +1535,78 @@ class Room:
         from .open_twins import database_view
         with self.lock: return database_view(self, actor, page, filter_prop, filter_value, sort_prop, group_prop)
 
+    # -- consent-first local analytics (local_analytics.py) --------------
+    def la_consent_state(self, actor):
+        from .local_analytics import consent_state
+        with self.lock: return consent_state(self, actor)
+    def la_consent_set(self, actor, granted):
+        from .local_analytics import consent_set
+        with self.lock: return consent_set(self, actor, granted)
+    def la_capture(self, actor, name, props=None):
+        from .local_analytics import capture
+        with self.lock: return capture(self, actor, name, props)
+    def la_error_capture(self, actor, kind, message):
+        from .local_analytics import error_capture
+        with self.lock: return error_capture(self, actor, kind, message)
+    def la_survey_respond(self, actor, question, answer):
+        from .local_analytics import survey_respond
+        with self.lock: return survey_respond(self, actor, question, answer)
+    def la_funnel(self, actor, steps):
+        from .local_analytics import funnel
+        with self.lock: return funnel(self, actor, steps)
+    def la_flag_set(self, actor, key, rollout=0, enabled=True, variants=None):
+        from .local_analytics import flag_set
+        with self.lock: return flag_set(self, actor, key, rollout, enabled, variants)
+    def la_flag_evaluate(self, actor, key):
+        from .local_analytics import flag_evaluate
+        with self.lock: return flag_evaluate(self, actor, key)
+    def la_flag_list(self, actor):
+        from .local_analytics import flag_list
+        with self.lock: return flag_list(self, actor)
+    def la_flag_delete(self, actor, key):
+        from .local_analytics import flag_delete
+        with self.lock: return flag_delete(self, actor, key)
+    def la_snapshot(self, actor):
+        from .local_analytics import snapshot
+        with self.lock: return snapshot(self, actor)
+    def la_export(self, actor):
+        from .local_analytics import export
+        with self.lock: return export(self, actor)
+    def la_delete(self, actor):
+        from .local_analytics import delete
+        with self.lock: return delete(self, actor)
+
+
+    # -- tip ledger + free entitlements (tip_ledger.py) -------------------
+    def tip_snapshot(self, actor):
+        from .tip_ledger import snapshot
+        with self.lock: return snapshot(self, actor)
+    def tip_add(self, actor, amount_cents, supporter="", currency="USD", source="manual", external_ref="", note="", thanks_opt_in=False, occurred=""):
+        from .tip_ledger import tip_add
+        with self.lock: return tip_add(self, actor, amount_cents, supporter, currency, source, external_ref, note, thanks_opt_in, occurred)
+    def tip_import_csv(self, actor, csv):
+        from .tip_ledger import import_csv
+        with self.lock: return import_csv(self, actor, csv)
+    def tip_thanks(self, actor):
+        from .tip_ledger import thanks
+        with self.lock: return thanks(self, actor)
+    def tip_features(self, actor):
+        from .tip_ledger import features
+        with self.lock: return features(self, actor)
+    def tip_entitlement_create(self, actor, name, label="", access="free", requires_tip=False, price_cents=0):
+        from .tip_ledger import entitlement_create
+        with self.lock: return entitlement_create(self, actor, name, label, access, requires_tip, price_cents)
+    def tip_check_access(self, actor, feature, has_tipped=False):
+        from .tip_ledger import check_access
+        with self.lock: return check_access(self, actor, feature, has_tipped)
+    def tip_export_csv(self, actor):
+        from .tip_ledger import export_csv
+        with self.lock: return export_csv(self, actor)
+    def tip_receipt(self, actor):
+        from .tip_ledger import receipt
+        with self.lock: return receipt(self, actor)
+
+
     # -- tip ledger + free entitlements (tip_ledger.py) -------------------
     def tip_snapshot(self, actor):
         from .tip_ledger import snapshot
