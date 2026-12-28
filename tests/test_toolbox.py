@@ -1,4 +1,4 @@
-import base64, io, struct, unittest, wave
+import base64, io, pathlib, struct, unittest, wave
 from kevoroom.toolbox import catalog, run
 
 class ToolboxTest(unittest.TestCase):
@@ -82,6 +82,41 @@ class ToolboxTest(unittest.TestCase):
                   {"input": base64.b64encode(buf.getvalue()).decode(),
                    "buckets": 10})["result"]
         self.assertEqual(len(out["peaks"]), 10)
+
+    def test_codex_p2_regressions(self):
+        neg = run("time_calculator", {"hours": -1})["result"]
+        self.assertEqual(neg["total_seconds"], -3600)
+        self.assertLess(neg["days"], 0)
+        self.assertEqual(neg["hms"], "-1:00:00.00")
+        vtt = run("subtitle_converter", {
+            "input": "WEBVTT\n\n00:01.000 --> 00:02.000\nHi",
+            "to": "vtt", "shift_ms": 500})["result"]["result"]
+        self.assertIn("00:00:01.500 --> 00:00:02.500", vtt)
+        self.assertEqual(run("subtitle_studio", {
+            "input": "00:01.000 --> 00:02.000\nHi"})["result"]["cues"], 1)
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(8000)
+            w.writeframes(b"".join(struct.pack("<hh", 0, 30000)
+                                    for _ in range(100)))
+        peaks = run("waveform_generator", {
+            "input": base64.b64encode(buf.getvalue()).decode(),
+            "buckets": 10})["result"]["peaks"]
+        self.assertTrue(all(p > 0.9 for p in peaks), peaks)
+        # Cron either-day: both restricted -> Monday OR the 1st.
+        nxt = run("cron_builder", {"input": "0 9 1 * 1"})["result"]["next_run_utc"]
+        from datetime import datetime
+        t = datetime.fromisoformat(nxt)
+        self.assertTrue(t.day == 1 or t.weekday() == 0, nxt)
+
+    def test_ui_envelope_and_signin_wiring(self):
+        static = pathlib.Path(__file__).parent.parent / "kevoroom" / "static"
+        toolbox = (static / "toolbox.js").read_text()
+        app = (static / "app.js").read_text()
+        self.assertIn("JSON.stringify({args: args || {}})", toolbox)
+        self.assertIn('dispatchEvent(new Event("kevoroom-signed-in"))', app)
+        self.assertIn('dispatchEvent(new Event("kevoroom-signed-out"))', app)
+        self.assertIn('"kevoroom-signed-out"', toolbox)
 
     def test_password_and_bounds(self):
         pw = run("password_generator", {"length": 24})["result"]

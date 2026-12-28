@@ -271,10 +271,10 @@ def algebra_calculator(a):
 def time_calculator(a):
     secs = _num(a, "seconds", 0) + _num(a, "minutes", 0)*60 + _num(a, "hours", 0)*3600
     sign = "-" if secs < 0 else ""
-    secs = abs(secs)
-    return {"total_seconds": secs, "hms": "%s%d:%02d:%05.2f" % (
+    total = secs; secs = abs(secs)
+    return {"total_seconds": total, "hms": "%s%d:%02d:%05.2f" % (
         sign, secs//3600, (secs % 3600)//60, secs % 60),
-        "days": secs/86400}
+        "days": total/86400}
 def timecode_calculator(a):
     fps = _num(a, "fps", 25)
     if fps <= 0: raise ValueError("fps must be positive")
@@ -365,8 +365,13 @@ def cron_builder(a):
     t = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
     for _ in range(527040):
         dow = (t.weekday() + 1) % 7
-        if t.minute in sets[0] and t.hour in sets[1] and t.day in sets[2] \
-                and t.month in sets[3] and (dow in sets[4] or (dow == 0 and 7 in sets[4])):
+        dom = t.day in sets[2]
+        dow_ok = dow in sets[4] or (dow == 0 and 7 in sets[4])
+        # Standard cron: both day fields restricted -> either matches.
+        day_ok = (dom or dow_ok) if (not parts[2].startswith("*")
+                                     and not parts[4].startswith("*")) else (dom and dow_ok)
+        if t.minute in sets[0] and t.hour in sets[1] and day_ok \
+                and t.month in sets[3]:
             return {"expression": expr, "fields": dict(zip(_CRON_FIELDS, parts)),
                     "next_run_utc": t.isoformat()}
         t += timedelta(minutes=1)
@@ -511,9 +516,9 @@ def cipher_decoder(a):
     raise ValueError("unknown mode")
 
 # ---------- subtitles / audio ----------
-_TS = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d{1,3})")
+_TS = re.compile(r"(?:(\d+):)?(\d\d):(\d\d)[,.](\d{1,3})")
 def _ts_ms(m):
-    return ((int(m.group(1))*60+int(m.group(2)))*60+int(m.group(3)))*1000 \
+    return (((int(m.group(1) or 0))*60+int(m.group(2)))*60+int(m.group(3)))*1000 \
         + int(m.group(4).ljust(3, "0"))
 def _fmt_ts(ms, sep):
     ms = max(0, int(ms))
@@ -540,11 +545,11 @@ def waveform_generator(a):
         data = w.readframes(frames)
     if width != 2: raise ValueError("16-bit WAV only")
     samples = struct.unpack("<%dh" % (len(data)//2), data)
-    mono = samples[::ch] if ch > 1 else samples
+    frames_n = len(samples)//ch if ch else 0
     buckets = max(1, min(512, int(_num(a, "buckets", 100))))
     peaks = []
     for i in range(buckets):
-        seg = mono[i*len(mono)//buckets:(i+1)*len(mono)//buckets] or (0,)
+        seg = samples[(i*frames_n//buckets)*ch:((i+1)*frames_n//buckets)*ch] or (0,)
         peaks.append(round(max(abs(x) for x in seg)/32768, 4))
     return {"peaks": peaks, "frames": frames, "channels": ch}
 

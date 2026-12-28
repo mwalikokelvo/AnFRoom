@@ -30,6 +30,11 @@ RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
             "portable.js", "partner-runs.js")
 DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
+# Lazy-on-first-open scripts: not cold load, not precached, still
+# accounted with their own cap instead of hiding outside budgets.
+# toolbox.js measured 4,072 raw / 1,544 gzipped as prepared.
+LAZY = ("toolbox.js",)
+LAZY_RAW_BUDGET, LAZY_GZIP_BUDGET = 4_500, 1_800
 
 
 class SpeedTest(unittest.TestCase):
@@ -107,6 +112,19 @@ class SpeedTest(unittest.TestCase):
         shell_raw = sum((STATIC / n).stat().st_size for n in SHELL)
         self.assertLessEqual(shell_raw + raw,
                              RAW_BUDGET + DEFERRED_RAW_BUDGET)
+
+    def test_lazy_toolbox_is_accounted_not_hidden(self):
+        raw = sum((STATIC / n).stat().st_size for n in LAZY)
+        gz = sum(len(_static(n)[1]) for n in LAZY)
+        self.assertLessEqual(raw, LAZY_RAW_BUDGET, f"lazy {raw} raw bytes")
+        self.assertLessEqual(gz, LAZY_GZIP_BUDGET, f"lazy {gz} gzipped bytes")
+        index = (STATIC / "index.html").read_text()
+        sw = (STATIC / "sw.js").read_text()
+        app = (STATIC / "app.js").read_text()
+        self.assertNotIn('src="/toolbox.js"', index)  # not cold load
+        self.assertNotIn('"/toolbox.js"', sw)  # not precached
+        self.assertIn('"toolbox-h"', app)  # mapped to a rail group
+        self.assertIn('s.src="/toolbox.js"', app)  # lazy loader present
 
     def test_static_gzip_etag_and_api_stays_no_store(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.r))

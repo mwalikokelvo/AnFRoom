@@ -41,7 +41,7 @@
       method: "POST",
       headers: {"Content-Type": "application/json",
                 "Authorization": "Bearer " + token},
-      body: JSON.stringify(args || {})
+      body: JSON.stringify({args: args || {}})
     }).then(function (r) {
       return r.json().then(function (j) {
         if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
@@ -83,4 +83,8 @@
     .forEach(function (e) { root.appendChild(e); });
   load();
   document.addEventListener("kevoroom-signed-in", load);
+  document.addEventListener("kevoroom-signed-out", function () {
+    tools = []; select.textContent = ""; list.textContent = "";
+    out.textContent = "Sign in, pick a functioning tool, run it — result appears here.";
+  });
 })();

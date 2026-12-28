@@ -15,11 +15,11 @@ STATIC_FILES = {
     "/listing-pack.js": ("listing-pack.js", "text/javascript; charset=utf-8"),
     "/portable.js": ("portable.js", "text/javascript; charset=utf-8"),
     "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
+    "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
     "/intake.js": ("intake.js", "text/javascript; charset=utf-8"),
-    "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/motion.css": ("motion.css", "text/css; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -171,6 +171,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
+PORTABLE_METHODS = {"portable_put", "portable_import",
+                    "portable_export", "portable_list"}
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
@@ -182,10 +184,11 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
         # Bucket by client only: keying on the unauthenticated token would
         # let token rotation mint a fresh bucket per request.
         limiter.check(str(client_key), category)
-    # Dispatch-level locking for E2EE read paths (and bootstrap registration)
-    # so a concurrent revoke/rotation/pause cannot interleave with a read.
+    # Dispatch-level locking for E2EE reads, portable operations and bootstrap
+    # registration, so revoke/rotation/pause cannot interleave with auth and use.
     try:
-        if method in E2EE_READ_METHODS or method == "register_agent":
+        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS or
+                method == "register_agent"):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
@@ -210,8 +213,6 @@ def _dispatch(room, token, method, args):
         return room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
     actor = room.auth(token)
     fn = {
-        "toolbox_catalog": lambda: __import__("kevoroom.toolbox", fromlist=["catalog"]).catalog(),
-        "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},
         "heartbeat": lambda: room.heartbeat(actor),
@@ -291,6 +292,8 @@ def _dispatch(room, token, method, args):
         "file_intake_delete": lambda: __import__("kevoroom.intake", fromlist=["delete_file"]).delete_file(room, actor, args["file_id"]),
         "file_intake_download": lambda: __import__("kevoroom.intake", fromlist=["download_original"]).download_original(room, actor, args["file_id"], args.get("offset", 0), args.get("limit", 262144)),
         "file_intake_page": lambda: __import__("kevoroom.intake", fromlist=["cbz_page"]).cbz_page(room, actor, args["file_id"], args.get("page", 0), args.get("offset", 0), args.get("limit", 262144)),
+        "toolbox_catalog": lambda: __import__("kevoroom.toolbox", fromlist=["catalog"]).catalog(),
+        "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),

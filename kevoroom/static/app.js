@@ -606,7 +606,7 @@ $("save").addEventListener("click", async () => {
   try {
     const me = await api("whoami");
     if (me.role !== "owner") throw new Error("That token is not the owner token.");
-    $("token").value = ""; await load();
+    $("token").value = ""; document.dispatchEvent(new Event("kevoroom-signed-in")); await load();
   } catch (e) {
     if (previous) localStorage.setItem(tokenKey, previous);
     else localStorage.removeItem(tokenKey);
@@ -615,6 +615,7 @@ $("save").addEventListener("click", async () => {
 });
 $("forget").addEventListener("click", () => {
   localStorage.removeItem(tokenKey); $("token").value = ""; clearDashboard();
+  document.dispatchEvent(new Event("kevoroom-signed-out"));
   setStatus("Owner token forgotten on this device.");
 });
 $("refresh").addEventListener("click", async () => {
@@ -2232,9 +2233,15 @@ $("hw-dispatch").addEventListener("click", async () => {
     work:["partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h","toolbox-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
+  let toolboxLoaded=false;
   function show(group){
+    if(group==="more" && !toolboxLoaded){toolboxLoaded=true;
+      const s=document.createElement("script"); s.src="/toolbox.js";
+      s.onerror=()=>{toolboxLoaded=false; const h=document.getElementById("toolbox-app");
+        if(h) h.textContent="Toolbox could not load (offline?). Reopen More to retry.";};
+      document.body.append(s);}
     document.querySelectorAll("main section").forEach(s=>{
       const h=s.querySelector("h1,h2"); const g=h?owner[h.id]:null;
       s.hidden = g ? g!==group : group!=="overview";
