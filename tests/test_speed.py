@@ -36,8 +36,12 @@ RAW_BUDGET, GZIP_BUDGET = 230_000, 61_000
 # 16,194 gzipped (main headroom was 36 gzipped bytes); raw cap
 # unchanged, gzip cap raised to 16,400.
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
-            "portable.js", "partner-runs.js", "twins.js")
-DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_400
+            "portable.js", "partner-runs.js", "twins.js",
+            "key-shield.js")
+# Dec 28 key-shield round: key-shield.js measured ~7.9k raw /
+# ~2.8k gzipped deferred; budgets raised by that measured size
+# so the panel is accounted, not hidden outside the budget.
+DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 56_500, 19_400
 # Lazy-on-first-open scripts: not cold load, not precached, still
 # accounted with their own cap instead of hiding outside budgets.
 # toolbox.js measured 4,072 raw / 1,544 gzipped as prepared.

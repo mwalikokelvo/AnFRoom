@@ -38,7 +38,12 @@ human seat or the owner. Live partners UNVERIFIED.
 """
 import json, re
 
-from .core import _now, _scan
+from .core import _now
+
+
+def _scan_factory(*texts):
+    from .key_shield import factory_guard
+    return factory_guard(*texts)
 
 LENSES = ("code", "security", "ux", "ui")
 SECURITY_SURFACES = {"auth", "data", "network", "secrets", "release",
@@ -114,7 +119,7 @@ def _strings(value, what, lo, hi, limit=300):
         raise ValueError(f"{what}: {lo}-{hi} items")
     if len(set(out)) != len(out):
         raise ValueError(f"{what}: duplicates refused")
-    _scan(json.dumps(out))
+    _scan_factory(json.dumps(out))
     return out
 
 
@@ -172,7 +177,7 @@ def _normalize_findings(findings, round_no, lens):
             raise ValueError("finding title 1-500 chars, evidence max 500")
         if sev>=SEVERE_THRESHOLD and not ev:
             raise ValueError("severe finding needs evidence")
-        _scan(title+" "+ev)
+        _scan_factory(title+" "+ev)
         out.append({"id":f"r{round_no}-{lens}-{i}","severity":sev,
                     "title":title,"evidence":ev})
     if len({x["title"] for x in out})!=len(out):
@@ -447,7 +452,7 @@ def factory_submit(room, actor, task_id, head_sha, checks,
     command = str(checks["command"] or "").strip()
     if not command or len(command) > 300:
         raise ValueError("checks.command: what was run (max 300)")
-    _scan(command)
+    _scan_factory(command)
     if checks["result"] != "pass" or checks["guard"] != "pass":
         from .factory_brain import record_lesson
         record_lesson(room, "red_checks",
@@ -470,7 +475,7 @@ def factory_submit(room, actor, task_id, head_sha, checks,
         pr_ref = str(pr_ref).strip()
         if not pr_ref or len(pr_ref) > 200:
             raise ValueError("pr_ref: PR number or URL, max 200")
-        _scan(pr_ref)
+        _scan_factory(pr_ref)
     # Latest reviewed round's severe findings must be fixed at
     # this head; older ones were superseded by that round's
     # fresh review (and stay open in the receipt until a PASS).
@@ -650,7 +655,7 @@ def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
     if not evidence or len(evidence) > 500:
         raise ValueError("evidence required (what you ran or read; "
                          "the ui lens names its screenshot proof)")
-    _scan(evidence)
+    _scan_factory(evidence)
     from .council import identity_for
     reviewer_identity = identity_for(room, actor, identity)
     if room.db.execute(
@@ -759,7 +764,7 @@ def factory_fix(room, actor, task_id, finding_id, summary, proof,
         raise ValueError("fix summary 1-500 chars")
     if not proof or len(proof) > 500:
         raise ValueError("fix requires proof (command+result or receipt)")
-    _scan(summary + " " + proof)
+    _scan_factory(summary + " " + proof)
     head_sha = str(head_sha or "").strip().lower()
     from .council import sha_alias
     if not _SHA.match(head_sha) or head_sha == job["head_sha"] or \
@@ -814,7 +819,7 @@ def factory_decide(room, actor, task_id, action, note=""):
     if action == "rework" and not note:
         raise ValueError("rework needs a written note saying what "
                          "to change")
-    _scan(note)
+    _scan_factory(note)
     card = json.loads(job["card"]) if job["card"] else {}
     if action == "approve" and card.get("round_complete"):
         from .council import open_dissent
