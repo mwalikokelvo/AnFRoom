@@ -2376,6 +2376,12 @@ class Room:
                              fix_sha):
         return self._council("council_escape_close", actor, escape_id,
                              regression_ref, fix_sha)
+    def factory_fix(self, actor, task_id, finding_id, summary,
+                    proof, head_sha):
+        from .factory import factory_fix
+        with self.lock:
+            return factory_fix(self, actor, task_id, finding_id,
+                               summary, proof, head_sha)
     def factory_escalate(self, actor, task_id, questions):
         from .factory import factory_escalate
         with self.lock: return factory_escalate(self, actor, task_id, questions)

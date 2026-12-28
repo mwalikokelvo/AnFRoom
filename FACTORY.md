@@ -14,8 +14,8 @@ job, pinned to the SHA actually reviewed.
 ## What exists (`kevoroom/factory.py`, sole writer of its state)
 
 A job is an existing gated, claimed task — no parallel job system,
-no synced job folders. Two tables: `factory_jobs`,
-`factory_verdicts` (one verdict per lens per round, never
+no synced job folders. Three tables: `factory_jobs`,
+`factory_verdicts`, `factory_fixes` (one verdict per lens per round, never
 overwritten).
 
 - **Spec, factory-only.** `factory_start(surfaces, assumptions,
@@ -44,6 +44,18 @@ overwritten).
   an all-PASS round is refused while any criterion was never
   confirmed met — checked before it is recorded, so the round
   stays in review and the lens can resubmit.
+- **Take-it-far loop (user, Dec 28, 2026).** Every build runs
+  draft -> fresh hostile review, weakest first -> fix+proof ->
+  iterate, enforced here, not in prose. Findings carry severity
+  1-5 + evidence (plain text stays accepted at severity 3);
+  severe (>=4) needs evidence, a PASS carrying one is refused,
+  and an open severe finding blocks the next `factory_submit`
+  until `factory_fix` records summary + proof at the new head
+  SHA, then blocks `passed` (owner approve included) until a
+  fresh review round re-judges that head. Self-review was and
+  stays refused; no `passed` without a completed review round.
+  `factory_job`/`factory_export` carry the receipt: iterations,
+  reviews, severe findings, fixes with proof, open severe.
 - **Wait-all.** Verdicts land in any order; the round closes only
   when every required lens is in. Missing is `pending`, named in
   every read, never pass. The builder reacts to one consolidated
@@ -77,7 +89,7 @@ overwritten).
   demand (spec, checks, verdict-first lens sections, card), a read,
   nothing synced.
 - **Wired in the same PR** (the alwayson/design-gate lesson: no
-  third unwired library): server TOOLS for all eight calls, lens
+  third unwired library): server TOOLS for all nine calls, lens
   chips on task cards (PASS/CHANGES/pending/n-a in text, never
   colour-only; round, rework n of 2, criteria n/m, who is waited
   on), and the needs-human card in the decision list with Approve /
