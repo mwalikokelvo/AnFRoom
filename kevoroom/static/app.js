@@ -583,7 +583,7 @@ async function load(quiet = false) {
     }
     applySearch();
     await loadOffline(gen);
-    await loadRecipes(gen);
+    await globalThis.loadRecipes?.(gen);
     await loadBots(gen);
     await globalThis.loadOptimizer?.(gen);
     await globalThis.loadDesk?.(gen);
@@ -706,35 +706,6 @@ toggle("text", "large", "kevoroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 if (localStorage.getItem(tokenKey)) load();
 
-function recipeCard(r) {
-  const c = el("article", "", "card");
-  c.append(el("h3", r.name + " \u2014 " + (r.enabled ? "enabled" : "disabled")));
-  c.append(el("p", "When " + r.trigger + " then " + r.action + " \u00b7 v" + r.version +
-              " \u00b7 max " + r.rate_limit + "/hour", "meta"));
-  const last = (r.recent_runs || [])[0];
-  if (last) c.append(el("p", "Last run: " + last.status + " (" + last.event_key + ")", "meta"));
-  const row = el("div", "", "row");
-  const dry = el("button", "Dry-run", "secondary"); dry.type = "button";
-  dry.addEventListener("click", async () => {
-    try {
-      const out = await api("automation_dry_run", {recipe_id: r.id});
-      setStatus("Dry-run " + r.name + ": " +
-        (out.runs.length ? out.runs.map((x) => x.status).join(", ") : "nothing would fire") + ".");
-    } catch (e) { setStatus(e.message); }
-  });
-  const toggleBtn = el("button", r.enabled ? "Disable" : "Enable"); toggleBtn.type = "button";
-  toggleBtn.addEventListener("click", async () => {
-    if (!confirm((r.enabled ? "Disable" : "Enable") + " recipe " + r.name + "?")) return;
-    try {
-      await api("automation_set_enabled", {recipe_id: r.id, enabled: !r.enabled});
-      setStatus("Recipe " + r.name + " " + (r.enabled ? "disabled." : "enabled."));
-      await load();
-    } catch (e) { setStatus(e.message); }
-  });
-  row.append(dry, toggleBtn); c.append(row);
-  return c;
-}
-let replayId = null, replayView = null;
 function renderReplay(v) {
   replayView = v;
   const meta = $("replay-meta");
@@ -862,35 +833,6 @@ $("replay-blueprint").addEventListener("click", async () => {
       JSON.stringify(bp, null, 2);
   } catch (e) { setStatus(e.message); }
 });
-async function loadRecipes(gen) {
-  const recipes = await api("automation_list");
-  if (gen !== undefined && gen !== generation) return;
-  fill("recipes", recipes.map(recipeCard), "No automation recipes yet.");
-}
-$("recipe-create").addEventListener("click", async () => {
-  const recipe = {
-    name: $("recipe-name").value.trim(),
-    room: $("recipe-room").value.trim(),
-    trigger: $("recipe-trigger").value,
-    action: $("recipe-action").value,
-    action_config: {title: $("recipe-title").value.trim()},
-    enabled: false
-  };
-  try {
-    const made = await api("automation_create", {recipe});
-    setStatus("Recipe created disabled: " + made.name + ". Dry-run it, then enable.");
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-$("automation-tick").addEventListener("click", async () => {
-  try {
-    const out = await api("automation_tick");
-    setStatus(out.paused ? "Emergency stop on: no automation ran."
-                         : "Automation tick done: " + out.results.length + " enabled recipe(s).");
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-
 let botTemplates = [];
 let botsKilled = false;
 function botCard(b) {
@@ -1046,16 +988,6 @@ function renderModeration(queue, isPublicPaused) {
   });
   fill("moderation", cards, "Moderation queue is clear.");
 }
-$("public-stop").addEventListener("click", async () => {
-  const next = !publicPaused;
-  if (!confirm(next ? "Pause all public rooms now?" : "Resume public rooms?")) return;
-  try {
-    await api("public_set_paused", {paused: next});
-    setStatus(next ? "Public rooms paused." : "Public rooms resumed.");
-    await load();
-  } catch (e) { setStatus(e.message); }
-});
-
 // -- unified work interfaces: same conversations/runs, nine presentations --
 let drawerConv = null;
 let lastNeedsCount = null;
@@ -2123,7 +2055,7 @@ $("backup-create").addEventListener("click", async () => {
     work:["partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h","toolbox-h","security-desk-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","key-shield-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   const lazyDone={};
   function lazy(name,host,label,after){
@@ -2137,10 +2069,17 @@ $("backup-create").addEventListener("click", async () => {
     // Lazy panels load on first opening their group, never cold load.
     if(group==="more"){lazy("toolbox.js","toolbox-app","Toolbox");
       lazy("security-desk.js","security-desk-app","Security desk");
+      lazy("agent-guard.js","agent-guard-app","Agent guards");
+      lazy("self-improve.js","self-improve-app","Self-improvement");
+      lazy("app-shelf.js","app-shelf-app","App shelf");
+      lazy("key-shield.js","key-shield-app","Key Shield");
       lazy("more.js","doctor","More panels",()=>{
+        const d=document.getElementById("doctor");
+        if(d && d.textContent.includes("could not load")) d.textContent="";
         globalThis.loadDesk?.(generation);
         globalThis.loadOptimizer?.(generation);
-        globalThis.loadCatalogue?.(generation);});}
+        globalThis.loadCatalogue?.(generation);
+        globalThis.loadRecipes?.(generation);});}
     if(group==="work"){lazy("analytics.js","la-state","Local analytics",
         ()=>globalThis.loadAnalytics?.());
       lazy("tips.js","tip-counts","Tip ledger",
@@ -2301,81 +2240,21 @@ $("pill-talk").addEventListener("click", async () => {
 /* Auto-update popup: the server checks GitHub (cached 6h); this
    device only asks the room. Silent offline / no release. Later
    snoozes 24h, Skip hides that version only -- a newer one pops.
-   Update opens the asset/release page; nothing installs or
-   restarts itself. Reload is offered for after the server update. */
+   One tap downloads the update inside the app with progress,
+   pause/resume, cancel, retry and SHA-256 verification; the user
+   is never rerouted to a release page or browser (Dec 28 rule).
+   Activating is an honest, labelled OS step; nothing installs or
+   restarts itself silently. */
 const updateSkipKey = "kevoroom-update-skip";
 const updateSnoozeKey = "kevoroom-update-snooze";
-let updateShownFor = "";
-function updateSize(bytes) {
-  if (!bytes && bytes !== 0) return "";
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1048576) return Math.round(bytes / 102.4) / 10 + " KB";
-  return Math.round(bytes / 104857.6) / 10 + " MB";
-}
-function pickUpdateAsset(info) {
-  const assets = Array.isArray(info.assets) ? info.assets
-    : (info.asset ? [info.asset] : []);
-  const ua = (navigator.userAgent || "").toLowerCase();
-  const find = (re) => assets.find((a) => re.test(a.name || "")) || null;
-  if (/android/.test(ua)) return find(/\.apk$/i);
-  if (/windows/.test(ua)) return find(/windows.*\.exe$/i) ||
-    find(/windows.*\.zip$/i);
-  if (/linux|x11/.test(ua)) return find(/\.appimage$/i) ||
-    find(/linux.*\.tar\.gz$/i);
-  return assets.length === 1 ? assets[0] : null; // release page chooses
-}
-function showUpdate(info) {
-  if (updateShownFor === info.latest) return;
-  updateShownFor = info.latest;
-  const dlg = el("dialog", "", "update-dialog");
-  dlg.id = "update-dialog";
-  dlg.setAttribute("aria-labelledby", "update-title");
-  const title = el("h2", "Update available"); title.id = "update-title";
-  dlg.append(el("p", "Kevo Room update", "eyebrow"), title);
-  const when = info.published_at ? " \u00b7 " + info.published_at.slice(0, 10) : "";
-  dlg.append(el("p", "Version " + info.latest + when +
-    " (you have " + info.current + ")", "meta"));
-  if (info.name) dlg.append(el("p", info.name));
-  if (info.notes) dlg.append(el("p", info.notes, "update-notes"));
-  const chosen = pickUpdateAsset(info);
-  dlg.append(el("p", chosen ? chosen.name +
-    (chosen.size != null ? " \u00b7 " + updateSize(chosen.size) : "")
-    : "Choose the download for your device on the release page.", "meta"));
-  const row = el("div", "", "row update-actions");
-  const now = el("button", "Update now"); now.type = "button";
-  const later = el("button", "Later", "secondary"); later.type = "button";
-  const skip = el("button", "Skip this version", "secondary"); skip.type = "button";
-  row.append(now, later, skip);
-  const after = el("div", "", "update-after"); after.hidden = true;
-  after.append(el("p", "Opened the download. Install the packaged app " +
-    "over the existing one, or unzip the source beside the old folder " +
-    "(keep your database and environment), stop the old server, run " +
-    "python -m kevoroom from the new folder, then reload this app. " +
-    "Rollback is the old app/folder again; nothing was auto-replaced.", "meta"));
-  const reload = el("button", "Reload app", "secondary"); reload.type = "button";
-  reload.addEventListener("click", () => window.location.reload());
-  after.append(reload);
-  dlg.append(row, after);
-  now.addEventListener("click", () => {
-    window.open((chosen && chosen.url) || info.release_url,
-                "_blank", "noopener");
-    after.hidden = false; reload.focus();
-  });
-  later.addEventListener("click", () => {
-    localStorage.setItem(updateSnoozeKey, String(Date.now() + 86400000));
-    dlg.close();
-  });
-  skip.addEventListener("click", () => {
-    localStorage.setItem(updateSkipKey, info.latest);
-    dlg.close();
-  });
-  dlg.addEventListener("cancel", () => {
-    localStorage.setItem(updateSnoozeKey, String(Date.now() + 86400000));
-  });
-  dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
-  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
-  now.focus();
+let updateLazyDone = false;
+function showUpdateLazy(info) {
+  if (globalThis.showUpdate) { globalThis.showUpdate(info); return; }
+  if (updateLazyDone) return; updateLazyDone = true;
+  const s = document.createElement("script"); s.src = "/update.js";
+  s.onload = () => globalThis.showUpdate?.(info);
+  s.onerror = () => { updateLazyDone = false; };  // next check retries
+  document.body.append(s);
 }
 async function checkForUpdate() {
   try {
@@ -2392,7 +2271,7 @@ async function checkForUpdate() {
     if (!info || !info.available || !info.latest) return;
     if (localStorage.getItem(updateSkipKey) === info.latest) return;
     if (Number(localStorage.getItem(updateSnoozeKey) || 0) > Date.now()) return;
-    showUpdate(info);
+    showUpdateLazy(info);
   } catch (e) { /* offline: silent, room unaffected */ }
 }
 setInterval(checkForUpdate, 21600000);  // every 6 hours

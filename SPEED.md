@@ -129,3 +129,17 @@ from `app.js` to lazy `more.js` (12,097 raw / ~3,750 gzipped, cap
 with their own caps. Every lazy file is in `LAZY_CAPS` in
 `tests/test_speed.py`, asserted per-file, not deferred, not
 SW-precached. Shell after: 203,497 raw / ~55,100 gzipped.
+
+## Landing-5 refresh (Dec 28, 2026)
+
+Main then landed app-shelf/self-improve/agent-guard/key-shield and
+the one-tap download dialog, raising shell to 230,000/61,000 and
+deferred to 56,500/19,400, with agent-guard/self-improve/app-shelf
+deferred but unaccounted. Refreshing #152 onto that main restores
+205,000/55,300 shell and 48,000/16,400 deferred, caps intact, no
+feature trimmed: update dialog verbatim to lazy `update.js`
+(13,056/4,070, loaded only when an update is available),
+agent-guard/self-improve/app-shelf/key-shield lazy on More open,
+automation recipes/create/tick + public-stop handlers verbatim to
+`more.js` (15,367/4,546). Shell after: 202,360/54,996; deferred
+47,996/16,272. Every lazy file per-file capped in `LAZY_CAPS`.

@@ -6,6 +6,7 @@ from .account_sync import default_store, is_account_path
 from .core import Room
 from .hardening import RateLimiter, WebPolicy, verify_github_signature
 from .imports import loads_bounded
+from .downloads import DownloadManager
 from .update_check import UpdateChecker
 
 STATIC = Path(__file__).parent / "static"
@@ -23,6 +24,16 @@ STATIC_FILES = {
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
     "/more.js": ("more.js", "text/javascript; charset=utf-8"),
+    "/agent-guard.js": ("agent-guard.js", "text/javascript; charset=utf-8"),
+    "/key-shield.js": ("key-shield.js", "text/javascript; charset=utf-8"),
+    "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
+    "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
+    "/update.js": ("update.js", "text/javascript; charset=utf-8"),
+    "/fonts/AlwaysForeverSans-Regular.woff2": ("fonts/AlwaysForeverSans-Regular.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverSans-Bold.woff2": ("fonts/AlwaysForeverSans-Bold.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverSans-Display.woff2": ("fonts/AlwaysForeverSans-Display.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverMono-Regular.woff2": ("fonts/AlwaysForeverMono-Regular.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverMono-Bold.woff2": ("fonts/AlwaysForeverMono-Bold.woff2", "font/woff2"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -158,6 +169,15 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "factory_board", "factory_export", "factory_failure",
          "factory_ci_record", "factory_lesson_promote",
          "factory_metrics",
+         "self_improve_status", "self_improve_set_enabled",
+         "self_improve_request_disable",
+         "self_improve_decide_disable",
+         "self_improve_register_target", "self_improve_observe",
+         "self_improve_propose", "self_improve_review",
+         "self_improve_fix", "self_improve_prove",
+         "self_improve_apply", "self_improve_rollback",
+         "self_improve_attempt", "self_improve_ledger",
+         "self_improve_export", "self_improve_synthetic_proof",
          "council_opinion", "council_challenge", "council_rebut",
          "council_adjudicate", "council_packet", "council_plan",
          "council_escape", "council_escape_close",
@@ -188,7 +208,16 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "file_intake_get", "file_intake_delete",
          "file_intake_download", "file_intake_page",
          "toolbox_catalog", "toolbox_run",
-         "security_scan", "security_panel"]
+         "security_scan", "security_panel",
+         "guard_state", "guard_risk_map", "guard_scopes",
+         "guard_grant", "guard_revoke", "guard_tool_call",
+         "guard_approval_request", "guard_approval_list",
+         "guard_approval_decide", "guard_receipts", "guard_verify",
+         "guard_alerts", "guard_monitor_disable",
+         "guard_receipts_clear", "guard_trifecta_check",
+         "shelf_catalog", "shelf_qr",
+         "key_shield_register", "key_shield_list", "key_shield_send",
+         "key_shield_forget", "key_shield_audit"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -234,6 +263,10 @@ def _dispatch(room, token, method, args):
                                        args.get("capabilities"), args.get("kind"), args.get("email"))
         return room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
     actor = room.auth(token)
+    # Agent-threat guards run before any handler: fence + trifecta on
+    # external-capable methods, Factory decisions owner-only, both
+    # receipted in the independent monitor (agent_guard.py).
+    __import__("kevoroom.agent_guard", fromlist=["enforce_dispatch"]).enforce_dispatch(room, actor, method, args)
     fn = {
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},
@@ -322,6 +355,28 @@ def _dispatch(room, token, method, args):
         "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
         "security_scan": lambda: __import__("kevoroom.security_desk", fromlist=["scan_for_actor"]).scan_for_actor(actor, args.get("path", "")),
         "security_panel": lambda: __import__("kevoroom.security_desk", fromlist=["panel_snapshot"]).panel_snapshot(),
+        "guard_state": lambda: __import__("kevoroom.agent_guard", fromlist=["state"]).state(room, actor),
+        "guard_risk_map": lambda: __import__("kevoroom.agent_guard", fromlist=["risk_map"]).risk_map(room, actor),
+        "guard_scopes": lambda: {"scopes": __import__("kevoroom.agent_guard", fromlist=["scopes"]).scopes(room, actor)},
+        "guard_grant": lambda: __import__("kevoroom.agent_guard", fromlist=["grant"]).grant(room, actor, args["agent_id"], args.get("tool", ""), args.get("action", "")),
+        "guard_revoke": lambda: __import__("kevoroom.agent_guard", fromlist=["revoke"]).revoke(room, actor, args["agent_id"], args.get("tool", ""), args.get("action", "")),
+        "guard_tool_call": lambda: __import__("kevoroom.agent_guard", fromlist=["tool_call"]).tool_call(room, actor, args.get("tool", ""), args.get("action", ""), args.get("payload"), args.get("destination"), args.get("context"), args.get("approval_id")),
+        "guard_approval_request": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_request"]).approval_request(room, actor, args.get("tool", ""), args.get("action", ""), args.get("payload"), args.get("summary", ""), args.get("destination"), args.get("context")),
+        "guard_approval_list": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_list"]).approval_list(room, actor, args.get("status")),
+        "guard_approval_decide": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_decide"]).approval_decide(room, actor, args["approval_id"], bool(args.get("approve"))),
+        "guard_receipts": lambda: {"receipts": __import__("kevoroom.agent_guard", fromlist=["receipts"]).receipts(room, actor, args.get("limit", 100))},
+        "guard_verify": lambda: __import__("kevoroom.agent_guard", fromlist=["verify_receipts"]).verify_receipts(room),
+        "guard_alerts": lambda: {"alerts": __import__("kevoroom.agent_guard", fromlist=["alerts"]).alerts(room, actor)},
+        "guard_monitor_disable": lambda: __import__("kevoroom.agent_guard", fromlist=["monitor_disable"]).monitor_disable(room, actor, "disable"),
+        "guard_receipts_clear": lambda: __import__("kevoroom.agent_guard", fromlist=["monitor_disable"]).monitor_disable(room, actor, "clear_receipts"),
+        "guard_trifecta_check": lambda: __import__("kevoroom.agent_guard", fromlist=["trifecta_check"]).trifecta_check(__import__("kevoroom.agent_guard", fromlist=["trifecta_legs"]).trifecta_legs(__import__("kevoroom.agent_guard", fromlist=["classify_payload"]).classify_payload(args.get("payload")), args.get("action", "read"), args.get("destination"), args.get("context"))),
+        "key_shield_register": lambda: room.key_shield_register(actor, args["name"], args["host"], args["header"], args["secret"], args.get("ttl_seconds", 900), args.get("agents"), args.get("max_uses"), args.get("scheme", "https")),
+        "key_shield_list": lambda: room.key_shield_list(actor),
+        "key_shield_send": lambda: room.key_shield_send(actor, args["name"], args["method"], args["url"], args.get("headers"), args.get("body")),
+        "key_shield_forget": lambda: room.key_shield_forget(actor, args["name"]),
+        "key_shield_audit": lambda: room.key_shield_audit(actor),
+        "shelf_catalog": lambda: __import__("kevoroom.app_shelf", fromlist=["catalog"]).catalog(installed=args.get("installed") or {}),
+        "shelf_qr": lambda: __import__("kevoroom.app_shelf", fromlist=["qr_for"]).qr_for(args.get("app", ""), args.get("asset", ""), args.get("base", "")),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private"), args.get("budget")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
@@ -343,6 +398,22 @@ def _dispatch(room, token, method, args):
         "factory_ci_record": lambda: room.factory_ci_record(actor, args["task_id"], args.get("head_sha"), args.get("result"), args.get("minutes")),
         "factory_lesson_promote": lambda: room.factory_lesson_promote(actor, args.get("lesson_text")),
         "factory_metrics": lambda: room.factory_metrics(actor),
+        "self_improve_status": lambda: room.self_improve_status(actor),
+        "self_improve_set_enabled": lambda: room.self_improve_set_enabled(actor, args.get("enabled")),
+        "self_improve_request_disable": lambda: room.self_improve_request_disable(actor, args.get("reason", "")),
+        "self_improve_decide_disable": lambda: room.self_improve_decide_disable(actor, args["request_id"], args.get("approve")),
+        "self_improve_register_target": lambda: room.self_improve_register_target(actor, args.get("name"), args.get("value"), args.get("rule")),
+        "self_improve_observe": lambda: room.self_improve_observe(actor),
+        "self_improve_propose": lambda: room.self_improve_propose(actor, args["cycle_id"], args.get("value"), args.get("rationale"), args.get("action", "fix_local"), args.get("flags"), bool(args.get("owner_approved"))),
+        "self_improve_review": lambda: room.self_improve_review(actor, args["cycle_id"], args.get("verdict"), args.get("weakest", ""), args.get("evidence", "")),
+        "self_improve_fix": lambda: room.self_improve_fix(actor, args["cycle_id"], args.get("value"), args.get("summary")),
+        "self_improve_prove": lambda: room.self_improve_prove(actor, args["cycle_id"]),
+        "self_improve_apply": lambda: room.self_improve_apply(actor, args["cycle_id"]),
+        "self_improve_rollback": lambda: room.self_improve_rollback(actor, args["cycle_id"]),
+        "self_improve_attempt": lambda: room.self_improve_attempt(actor, args.get("action"), args.get("flags"), bool(args.get("owner_approved"))),
+        "self_improve_ledger": lambda: room.self_improve_ledger(actor, args.get("limit", 200)),
+        "self_improve_export": lambda: room.self_improve_export(actor),
+        "self_improve_synthetic_proof": lambda: room.self_improve_synthetic_proof(actor),
         "set_pause": lambda: room.set_pause(actor, args["scope"], args.get("target_id"), args.get("paused", True)),
         "revoke_agent": lambda: room.revoke_agent(actor, args["agent_id"]),
         "token_issue": lambda: room.token_issue(
@@ -953,8 +1024,15 @@ def _optimizer_overnight(room, owner, environ=None):
         return optimizer_tick(room, owner, sources, safe_keys=safe)
 
 def make_handler(room, limiter=None, policy=None, update_checker=None,
-                 account_store=None):
+                 account_store=None, download_manager=None):
     update_checker = update_checker or UpdateChecker()
+    if download_manager is None:
+        # In-app update downloads land beside the database (on the
+        # phone that is the app's private files folder), never in a
+        # browser download folder the user must go hunting through.
+        base = os.path.dirname(os.path.abspath(
+            getattr(room, "db_path", "kevoroom.db")))
+        download_manager = DownloadManager(os.path.join(base, "downloads"))
     limiter = limiter or RateLimiter()
     policy = policy or WebPolicy()  # bad allowlist config fails at startup
     accounts = account_store or default_store()
@@ -1040,6 +1118,18 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 self.end_headers()
             except PermissionError as e:
                 self._send(403, {"error": str(e)})
+        def _owner_ok(self):
+            headers = self.headers.get_all("Authorization") or []
+            token = headers[0][7:].strip() if len(headers) == 1 and \
+                headers[0].startswith("Bearer ") else ""
+            if not token:
+                return False
+            try:
+                with room.lock:
+                    room._require_owner(room.auth(token))
+                return True
+            except PermissionError:
+                return False
         def do_GET(self):
             self._close_if_unread_body()
             path = self.path.split("?", 1)[0]
@@ -1051,6 +1141,26 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 status, obj = accounts.handle("GET", path, self.headers)
                 self._send(status, obj)
             elif path == "/health": self._send(*health(room))
+            elif path in ("/update-download-status",
+                          "/update-download-file"):
+                if not self._owner_ok():
+                    self._send(403, {"error": "not authorized"}); return
+                if path == "/update-download-status":
+                    self._send(200, download_manager.status()); return
+                final = download_manager.final_path()
+                if not final:
+                    self._send(404, {"error": "no finished download"})
+                    return
+                size = os.path.getsize(final)
+                self._headers(200, "application/octet-stream", size,
+                              extra=(("Content-Disposition",
+                                      'attachment; filename="'
+                                      + os.path.basename(final) + '"'),))
+                with open(final, "rb") as f:
+                    while True:
+                        chunk = f.read(262_144)
+                        if not chunk: break
+                        self.wfile.write(chunk)
             elif path == "/update-check":
                 # The notice belongs to the owner-only room dashboard,
                 # not to public room visitors or unauthenticated clients.
@@ -1066,7 +1176,72 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     self._send(403, {"error": "not authorized"}); return
                 # Release metadata is cached for 6h, but access is checked
                 # on every request before reaching the checker.
-                self._send(200, update_checker.check())
+                self._send(200, update_checker.check(
+                    force="force=1" in self.path))
+            elif path == "/shelf/download":
+                # One click, download starts here: stream our own
+                # release asset through the shelf. Only assets in the
+                # allowlisted repos' latest releases resolve (see
+                # app_shelf.resolve_asset) — no open proxy, and the
+                # user is never rerouted to another site.
+                from urllib.parse import parse_qs, urlparse
+                import urllib.request as _ur
+                try:
+                    limiter.check(self.client_address[0], "shelf_download")
+                except PermissionError as e:
+                    self._send(429, {"error": str(e)}); return
+                q = parse_qs(urlparse(self.path).query)
+                try:
+                    from .app_shelf import resolve_asset
+                    asset, upstream = resolve_asset(
+                        (q.get("app") or [""])[0],
+                        (q.get("asset") or [""])[0])
+                except Exception as e:
+                    self._send(404, {"error": str(e)}); return
+                try:
+                    req = _ur.Request(upstream, headers={
+                        "User-Agent": "AlwaysForever-AppShelf"})
+                    with _ur.urlopen(req, timeout=30) as resp:
+                        length = resp.headers.get("Content-Length")
+                        self.send_response(200)
+                        self.send_header(
+                            "Content-Type", "application/octet-stream")
+                        safe_name = "".join(
+                            c for c in asset["name"]
+                            if c.isalnum() or c in "._-") or "download"
+                        self.send_header(
+                            "Content-Disposition",
+                            'attachment; filename="' + safe_name + '"')
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options",
+                                         "nosniff")
+                        if length:
+                            self.send_header("Content-Length", length)
+                        if asset.get("sha256"):
+                            self.send_header("X-Shelf-SHA256",
+                                             asset["sha256"])
+                        self.end_headers()
+                        import hashlib as _hl
+                        hasher, sent = _hl.sha256(), 0
+                        while True:
+                            chunk = resp.read(262144)
+                            if not chunk:
+                                break
+                            hasher.update(chunk); sent += len(chunk)
+                            self.wfile.write(chunk)
+                        # Receipt in server log only; a mismatch or
+                        # short stream is named, never hidden. The
+                        # panel shows the expected SHA for checking.
+                        if asset.get("sha256") and \
+                                hasher.hexdigest() != asset["sha256"]:
+                            print("shelf download SHA MISMATCH",
+                                  asset["name"], sent, flush=True)
+                        elif asset.get("size") and sent != asset["size"]:
+                            print("shelf download size mismatch",
+                                  asset["name"], sent,
+                                  asset["size"], flush=True)
+                except Exception:
+                    self.close_connection = True
             elif path in STATIC_FILES:
                 name, ctype = STATIC_FILES[path]
                 raw, gz, etag = _static(name)
@@ -1237,6 +1412,33 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                                           limiter=limiter, client_key=client)
                     else: raise ValueError(f"unknown mcp method {m}")
                     self._send(200, {"jsonrpc": "2.0", "id": body.get("id"), "result": result})
+                elif self.path.startswith("/api/update_download"):
+                    # One-tap in-app update download. The client names
+                    # an asset from the server's own release metadata;
+                    # it never supplies a URL (no SSRF, no reroute).
+                    with room.lock:
+                        room._require_owner(room.auth(token))
+                    action = self.path[len("/api/update_download"):]
+                    args = body.get("args", body)
+                    if action == "":
+                        info = update_checker.check()
+                        asset = next((a for a in info.get("assets", [])
+                                      if a.get("name")
+                                      == args.get("name")), None)
+                        if not info.get("available") or asset is None:
+                            raise ValueError(
+                                "that update file is not on offer; "
+                                "check for updates again")
+                        self._send(200, download_manager.start(
+                            asset, info.get("checksums_url")))
+                    elif action == "_pause":
+                        self._send(200, download_manager.pause())
+                    elif action in ("_resume", "_retry"):
+                        self._send(200, download_manager.resume())
+                    elif action == "_cancel":
+                        self._send(200, download_manager.cancel())
+                    else:
+                        self._send(404, {"error": "not found"})
                 elif self.path.startswith("/api/"):
                     self._send(200, dispatch(room, token, self.path[5:],
                                              body.get("args", body),

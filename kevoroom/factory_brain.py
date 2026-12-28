@@ -32,7 +32,12 @@ jobs actually run through it.
 """
 import hashlib, json, re
 
-from .core import _id, _now, _scan
+from .core import _id, _now
+
+
+def _scan_factory(*texts):
+    from .key_shield import factory_guard
+    return factory_guard(*texts)
 
 LESSON_TTL = 180 * 86400
 HEAD_START_CAP = 8
@@ -113,7 +118,7 @@ def record_lesson(room, kind, text, repo="", surfaces=(),
     text = str(text or "").strip()[:500]
     if not text or kind not in _KINDS:
         return None
-    _scan(text, evidence)
+    _scan_factory(text, evidence)
     _ensure(room)
     fp = _fingerprint(kind, room_id, repo, text)
     now = _now()
@@ -309,7 +314,7 @@ def factory_failure(room, actor, task_id, what_failed, evidence,
     if not evidence or len(evidence) > 500:
         raise ValueError("evidence required: run, log or drill that "
                          "showed it")
-    _scan(what, evidence)
+    _scan_factory(what, evidence)
     _ensure(room)
     job = room.db.execute("SELECT surfaces FROM factory_jobs WHERE "
                           "task_id=?", (task_id,)).fetchone()

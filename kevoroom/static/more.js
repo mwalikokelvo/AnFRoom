@@ -265,3 +265,75 @@ async function runDoctor() {
 globalThis.loadDesk = loadDesk;
 globalThis.loadOptimizer = loadOptimizer;
 globalThis.loadCatalogue = loadCatalogue;
+// Automation recipe create/tick (More group), moved from app.js
+// Dec 28 refresh so shell caps stay intact; verbatim handlers.
+$("recipe-create").addEventListener("click", async () => {
+  const recipe = {
+    name: $("recipe-name").value.trim(),
+    room: $("recipe-room").value.trim(),
+    trigger: $("recipe-trigger").value,
+    action: $("recipe-action").value,
+    action_config: {title: $("recipe-title").value.trim()},
+    enabled: false
+  };
+  try {
+    const made = await api("automation_create", {recipe});
+    setStatus("Recipe created disabled: " + made.name + ". Dry-run it, then enable.");
+    await load();
+  } catch (e) { setStatus(e.message); }
+});
+$("automation-tick").addEventListener("click", async () => {
+  try {
+    const out = await api("automation_tick");
+    setStatus(out.paused ? "Emergency stop on: no automation ran."
+                         : "Automation tick done: " + out.results.length + " enabled recipe(s).");
+    await load();
+  } catch (e) { setStatus(e.message); }
+});
+// Public-rooms pause (More/stop group), verbatim from app.js.
+$("public-stop").addEventListener("click", async () => {
+  const next = !publicPaused;
+  if (!confirm(next ? "Pause all public rooms now?" : "Resume public rooms?")) return;
+  try {
+    await api("public_set_paused", {paused: next});
+    setStatus(next ? "Public rooms paused." : "Public rooms resumed.");
+    await load();
+  } catch (e) { setStatus(e.message); }
+});
+// Automation recipes list (More group), verbatim from app.js;
+// dashboard reaches it via globalThis.loadRecipes after lazy load.
+function recipeCard(r) {
+  const c = el("article", "", "card");
+  c.append(el("h3", r.name + " \u2014 " + (r.enabled ? "enabled" : "disabled")));
+  c.append(el("p", "When " + r.trigger + " then " + r.action + " \u00b7 v" + r.version +
+              " \u00b7 max " + r.rate_limit + "/hour", "meta"));
+  const last = (r.recent_runs || [])[0];
+  if (last) c.append(el("p", "Last run: " + last.status + " (" + last.event_key + ")", "meta"));
+  const row = el("div", "", "row");
+  const dry = el("button", "Dry-run", "secondary"); dry.type = "button";
+  dry.addEventListener("click", async () => {
+    try {
+      const out = await api("automation_dry_run", {recipe_id: r.id});
+      setStatus("Dry-run " + r.name + ": " +
+        (out.runs.length ? out.runs.map((x) => x.status).join(", ") : "nothing would fire") + ".");
+    } catch (e) { setStatus(e.message); }
+  });
+  const toggleBtn = el("button", r.enabled ? "Disable" : "Enable"); toggleBtn.type = "button";
+  toggleBtn.addEventListener("click", async () => {
+    if (!confirm((r.enabled ? "Disable" : "Enable") + " recipe " + r.name + "?")) return;
+    try {
+      await api("automation_set_enabled", {recipe_id: r.id, enabled: !r.enabled});
+      setStatus("Recipe " + r.name + " " + (r.enabled ? "disabled." : "enabled."));
+      await load();
+    } catch (e) { setStatus(e.message); }
+  });
+  row.append(dry, toggleBtn); c.append(row);
+  return c;
+}
+let replayId = null, replayView = null;
+async function loadRecipes(gen) {
+  const recipes = await api("automation_list");
+  if (gen !== undefined && gen !== generation) return;
+  fill("recipes", recipes.map(recipeCard), "No automation recipes yet.");
+}
+globalThis.loadRecipes = loadRecipes;

@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS room_key_wraps(room_id TEXT, key_version INTEGER,
 
 class Room:
     def __init__(self, db_path="kevoroom.db"):
+        self.db_path = db_path
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row; self.lock = threading.RLock()
         self.db.executescript(SCHEMA)
@@ -2316,6 +2317,23 @@ class Room:
         with self.lock: return record_eval(self, actor, proposer_id,
                                            surface, title, cases, **kw)
 
+    # -- key shield (key_shield.py): memory-only, owner only ------
+    def key_shield_register(self, actor, name, host, header, secret, ttl_seconds=900, agents=None, max_uses=None, scheme="https"):
+        from .key_shield import register
+        return register(self, actor, name, host, header, secret, ttl_seconds, agents, max_uses, scheme)
+    def key_shield_list(self, actor):
+        from .key_shield import list_shields
+        return list_shields(self, actor)
+    def key_shield_send(self, actor, name, method, url, headers=None, body=None):
+        from .key_shield import send
+        return send(self, actor, name, method, url, headers, body)
+    def key_shield_forget(self, actor, name):
+        from .key_shield import forget
+        return forget(self, actor, name)
+    def key_shield_audit(self, actor):
+        from .key_shield import audit
+        return audit(self, actor)
+
     # -- factory review rounds (factory.py) --------------------------------
     def factory_start(self, actor, task_id, surfaces, assumptions=None,
                       acceptance_criteria=None, risk="normal",
@@ -2414,6 +2432,51 @@ class Room:
     def factory_metrics(self, actor):
         from .factory_brain import factory_metrics
         with self.lock: return factory_metrics(self, actor)
+
+    # -- self-improvement loop, default ON (self_improve.py) --------------
+    def _si(self, name, *a, **kw):
+        from . import self_improve
+        with self.lock:
+            return getattr(self_improve, name)(self, *a, **kw)
+    def self_improve_status(self, actor):
+        return self._si("status", actor)
+    def self_improve_set_enabled(self, actor, enabled):
+        return self._si("set_enabled", actor, enabled)
+    def self_improve_request_disable(self, actor, reason=""):
+        return self._si("request_disable", actor, reason)
+    def self_improve_decide_disable(self, actor, request_id, approve):
+        return self._si("decide_disable", actor, request_id, approve)
+    def self_improve_register_target(self, actor, name, value, rule):
+        return self._si("register_target", actor, name, value, rule)
+    def self_improve_observe(self, actor):
+        return self._si("observe", actor)
+    def self_improve_propose(self, actor, cycle_id, value, rationale,
+                             action="fix_local", flags=None,
+                             owner_approved=False):
+        return self._si("propose", actor, cycle_id, value, rationale,
+                        action, flags, owner_approved)
+    def self_improve_review(self, actor, cycle_id, verdict,
+                            weakest="", evidence=""):
+        return self._si("review", actor, cycle_id, verdict, weakest,
+                        evidence)
+    def self_improve_fix(self, actor, cycle_id, value, summary):
+        return self._si("fix", actor, cycle_id, value, summary)
+    def self_improve_prove(self, actor, cycle_id):
+        return self._si("prove", actor, cycle_id)
+    def self_improve_apply(self, actor, cycle_id):
+        return self._si("apply", actor, cycle_id)
+    def self_improve_rollback(self, actor, cycle_id):
+        return self._si("rollback", actor, cycle_id)
+    def self_improve_attempt(self, actor, action, flags=None,
+                             owner_approved=False):
+        return self._si("attempt", actor, action, flags,
+                        owner_approved)
+    def self_improve_ledger(self, actor, limit=200):
+        return self._si("ledger", actor, limit)
+    def self_improve_export(self, actor):
+        return self._si("export", actor)
+    def self_improve_synthetic_proof(self, actor):
+        return self._si("synthetic_proof", actor)
 
     # -- incoming request queue (requests.py) --------------------------------
     def request_record(self, actor, source, external_id, original, **kw):

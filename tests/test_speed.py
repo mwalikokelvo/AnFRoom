@@ -19,6 +19,14 @@ from kevoroom.server import STATIC, _static, make_handler
 # room-doctor, retention, reel and ack panels: measured 197,257
 # raw / 53,115 gzipped; raw budget raised to 205,000, gzip
 # budget -- the actual cold-load cost -- still unchanged.
+# Dec 28 one-tap in-app download dialog + app-shelf/self-improve/
+# agent-guard/key-shield panels: main raised these budgets to
+# 230,000/61,000 (measured 223,009/59,979). The #152 refresh
+# restores 205,000/55,300 instead of keeping the raise: the update
+# dialog moved verbatim to lazy update.js (loaded only when an
+# update is available) and More-group automation/public-stop
+# handlers to lazy more.js. No feature trimmed; measured after:
+# 202,360 raw / 54,996 gzipped.
 SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
 RAW_BUDGET, GZIP_BUDGET = 205_000, 55_300
 # Deferred scripts still cost cold-load bytes (and ride the SW
@@ -32,30 +40,38 @@ RAW_BUDGET, GZIP_BUDGET = 205_000, 55_300
 # unchanged, gzip cap raised to 16,400.
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
             "portable.js", "partner-runs.js", "twins.js")
+# Main raised deferred to 56,500/19,400 for key-shield.js; the
+# refresh makes key-shield (and agent-guard/self-improve/app-shelf,
+# deferred but unaccounted on main) lazy-on-More-open instead, so
+# the 48,000/16,400 cap stands. Measured 47,996/16,272.
 DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_400
 # Lazy-on-first-open / opt-in scripts: not cold load, not precached,
 # still accounted with their own caps instead of hiding outside
-# budgets. account-sync.js: app.js loads it only for a signed-in
-# device or when the user opens the section; measured 29,152 raw /
-# ~8,400 gzipped Dec 27, cap 31,000/9,000. toolbox.js measured
-# 9,090 raw / 3,075 gzipped (toolbox-36 round), cap 9,500/3,300.
-# Combined tuple cap is the exact sum; per-file caps below are
-# asserted separately so neither file can eat the other's headroom.
-# Shell/deferred caps above unchanged by either.
-# more.js: More-group panels (bots create/kill, catalogue,
-# teach-back, harness, desk, optimizer, doctor) moved out of the
-# shell Dec 28 when main's new panels pushed shell over cap;
-# measured 12,097 raw / ~3,750 gzipped. analytics/tips/security-desk
-# were deferred but unaccounted on main; now lazy-on-group-open
-# with caps (measured 2,725/929, 1,927/798, 2,955/1,271).
+# budgets. Combined tuple cap is the exact sum; per-file caps are
+# asserted separately so no file can eat another's headroom.
+# account-sync: signed-in device or section open (29,152/8,388).
+# toolbox 9,360/3,155. more: More-group panels moved out of the
+# shell Dec 28 (15,367/4,546 after automation/public-stop joined).
+# analytics/tips/security-desk/agent-guard/self-improve/app-shelf/
+# key-shield: lazy on group open (2,725/929, 1,927/798, 2,955/1,271,
+# 6,829/2,345, 4,380/1,668, 6,248/2,225, 8,154/2,892).
+# update: dialog loaded only when an update is available
+# (13,056/4,070); one-tap in-app download, never rerouted.
 LAZY = ("account-sync.js", "toolbox.js", "more.js",
-        "analytics.js", "tips.js", "security-desk.js")
+        "analytics.js", "tips.js", "security-desk.js",
+        "agent-guard.js", "self-improve.js", "app-shelf.js",
+        "key-shield.js", "update.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
-             "more.js": (12_500, 4_000),
+             "more.js": (16_000, 4_900),
              "analytics.js": (3_000, 1_100),
              "tips.js": (2_200, 950),
-             "security-desk.js": (3_300, 1_500)}
+             "security-desk.js": (3_300, 1_500),
+             "agent-guard.js": (7_300, 2_700),
+             "self-improve.js": (4_800, 2_000),
+             "app-shelf.js": (6_700, 2_600),
+             "key-shield.js": (8_600, 3_200),
+             "update.js": (13_700, 4_500)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
