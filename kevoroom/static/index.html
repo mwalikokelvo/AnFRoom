@@ -18,7 +18,7 @@
     <span>Kevo Room<small>Always &amp; Forever</small></span>
   </a>
   <form id="ask-form" class="ask" role="search">
-    <label class="sr-only" for="ask">Ask Kevo Room</label>
+    <label class="field-label-compact" for="ask">Ask</label>
     <span class="ask-mark" aria-hidden="true">&#9884;</span>
     <input id="ask" type="search" autocomplete="off" placeholder="Ask the room &#8212; needs, blocked, partners&#8230;">
     <button type="submit">Ask</button>
@@ -88,8 +88,8 @@
     <p>Your owner token stays on this device only. It is never cached by the offline shell or sent anywhere except this room server.</p>
     <label for="token">Owner token</label>
     <input id="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
-    <div class="row">
-      <button id="save" type="button">Save and load</button>
+    <div class="row form-actions">
+      <button id="save" type="button" class="save-pinned">Save and load</button>
       <button id="forget" type="button" class="secondary">Forget token</button>
     </div>
   </section>
@@ -325,8 +325,10 @@
     <div id="replay-latest"></div>
     <div id="replay-notes"></div>
     <div class="row">
+      <label for="replay-note-text">Reviewer note</label>
       <input id="replay-note-text" type="text" autocomplete="off" placeholder="Note at cursor">
-      <select id="replay-note-verdict" aria-label="Reviewer verdict">
+      <label for="replay-note-verdict">Reviewer verdict</label>
+      <select id="replay-note-verdict">
         <option value="note">note</option><option value="pass">pass</option><option value="flag">flag</option>
       </select>
       <button id="replay-note-add" type="button" class="secondary">Add</button>
@@ -730,7 +732,7 @@
     <ul id="pill-lanes" aria-label="Parallel task lanes"></ul>
     <div class="pill-row">
       <button id="pill-talk" type="button" aria-pressed="false">Talk</button>
-      <label class="sr-only" for="pill-input">Type a command</label>
+      <label class="field-label-compact" for="pill-input">Type</label>
       <input id="pill-input" type="text" autocomplete="off"
              placeholder="Talk or type — try: build the app, then play music">
       <button id="pill-go" type="button" class="secondary">Go</button>
