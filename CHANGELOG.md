@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Key Shield: owner-only memory-only secret broker — agents hold
+  `{{secret:name}}` placeholders, injection only to the approved
+  host/header, TTL expiry with delete receipts, redacted audit,
+  factory guard strips placeholders then shape-scans. Device and
+  live-partner proof UNVERIFIED.
+
 - Factory take-it-far loop: severity-ranked weakest-first findings,
   severe findings block iterate/passed until fix+proof at the new
   head and a fresh review round; receipt in job/export. Device and

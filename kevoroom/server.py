@@ -21,6 +21,7 @@ STATIC_FILES = {
     "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
+    "/key-shield.js": ("key-shield.js", "text/javascript; charset=utf-8"),
     "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
     "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -197,7 +198,9 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "file_intake_get", "file_intake_delete",
          "file_intake_download", "file_intake_page",
          "toolbox_catalog", "toolbox_run",
-         "security_scan", "security_panel", "shelf_catalog", "shelf_qr"]
+         "security_scan", "security_panel", "shelf_catalog", "shelf_qr",
+         "key_shield_register", "key_shield_list", "key_shield_send",
+         "key_shield_forget", "key_shield_audit"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -331,6 +334,11 @@ def _dispatch(room, token, method, args):
         "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
         "security_scan": lambda: __import__("kevoroom.security_desk", fromlist=["scan_for_actor"]).scan_for_actor(actor, args.get("path", "")),
         "security_panel": lambda: __import__("kevoroom.security_desk", fromlist=["panel_snapshot"]).panel_snapshot(),
+        "key_shield_register": lambda: room.key_shield_register(actor, args["name"], args["host"], args["header"], args["secret"], args.get("ttl_seconds", 900), args.get("agents"), args.get("max_uses"), args.get("scheme", "https")),
+        "key_shield_list": lambda: room.key_shield_list(actor),
+        "key_shield_send": lambda: room.key_shield_send(actor, args["name"], args["method"], args["url"], args.get("headers"), args.get("body")),
+        "key_shield_forget": lambda: room.key_shield_forget(actor, args["name"]),
+        "key_shield_audit": lambda: room.key_shield_audit(actor),
         "shelf_catalog": lambda: __import__("kevoroom.app_shelf", fromlist=["catalog"]).catalog(installed=args.get("installed") or {}),
         "shelf_qr": lambda: __import__("kevoroom.app_shelf", fromlist=["qr_for"]).qr_for(args.get("app", ""), args.get("asset", ""), args.get("base", "")),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private"), args.get("budget")),
