@@ -233,6 +233,11 @@ def _take_it_far(room, job):
                    "fix+proof -> iterate; no passed without review, "
                    "self-review refused, open severe blocks"}
 
+def _video_agent(room, task_id):
+    from .factory_video import video_summary
+    return video_summary(room, task_id)
+
+
 def _criteria_state(job, verdicts):
     """Unmet wins: one lens naming a criterion unmet beats any
     number calling it met. Never-confirmed is unmet too."""
@@ -307,6 +312,7 @@ def _summary(room, job):
              for v in current for f in _finding_dicts(v)],
             key=lambda x: -x["severity"]),
         "take_it_far": _take_it_far(room, job),
+        "video_agent": _video_agent(room, job["task_id"]),
         "self_improve": _self_improve_state(room),
         "builder_identity": builder_identity,
         "sensitivity": sensitivity, "pr_ref": job.get("pr_ref"),
@@ -672,6 +678,13 @@ def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
         _, unconfirmed = _criteria_state(
             job, existing + [{"criteria": {"met": met,
                                            "unmet": unmet}}])
+        # Video-agent jobs: proof run at the pinned head before
+        # passed (factory_video.py), checked pre-insert like the
+        # criteria gate so a refused verdict leaves the lens
+        # pending and the builder can record proof, not stranded
+        # with every lens already judged.
+        from .factory_video import require_proof
+        require_proof(room, task_id, job["head_sha"])
         if unconfirmed:
             raise ValueError(
                 "every lens passing is not enough: criteria never "
@@ -830,6 +843,8 @@ def factory_decide(room, actor, task_id, action, note=""):
                 "take-it-far: open severe finding(s) block passed, "
                 f"owner included: {[f['id'] for f in open_severe]}; "
                 "fix+proof and a fresh review round first")
+        from .factory_video import require_proof
+        require_proof(room, task_id, job["head_sha"])
         if dissent:
             raise ValueError(
                 f"open dissent at the pinned head "
@@ -988,6 +1003,21 @@ def factory_export(room, actor, task_id):
     lines += [f"- Fix {x['finding_id']} at {x['head_sha']}: "
               f"{x['summary']} -- proof: {x['proof']}"
               for x in tif["fixes"]]
+    if s.get("video_agent"):
+        v = s["video_agent"]
+        lines += ["", "## Video agent intake", "",
+                  f"- Source {v['source_url'] or 'unnamed'} · "
+                  f"{v['provider']} tier {v['tier']} · "
+                  f"{v['beats']} beats {v['labels']} · top3 "
+                  f"{v['top3']}",
+                  f"- Skill {v['skill_name']} sha256 "
+                  f"{v['skill_sha256']}",
+                  "- Proof run: " + (
+                      f"{v['proof']['command']} -> pass at "
+                      f"{v['proof']['head_sha']}: "
+                      f"{v['proof']['receipt']}"
+                      if v["proof"] else
+                      "none recorded; passed is blocked")]
     lines += ["", s["merge_note"]]
     if s["ui_note"]:
         lines.append(s["ui_note"])

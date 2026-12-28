@@ -95,6 +95,25 @@ overwritten).
   on), and the needs-human card in the decision list with Approve /
   Rework-with-note. `textContent` only, existing tokens.
 
+- **Video -> skill/agent intake (Dec 28, 2026).**
+  `factory_video_agent` accepts a video study engine's draft --
+  framework beats (seen/said/changed, each labelled observed,
+  inference or gap; unlabelled refused), top 3 timestamps naming
+  real beats, generated SKILL.md -- and starts the normal
+  take-it-far job on it (parser+automation+network surfaces, so
+  the security lens judges the generated agent). The draft is
+  never stored whole: name, SHA-256, beat counts and labels are
+  the receipt. Comment-funnel bait in the draft is refused.
+  Gemini bring-your-own-key is Tier B public-only: intake must
+  declare a public source, private material is refused, the job
+  records sensitivity=public, and no key is accepted or stored.
+  `factory_video_proof` records a passing proof run with receipt;
+  `passed` (verdict round and owner approve alike) is refused
+  until the proof sits at the exact pinned head. Severe findings
+  still block iteration until `factory_fix` proof plus a fresh
+  round, unchanged. Engine, device and live-provider behaviour
+  are UNVERIFIED; tests are local and in-memory.
+
 ## Honest limits
 
 - Identity and dissent now live in the council layer (COUNCIL.md):
