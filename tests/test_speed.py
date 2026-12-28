@@ -88,7 +88,7 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "key-shield.js", "update.js", "seven-layers.js",
         "stack-desk.js", "drift-gates.js", "paved-paths.js",
         "fresh-probe.js", "factory-dispatch.js", "signal.js",
-        "listing-pack.js")
+        "listing-pack.js", "decisions.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -108,7 +108,8 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "fresh-probe.js": (20_000, 6_800),
              "factory-dispatch.js": (17_300, 6_400),
              "signal.js": (5_000, 2_000),
-             "listing-pack.js": (7_000, 2_600)}
+             "listing-pack.js": (7_000, 2_600),
+             "decisions.js": (12_000, 4_000)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
@@ -244,6 +245,21 @@ class SpeedTest(unittest.TestCase):
         self.assertNotIn("listing-pack.js", sw)
         app = (STATIC / "app.js").read_text(encoding="utf-8")
         self.assertIn('lazy("listing-pack.js","lp-form"', app)
+
+    def test_lazy_decisions_is_accounted_not_hidden(self):
+        raw = (STATIC / "decisions.js").stat().st_size
+        gz = len(_static("decisions.js")[1])
+        cap_raw, cap_gz = LAZY_CAPS["decisions.js"]
+        self.assertLessEqual(raw, cap_raw, f"decisions {raw} raw")
+        self.assertLessEqual(gz, cap_gz, f"decisions {gz} gzipped")
+        self.assertNotIn("decisions.js", DEFERRED)
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('src="/decisions.js"', index)
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        self.assertNotIn("decisions.js", sw)
+        app = (STATIC / "app.js").read_text(encoding="utf-8")
+        self.assertIn('lazy("decisions.js","decisions-app"', app)
+        self.assertIn('"decisions-h"', app)
 
     def test_every_lazy_file_capped_not_precached_not_deferred(self):
         index = (STATIC / "index.html").read_text(encoding="utf-8")

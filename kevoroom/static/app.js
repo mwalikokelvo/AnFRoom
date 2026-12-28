@@ -139,7 +139,7 @@ function fill(id, items, empty, total) {
 }
 function clearDashboard() {
   generation += 1;
-  globalThis.clearSignalReceipt?.();
+  globalThis.clearSignalReceipt?.(); globalThis.clearDecisions?.();
   $("update-dialog")?.remove();
   "needs flight blocked done presence recipes catalogue moderation activity partner-table counts work-view routines notifications git-repos lanes board seats integrations gate assists optimizer replay-lanes replay-latest replay-notes offline-presence offline-queue key-backup bots desk-first-run desk-what-leaves ack-counts commit-detail replay-meta replay-blueprint-out replay-picker ack-briefs ack-routines ack-lessons ack-completions ack-scholar ack-intake ack-builder ack-hr ack-room ack-prefect".split(" ").forEach((id) => $(id).replaceChildren());
   $("retention-out").replaceChildren();
@@ -1847,7 +1847,7 @@ $("backup-create").addEventListener("click", async () => {
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
-    work:["partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
+    work:["decisions-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
     more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
@@ -1889,7 +1889,8 @@ $("backup-create").addEventListener("click", async () => {
         if(lastDashboard){globalThis.renderGitRepos?.(lastDashboard.git_repos||[]);
           globalThis.renderGate?.(lastDashboard.gate);
           globalThis.renderAssists?.(lastDashboard.assists||[]);}});}
-    if(group==="work"){lazy("analytics.js","la-state","Local analytics",
+    if(group==="work"){lazy("decisions.js","decisions-app","Decision board");
+      lazy("analytics.js","la-state","Local analytics",
         ()=>globalThis.loadAnalytics?.());
       lazy("tips.js","tip-counts","Tip ledger",
         ()=>globalThis.loadTips?.());}
