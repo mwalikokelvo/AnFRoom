@@ -119,6 +119,11 @@ class FactoryTest(unittest.TestCase):
     def test_cap_then_auto_card_and_owner_rework_fresh_cap(self):
         tid = self.job()
         for round_no, sha in enumerate((SHA, SHA2, "c" * 40), 1):
+            if round_no > 1:  # take-it-far: fix+proof at new head
+                self.r.factory_fix(
+                    self.builder, tid,
+                    f"r{round_no-1}-code-1", "row kept",
+                    "unittest: row kept", sha)
             self.r.factory_submit(self.builder, tid, sha, PASS)
             out = self.verdict(tid, "code", "CHANGES", sha=sha,
                                findings=["drops a row"],
@@ -179,7 +184,9 @@ class FactoryTest(unittest.TestCase):
         self.assertEqual(out["state"], "rework")
         self.assertEqual(out["findings"],
                          [{"lens": "security",
-                           "finding": "leaks on error"}])
+                           "finding": "leaks on error",
+                           "id": "r1-security-1", "severity": 4,
+                           "evidence": "legacy finding, severity unlabelled"}])
 
     def test_builder_ask_approve_resumes_no_lens_bypass(self):
         tid = self.job(("auth",))
@@ -250,7 +257,11 @@ class FactoryTest(unittest.TestCase):
         # Two acronyms pass task creation; the generated why must
         # not add a third caps word and strand a committed verdict.
         tid = self.job(title="Fix PDF OCR parser")
-        for sha in (SHA, SHA2, "c" * 40):
+        for i, sha in enumerate((SHA, SHA2, "c" * 40)):
+            if i:
+                self.r.factory_fix(self.builder, tid,
+                                   f"r{i}-code-1", "row kept",
+                                   "unittest: row kept", sha)
             self.r.factory_submit(self.builder, tid, sha, PASS)
             out = self.verdict(tid, "code", "CHANGES", sha=sha,
                                findings=["drops a row"],
@@ -288,6 +299,8 @@ class FactoryTest(unittest.TestCase):
         self.verdict(tid, "code", "CHANGES", findings=["drops a row"])
         with self.assertRaisesRegex(ValueError, "factory_submit"):
             self.r.complete_task(self.builder, tid, evidence="done")
+        self.r.factory_fix(self.builder, tid, "r1-code-1",
+                           "row kept", "unittest: row kept", SHA2)
         out = self.r.factory_submit(self.builder, tid, SHA2, PASS)
         self.assertEqual((out["state"], out["round"]),
                          ("in_review", 2))

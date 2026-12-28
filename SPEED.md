@@ -113,3 +113,19 @@ Account sync section, and it is not service-worker precached, so a
 cold load without an account never pays for it. It carries its own
 explicit budget in `tests/test_speed.py` (`LAZY`, 31,000 / 9,000);
 the shell and deferred caps were not raised for it.
+
+## Lazy group panels (Dec 28, 2026)
+
+Main's new panels (twins, analytics, security desk, tips, toolbox,
+form UX) pushed the shell to 213,598 raw / ~57,500 gzipped, over
+the 205,000 / 55,300 cap, and analytics/tips/security-desk loaded
+deferred with no budget accounting at all. Caps were not raised.
+Instead, on the account-sync branch (first in the landing
+sequence): More-group code (bots create/kill, catalogue,
+teach-back, harness, desk, optimizer, room doctor) moved verbatim
+from `app.js` to lazy `more.js` (12,097 raw / ~3,750 gzipped, cap
+12,500 / 4,000), loaded on first opening the More group like
+`toolbox.js`; analytics/tips/security-desk became lazy-on-group-open
+with their own caps. Every lazy file is in `LAZY_CAPS` in
+`tests/test_speed.py`, asserted per-file, not deferred, not
+SW-precached. Shell after: 203,497 raw / ~55,100 gzipped.

@@ -18,7 +18,7 @@
     <span>Kevo Room<small>Always &amp; Forever</small></span>
   </a>
   <form id="ask-form" class="ask" role="search">
-    <label class="sr-only" for="ask">Ask Kevo Room</label>
+    <label class="field-label-compact" for="ask">Ask</label>
     <span class="ask-mark" aria-hidden="true">&#9884;</span>
     <input id="ask" type="search" autocomplete="off" placeholder="Ask the room &#8212; needs, blocked, partners&#8230;">
     <button type="submit">Ask</button>
@@ -88,8 +88,8 @@
     <p>Your owner token stays on this device only. It is never cached by the offline shell or sent anywhere except this room server.</p>
     <label for="token">Owner token</label>
     <input id="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
-    <div class="row">
-      <button id="save" type="button">Save and load</button>
+    <div class="row form-actions">
+      <button id="save" type="button" class="save-pinned">Save and load</button>
       <button id="forget" type="button" class="secondary">Forget token</button>
     </div>
   </section>
@@ -149,6 +149,77 @@
     <input id="routine-interval" type="number" min="15" max="10080" value="1440">
     <label><input id="routine-ask" type="checkbox"> Ask me before each run</label>
     <div class="row"><button id="routine-create" type="button">Create routine</button></div>
+  </section>
+
+
+  <section aria-labelledby="tw-h">
+    <h2 id="tw-h">Open twins</h2>
+    <p>Add contact/issue/note, clean pasted dictation (recognition not
+    claimed; paste elsewhere manual). Deals/ledger/flows: API-only.</p>
+    <p id="tw-counts" class="meta">—</p>
+    <label for="tw-contact">Contact</label><input id="tw-contact" type="text">
+    <button id="tw-contact-add" type="button">Add</button>
+    <label for="tw-issue">Issue</label><input id="tw-issue" type="text">
+    <button id="tw-issue-add" type="button">Add</button>
+    <label for="tw-note">Note block</label><input id="tw-note" type="text">
+    <button id="tw-note-add" type="button">Add</button>
+    <label for="tw-dict">Dictation</label><input id="tw-dict" type="text">
+    <button id="tw-dict-add" type="button">Clean</button>
+    <p id="tw-dict-out" class="meta"></p>
+  </section>
+
+  <section aria-labelledby="tip-h">
+    <h2 id="tip-h">Tip ledger — everything stays free</h2>
+    <p>Tips are voluntary and unlock nothing. Every feature below is
+    free for everyone, tip or no tip. The tip jar opens externally;
+    no payment happens in this app. Records here are owner
+    bookkeeping, not a payment receipt.</p>
+    <p><a href="https://ko-fi.com/alwaysnforever1" target="_blank"
+      rel="noopener noreferrer">Voluntary tip jar (external, unlocks
+      nothing)</a></p>
+    <p id="tip-counts" class="meta">—</p>
+    <p id="tip-features" class="meta"></p>
+    <p id="tip-thanks" class="meta"></p>
+    <label for="tip-supporter">Supporter (optional)</label>
+    <input id="tip-supporter" type="text" autocomplete="off">
+    <label for="tip-amount">Tip amount (USD)</label>
+    <input id="tip-amount" type="number" min="0.01" step="0.01">
+    <label><input id="tip-optin" type="checkbox"> Supporter opted in
+      to the thanks list</label>
+    <button id="tip-add" type="button">Record tip</button>
+    <label for="tip-csv">CSV import/export (occurred,amount_cents,…)</label>
+    <textarea id="tip-csv" rows="4"></textarea>
+    <button id="tip-import" type="button">Import CSV</button>
+    <button id="tip-export" type="button">Export CSV</button>
+  </section>
+
+  <section aria-labelledby="la-h">
+    <h2 id="la-h">Local analytics</h2>
+    <p>Consent-first and on this device only. OFF by default: nothing
+    is recorded before you opt in, revoking deletes your local rows,
+    and no third party is ever contacted. Screen/session recording
+    is NOT built, on purpose: a private room is not watched back.
+    Loading this panel records nothing.</p>
+    <p id="la-state" class="meta">Consent: unknown until sign-in (default OFF).</p>
+    <p id="la-counts" class="meta">—</p>
+    <div class="row">
+      <button id="la-opt-in" type="button">Opt in (local only)</button>
+      <button id="la-revoke" type="button">Revoke + delete my rows</button>
+    </div>
+    <label for="la-funnel-steps">Funnel steps (comma-separated event names)</label>
+    <input id="la-funnel-steps" type="text" autocomplete="off"
+      placeholder="opened_app, started_task, finished_task">
+    <button id="la-funnel-run" type="button">Run funnel</button>
+    <p id="la-funnel-out" class="meta"></p>
+    <label for="la-flag-key">Feature flag key (evaluated locally)</label>
+    <input id="la-flag-key" type="text" autocomplete="off">
+    <button id="la-flag-run" type="button">Evaluate flag</button>
+    <p id="la-flag-out" class="meta"></p>
+    <div class="row">
+      <button id="la-export" type="button">Export my rows</button>
+      <button id="la-delete" type="button">Delete my rows</button>
+    </div>
+    <p id="la-export-out" class="meta"></p>
   </section>
 
   <section aria-labelledby="ack-tracker-h">
@@ -261,18 +332,20 @@
     <div id="replay-latest"></div>
     <div id="replay-notes"></div>
     <div class="row">
+      <label for="replay-note-text">Reviewer note</label>
       <input id="replay-note-text" type="text" autocomplete="off" placeholder="Note at cursor">
-      <select id="replay-note-verdict" aria-label="Reviewer verdict">
+      <label for="replay-note-verdict">Reviewer verdict</label>
+      <select id="replay-note-verdict">
         <option value="note">note</option><option value="pass">pass</option><option value="flag">flag</option>
       </select>
-      <button id="replay-note-add" type="button" class="secondary">Add note</button>
+      <button id="replay-note-add" type="button" class="secondary">Add</button>
       <button id="replay-blueprint" type="button" class="secondary">Shareable blueprint</button>
       <button id="replay-apply-blueprint" type="button" class="secondary">Apply blueprint</button>
     </div>
     <pre id="replay-blueprint-out" class="meta" hidden></pre>
   </section>
 
-  <section aria-labelledby="partner-runs-h" class="work-panel">
+  <section aria-labelledby="partner-runs-h" class="work-panel pr-panel">
     <h2 id="partner-runs-h">Partner runs</h2>
     <div id="partner-runs-app"></div>
   </section>
@@ -643,6 +716,20 @@
     </ul>
     <p class="meta">Receipt gate: <code>render_receipt()</code> in <code>kevoroom/reel_studio.py</code> — plan only, nothing executes or uploads here. Device/render UNVERIFIED.</p>
   </section>
+  <section aria-labelledby="toolbox-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Local-first toolbox</p><h2 id="toolbox-h">Toolbox — 92 tools, honestly labelled</h2></div>
+      <p class="meta">Functioning tools run here; manual = planner/reference only; not built = labelled, never a feature. Nothing leaves the room.</p>
+    </div>
+    <div id="toolbox-app"></div>
+  </section>
+  <section aria-labelledby="security-desk-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Static scan desk</p><h2 id="security-desk-h">Security scan — static only, not a pentest</h2></div>
+      <p class="meta">Owner only. Reads a local repo path: dependencies and lockfiles, redacted secret shapes, CSP in HTML, tracker hosts. Nothing executes, nothing leaves the room. A clean receipt is not proof of safety.</p>
+    </div>
+    <div id="security-desk-app"></div>
+  </section>
 </main>
 <div id="pill" data-state="idle" role="region" aria-label="Kevo listening pill">
   <span id="pill-dot" aria-hidden="true"></span>
@@ -652,7 +739,7 @@
     <ul id="pill-lanes" aria-label="Parallel task lanes"></ul>
     <div class="pill-row">
       <button id="pill-talk" type="button" aria-pressed="false">Talk</button>
-      <label class="sr-only" for="pill-input">Type a command</label>
+      <label class="field-label-compact" for="pill-input">Type</label>
       <input id="pill-input" type="text" autocomplete="off"
              placeholder="Talk or type — try: build the app, then play music">
       <button id="pill-go" type="button" class="secondary">Go</button>
@@ -681,5 +768,6 @@
 <script src="/listing-pack.js" defer></script>
 <script src="/portable.js" defer></script>
 <script src="/partner-runs.js" defer></script>
+<script src="/twins.js" defer></script>
 </body>
 </html>

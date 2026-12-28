@@ -4,6 +4,8 @@
 function buildPortable() {
   const box = document.getElementById("portable-app");
   if (!box || document.getElementById("portable-export")) return;
+  const roomLabel = el("label", "Room name");
+  roomLabel.htmlFor = "portable-room";
   const room = document.createElement("input");
   room.id = "portable-room"; room.placeholder = "Room name";
   room.autocomplete = "off";
@@ -12,6 +14,8 @@ function buildPortable() {
   exp.type = "button";
   const list = el("button", "List records", "secondary");
   list.type = "button";
+  const fileLabel = el("label", "Import a bundle file");
+  fileLabel.htmlFor = "portable-file";
   const file = document.createElement("input");
   file.type = "file"; file.accept = ".json,application/json";
   file.id = "portable-file";
@@ -22,7 +26,7 @@ function buildPortable() {
     "file with a hash receipt; import stores it here and refuses " +
     "tampered or conflicting records whole. Private records stay " +
     "private. Nothing leaves this machine unless you move the file."),
-    room, row, file, out);
+    roomLabel, room, row, fileLabel, file, out);
   const show = (label, data) => {
     out.textContent = label + "\n" + JSON.stringify(data, null, 2);
   };
