@@ -12,7 +12,8 @@ is content-free by construction — count + oldest-waiting timestamp,
 never a question, workstream or answer — so it is safe on a lock
 screen / phone PWA. Answering records the answer only (human_gate
 rules unchanged: human-only, answer != action). UI: Decision board
-panel (`static/decisions.js`), option buttons or free text.
+panel (`static/decisions.js`, lazy-loaded on first Work-group
+open, not deferred/SW-precached), option buttons or free text.
 
 ## Launchpad tracker — done-check before pickup, proof before close
 A card cannot be created without a done-check the server can run:

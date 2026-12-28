@@ -3,6 +3,14 @@
 // (done-check before pickup, proof before close). textContent only.
 (function () {
   const box = document.getElementById("decisions-app");
+  // Visible persistent label per control (form_check helper pattern).
+  function field(host, id, label, kind, placeholder) {
+    const lab = el("label", label); lab.htmlFor = id; host.append(lab);
+    const n = document.createElement(kind || "input"); n.id = id;
+    n.autocomplete = "off";
+    if (placeholder) n.placeholder = placeholder;
+    host.append(n); return n;
+  }
   if (!box || document.getElementById("dec-room")) return;
   box.replaceChildren();
   // Scope + generation fencing: a response for room A (or from
@@ -14,14 +22,12 @@
     scopeGen += 1;
     room.value = ""; notice.textContent = ""; out.textContent = "";
     list.replaceChildren();
-    const cards = document.getElementById("lp-cards");
+    const cards = document.getElementById("launch-cards");
     if (cards) cards.replaceChildren();
     document.querySelectorAll("#launchpad-app input, "
       + "#launchpad-app textarea").forEach((n) => { n.value = ""; });
   };
-  const room = document.createElement("input");
-  room.id = "dec-room"; room.placeholder = "Room name";
-  room.autocomplete = "off";
+  const roomHost = el("div", "");
   const load = el("button", "Load board"); load.type = "button";
   const notice = el("p", "", "meta"); notice.id = "dec-notice";
   const list = el("div", ""); list.id = "dec-list";
@@ -30,7 +36,9 @@
   box.append(el("p", "Only decisions waiting on you — answered " +
     "history stays off this board. The wake notice carries a count " +
     "only, never the question, so it is safe on a lock screen."),
-    room, row, notice, list, out);
+    roomHost, row, notice, list, out);
+  const room = field(roomHost, "dec-room", "Room name", "input",
+    "Room name");
   const show = (t) => { out.textContent = t; };
   // Micro-interaction slice: button becomes its own progress while
   // the request runs; reduced-motion users get text, not motion.
@@ -73,8 +81,8 @@
           card.append(btn);
         }
       } else {
-        const input = document.createElement("input");
-        input.placeholder = "Your answer";
+        const input = field(card, "dec-answer-" + a.id,
+          "Your answer", "input", "Your answer");
         const btn = el("button", "Answer"); btn.type = "button";
         btn.onclick = async () => {
           try {
@@ -84,7 +92,7 @@
             await refresh();
           } catch (e) { show(String(e.message || e)); }
         };
-        card.append(input, btn);
+        card.append(btn);
       }
       list.append(card);
     }
@@ -104,30 +112,31 @@
   // proof must pass it before close. Release is confirm-click.
   const lp = document.getElementById("launchpad-app");
   if (!lp) return;
-  const title = document.createElement("input");
-  title.placeholder = "Card title";
-  const kind = document.createElement("select");
+  lp.append(el("h3", "Launchpad tracker"),
+    el("p", "No pickup without a done-check the room can " +
+    "run, no close without proof that passes it. Who took it and " +
+    "every failed proof stay on the card."));
+  const title = field(lp, "launch-title", "Card title", "input",
+    "Card title");
+  const kind = field(lp, "launch-kind", "Done-check kind", "select");
   for (const k of ["contains", "not_contains", "sha256",
                    "min_words", "json_has_key", "matches"]) {
     const o = document.createElement("option");
     o.value = k; o.textContent = "done-check: " + k; kind.append(o);
   }
-  const expect = document.createElement("input");
-  expect.placeholder = "Check expects… (text / digest / count / key)";
+  const expect = field(lp, "launch-expect", "Check expects",
+    "input", "Check expects… (text / digest / count / key)");
   const gateFields = {};
   for (const [key, label] of [["outcome", "Gate outcome"],
       ["check", "Gate pass/fail check"],
       ["research", "Gate research (one per line)"],
       ["examples", "Gate examples (one per line)"]]) {
-    const input = document.createElement("input");
-    input.placeholder = label; gateFields[key] = input;
+    gateFields[key] = field(lp, "launch-gate-" + key, label,
+      "input", label);
   }
   const add = el("button", "Add card"); add.type = "button";
-  const cards = el("div", ""); cards.id = "lp-cards";
-  lp.append(el("p", "No pickup without a done-check the room can " +
-    "run, no close without proof that passes it. Who took it and " +
-    "every failed proof stay on the card."),
-    title, kind, expect, ...Object.values(gateFields), add, cards);
+  const cards = el("div", ""); cards.id = "launch-cards";
+  lp.append(add, cards);
   add.onclick = async () => {
     try {
       await api("launchpad_create", {room: room.value,
@@ -168,8 +177,8 @@
         card.append(btn);
       }
       if (c.state === "taken") {
-        const proof = document.createElement("textarea");
-        proof.placeholder = "Proof the done-check runs against";
+        const proof = field(card, "launch-proof-" + c.id, "Proof",
+          "textarea", "Proof the done-check runs against");
         const btn = el("button", "Submit proof"); btn.type = "button";
         btn.onclick = async () => {
           const done = busy(btn, "Running check");
@@ -193,7 +202,7 @@
             await refreshCards(); }
           catch (e) { show(String(e.message || e)); }
         };
-        card.append(proof, btn, rel);
+        card.append(btn, rel);
       }
       if (c.state === "closed") {
         card.append(el("p", "✓ Closed · proof " +
