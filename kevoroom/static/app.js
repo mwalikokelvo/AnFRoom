@@ -92,6 +92,7 @@ function clearDashboard() {
   $("pause-state").textContent = "Pause state unknown until loaded.";
   replayId = replayView = null;
   globalThis.clearPartnerRuns?.();
+  globalThis.clearDecisions?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
   $("stop").textContent = "Pause all agents";
   $("public-pause-state").textContent = "Public rooms state unknown until loaded.";
@@ -2569,3 +2570,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const b = $("doctor-run");
   if (b) b.addEventListener("click", runDoctor);
 });
+
+// Decision board lazy-loads on section open, so cold load never
+// pays for it (SPEED.md lazy accounting).
+(() => { let done = false;
+  const load = () => { if (done) return; done = true;
+    const sc = document.createElement("script");
+    sc.src = "/decisions.js"; document.body.append(sc); };
+  document.getElementById("decisions")
+    ?.addEventListener("click", load, { once: true });
+})();

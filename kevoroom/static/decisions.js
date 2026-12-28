@@ -4,6 +4,21 @@
 (function () {
   const box = document.getElementById("decisions-app");
   if (!box || document.getElementById("dec-room")) return;
+  box.replaceChildren();
+  // Scope + generation fencing: a response for room A (or from
+  // before Forget) must never render into room B / a cleared board.
+  let scopeGen = 0;
+  const scope = () => ({ room: room.value, gen: scopeGen });
+  const stale = (sc) => sc.gen !== scopeGen || sc.room !== room.value;
+  globalThis.clearDecisions = () => {
+    scopeGen += 1;
+    room.value = ""; notice.textContent = ""; out.textContent = "";
+    list.replaceChildren();
+    const cards = document.getElementById("lp-cards");
+    if (cards) cards.replaceChildren();
+    document.querySelectorAll("#launchpad-app input, "
+      + "#launchpad-app textarea").forEach((n) => { n.value = ""; });
+  };
   const room = document.createElement("input");
   room.id = "dec-room"; room.placeholder = "Room name";
   room.autocomplete = "off";
@@ -27,7 +42,9 @@
     return () => { btn.disabled = false; btn.textContent = old; };
   };
   async function refresh() {
-    const b = await api("decision_board", {room: room.value});
+    const sc = scope();
+    const b = await api("decision_board", {room: sc.room});
+    if (stale(sc)) return;
     notice.textContent = b.wake_notice.text;
     list.replaceChildren();
     if (!b.pending.length && !b.escalated.length) {
@@ -84,7 +101,7 @@
   };
 
   // Launchpad: card needs a runnable done-check before pickup;
-  // proof must pass it before close. Release is hold-to-confirm.
+  // proof must pass it before close. Release is confirm-click.
   const lp = document.getElementById("launchpad-app");
   if (!lp) return;
   const title = document.createElement("input");
@@ -97,24 +114,42 @@
   }
   const expect = document.createElement("input");
   expect.placeholder = "Check expects… (text / digest / count / key)";
+  const gateFields = {};
+  for (const [key, label] of [["outcome", "Gate outcome"],
+      ["check", "Gate pass/fail check"],
+      ["research", "Gate research (one per line)"],
+      ["examples", "Gate examples (one per line)"]]) {
+    const input = document.createElement("input");
+    input.placeholder = label; gateFields[key] = input;
+  }
   const add = el("button", "Add card"); add.type = "button";
   const cards = el("div", ""); cards.id = "lp-cards";
   lp.append(el("p", "No pickup without a done-check the room can " +
     "run, no close without proof that passes it. Who took it and " +
     "every failed proof stay on the card."),
-    title, kind, expect, add, cards);
+    title, kind, expect, ...Object.values(gateFields), add, cards);
   add.onclick = async () => {
     try {
       await api("launchpad_create", {room: room.value,
         title: title.value, check_kind: kind.value,
-        check_expect: expect.value});
+        check_expect: expect.value,
+        gate: {outcome: gateFields.outcome.value,
+               check: gateFields.check.value,
+               research: gateFields.research.value.split("\n")
+                 .map((x) => x.trim()).filter(Boolean),
+               interview: {status: "clear",
+                 note: "entered in the launchpad form"},
+               examples: gateFields.examples.value.split("\n")
+                 .map((x) => x.trim()).filter(Boolean)}});
       title.value = ""; expect.value = "";
       await refreshCards();
     } catch (e) { show(String(e.message || e)); }
   };
   async function refreshCards() {
     if (!room.value) return;
-    const all = await api("launchpad_list", {room: room.value});
+    const sc = scope();
+    const all = await api("launchpad_list", {room: sc.room});
+    if (stale(sc)) return;
     cards.replaceChildren();
     if (!all.length) cards.append(el("p", "No launchpad cards yet."));
     for (const c of all) {
@@ -145,18 +180,19 @@
           } catch (e) { show(String(e.message || e)); }
           done();
         };
-        const rel = el("button", "Hold to release", "secondary");
+        const rel = el("button", "Release", "secondary");
         rel.type = "button";
-        let timer = null;
-        const start = () => { timer = setTimeout(async () => {
+        let armed = false;
+        rel.onclick = async () => {
+          if (!armed) { armed = true;
+            rel.textContent = "Confirm release";
+            setTimeout(() => { armed = false;
+              rel.textContent = "Release"; }, 4000);
+            return; }
           try { await api("launchpad_release", {card_id: c.id});
             await refreshCards(); }
           catch (e) { show(String(e.message || e)); }
-        }, 900); };
-        const stop = () => clearTimeout(timer);
-        rel.addEventListener("pointerdown", start);
-        rel.addEventListener("pointerup", stop);
-        rel.addEventListener("pointerleave", stop);
+        };
         card.append(proof, btn, rel);
       }
       if (c.state === "closed") {

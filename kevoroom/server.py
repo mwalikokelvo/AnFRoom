@@ -271,7 +271,7 @@ def _dispatch(room, token, method, args):
         "portable_export": lambda: __import__("kevoroom.portable_store", fromlist=["export_bundle"]).export_bundle(room, actor, args["room"]),
         "portable_list": lambda: __import__("kevoroom.portable_store", fromlist=["list_records"]).list_records(room, actor, args["room"]),
         "decision_board": lambda: __import__("kevoroom.human_gate", fromlist=["board"]).board(room, actor, args["room"]),
-        "launchpad_create": lambda: __import__("kevoroom.launchpad", fromlist=["create"]).create(room, actor, args["room"], args["title"], args["check_kind"], args["check_expect"]),
+        "launchpad_create": lambda: __import__("kevoroom.launchpad", fromlist=["create"]).create(room, actor, args["room"], args["title"], args["check_kind"], args["check_expect"], args.get("gate")),
         "launchpad_list": lambda: __import__("kevoroom.launchpad", fromlist=["list_cards"]).list_cards(room, actor, args["room"], args.get("state")),
         "launchpad_pickup": lambda: __import__("kevoroom.launchpad", fromlist=["pickup"]).pickup(room, actor, args["card_id"]),
         "launchpad_release": lambda: __import__("kevoroom.launchpad", fromlist=["release"]).release(room, actor, args["card_id"]),

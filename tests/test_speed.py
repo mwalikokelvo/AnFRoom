@@ -20,21 +20,22 @@ from kevoroom.server import STATIC, _static, make_handler
 # raw / 53,115 gzipped; raw budget raised to 205,000, gzip
 # budget -- the actual cold-load cost -- still unchanged.
 SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
-# Dec 27 idea-rescue panels: shell measured 204,205 raw / 55,037
-# gzipped; gzip budget raised 100 bytes for the two headings only,
-# the panels themselves ride the deferred budget below.
-RAW_BUDGET, GZIP_BUDGET = 205_000, 55_100
+RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 # Deferred scripts still cost cold-load bytes (and ride the SW
 # cache), so they are accounted explicitly instead of hiding
 # outside the shell budget. All deferred scripts measured Dec 27
 # (functioning-honesty round): intake + workflow-files +
 # listing-pack + portable + partner-runs = 46,565 raw / 15,460
 # gzipped. The shell budget above was NOT raised for them.
-# Dec 27 idea-rescue: decisions.js (decision board + launchpad)
-# measured 7,110 raw; deferred budgets raised by that slice only.
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
-            "portable.js", "partner-runs.js", "decisions.js")
-DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 55_500, 18_500
+            "portable.js", "partner-runs.js")
+DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
+# Lazy opt-in script: decisions.js (decision board + launchpad) is
+# NOT deferred on cold load and not SW-precached; app.js loads it
+# when the user opens the section. Own explicit budget instead of
+# hiding; shell/deferred caps above unchanged.
+LAZY = ("decisions.js",)
+LAZY_RAW_BUDGET, LAZY_GZIP_BUDGET = 12_000, 4_000
 
 
 class SpeedTest(unittest.TestCase):
@@ -112,6 +113,16 @@ class SpeedTest(unittest.TestCase):
         shell_raw = sum((STATIC / n).stat().st_size for n in SHELL)
         self.assertLessEqual(shell_raw + raw,
                              RAW_BUDGET + DEFERRED_RAW_BUDGET)
+
+    def test_lazy_decisions_is_accounted_not_hidden(self):
+        raw = sum((STATIC / n).stat().st_size for n in LAZY)
+        gz = sum(len(_static(n)[1]) for n in LAZY)
+        self.assertLessEqual(raw, LAZY_RAW_BUDGET, f"lazy {raw} raw")
+        self.assertLessEqual(gz, LAZY_GZIP_BUDGET, f"lazy {gz} gzipped")
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('<script src="/decisions.js" defer>', index)
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        self.assertNotIn("decisions.js", sw)
 
     def test_static_gzip_etag_and_api_stays_no_store(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.r))

@@ -9,6 +9,12 @@ from kevoroom.launchpad import (create, list_cards, pickup, release,
                                 run_check, submit_proof, validate_check)
 from kevoroom.server import dispatch
 
+GATE = {"outcome": "Reader slice finished and proven",
+        "check": "python -m unittest tests.test_idea_rescue passes",
+        "research": ["kevoroom/launchpad.py done-check rules"],
+        "interview": {"status": "clear", "note": "directed slice"},
+        "examples": ["existing gated task claim path"]}
+
 
 class RescueTest(unittest.TestCase):
     def setUp(self):
@@ -57,12 +63,12 @@ class RescueTest(unittest.TestCase):
                              ("matches", "(a+)+$")]:
             with self.assertRaises(ValueError, msg=(kind, expect)):
                 create(self.room, self.builder, "ops", "Card",
-                       kind, expect)
+                       kind, expect, GATE)
         self.assertEqual(list_cards(self.room, self.owner, "ops"), [])
 
     def test_pickup_named_atomic_and_proof_gates_close(self):
         card = create(self.room, self.builder, "ops", "Reader slice",
-                      "contains", "ALL TESTS PASS")
+                      "contains", "ALL TESTS PASS", GATE)
         with self.assertRaisesRegex(ValueError, "pick the card up"):
             submit_proof(self.room, self.builder, card["id"],
                          "ALL TESTS PASS")
@@ -91,7 +97,7 @@ class RescueTest(unittest.TestCase):
 
     def test_release_returns_to_pool_history_kept(self):
         card = create(self.room, self.builder, "ops", "Audio",
-                      "min_words", "3")
+                      "min_words", "3", GATE)
         pickup(self.room, self.builder, card["id"])
         submit_proof(self.room, self.builder, card["id"], "too short")
         with self.assertRaises(PermissionError):
@@ -142,12 +148,40 @@ class RescueTest(unittest.TestCase):
         card = dispatch(self.room, self.token, "launchpad_create",
                         {"room": "ops", "title": "Slice",
                          "check_kind": "contains",
-                         "check_expect": "DONE"})
+                         "check_expect": "DONE", "gate": GATE})
         dispatch(self.room, self.token, "launchpad_pickup",
                  {"card_id": card["id"]})
         done = dispatch(self.room, self.token, "launchpad_proof",
                         {"card_id": card["id"], "proof": "DONE ok"})
         self.assertEqual(done["state"], "closed")
+
+
+    def test_ungated_card_cannot_be_created_or_picked_up(self):
+        with self.assertRaisesRegex(ValueError, "prompt gate"):
+            create(self.room, self.builder, "ops", "Ungated",
+                   "contains", "DONE")
+        card = create(self.room, self.builder, "ops", "Gated",
+                      "contains", "DONE", GATE)
+        # Legacy/intake card: gate stripped -> pickup refused.
+        self.room.db.execute(
+            "UPDATE launchpad_cards SET gate=NULL WHERE id=?",
+            (card["id"],))
+        self.room.db.commit()
+        with self.assertRaisesRegex(ValueError, "intake-only"):
+            pickup(self.room, self.builder, card["id"])
+
+    def test_matches_proof_not_silently_truncated(self):
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            run_check("matches", "DONE$", "x" * 20001 + "DONE")
+
+    def test_receipt_names_submitter_not_only_taker(self):
+        card = create(self.room, self.builder, "ops", "Receipt",
+                      "contains", "DONE", GATE)
+        pickup(self.room, self.builder, card["id"])
+        done = submit_proof(self.room, self.owner, card["id"],
+                            "DONE ok")
+        self.assertIn("closed by owner (taker: builder)",
+                      done["receipt"])
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ import re
 
 from .core import _id, _now, _scan
 from .human_gate import _context
+from .prompting import validate_gate
 
 KINDS = ("contains", "not_contains", "sha256", "min_words",
          "json_has_key", "matches")
@@ -29,7 +30,7 @@ CREATE TABLE IF NOT EXISTS launchpad_cards(
  id TEXT PRIMARY KEY, room_id TEXT, title TEXT, check_kind TEXT,
  check_expect TEXT, state TEXT DEFAULT 'open', taker_id TEXT,
  proof_sha256 TEXT, attempts INTEGER DEFAULT 0,
- created INTEGER, updated INTEGER, closed INTEGER);
+ created INTEGER, updated INTEGER, closed INTEGER, gate TEXT);
 CREATE INDEX IF NOT EXISTS idx_launchpad_room_state
  ON launchpad_cards(room_id, state, created);
 """
@@ -37,6 +38,11 @@ CREATE INDEX IF NOT EXISTS idx_launchpad_room_state
 
 def _ensure(room):
     room.db.executescript(SCHEMA)
+    cols = [r[1] for r in room.db.execute(
+        "PRAGMA table_info(launchpad_cards)")]
+    if "gate" not in cols:  # cards predating the gate stay intake-only
+        room.db.execute(
+            "ALTER TABLE launchpad_cards ADD COLUMN gate TEXT")
 
 
 def validate_check(kind, expect):
@@ -89,7 +95,11 @@ def run_check(kind, expect, proof):
         ok = isinstance(data, dict) and expect in data
         return ok, f"JSON proof {'has' if ok else 'lacks'} key {expect!r}"
     if kind == "matches":
-        ok = re.search(expect, proof[:20000]) is not None
+        if len(proof) > 20000:
+            raise ValueError(
+                "matches proof max 20000 chars; refusing to check "
+                "a truncated proof")
+        ok = re.search(expect, proof) is not None
         return ok, f"proof {'matches' if ok else 'does not match'} /{expect}/"
     raise ValueError(f"unknown done-check kind {kind!r}")
 
@@ -113,7 +123,8 @@ def _public(room, row):
                            "expect": row["check_expect"]}}
 
 
-def create(room, actor, room_id, title, check_kind, check_expect):
+def create(room, actor, room_id, title, check_kind, check_expect,
+           gate=None):
     with room.lock:
         _ensure(room)
         rm, _, _ = _context(room, actor, room_id, write=True)
@@ -122,11 +133,15 @@ def create(room, actor, room_id, title, check_kind, check_expect):
             raise ValueError("title required (max 200 chars)")
         _scan(title)
         kind, expect = validate_check(check_kind, check_expect)
+        # Prompt Pyramid forever gate: ungated cards are intake only
+        # and cannot be created as pickable work.
+        gate = validate_gate(gate, title)
         cid = _id()
         room.db.execute(
             "INSERT INTO launchpad_cards(id,room_id,title,check_kind,"
-            "check_expect,created,updated) VALUES(?,?,?,?,?,?,?)",
-            (cid, rm["id"], title, kind, expect, _now(), _now()))
+            "check_expect,created,updated,gate) VALUES(?,?,?,?,?,?,?,?)",
+            (cid, rm["id"], title, kind, expect, _now(), _now(),
+             json.dumps(gate)))
         room.db.commit()
         room._audit(actor["id"], "launchpad_create", title)
         return _public(room, _row(room, cid))
@@ -162,6 +177,11 @@ def pickup(room, actor, card_id):
         _ensure(room)
         row, fresh, _ = _authorized(room, actor, card_id)
         validate_check(row["check_kind"], row["check_expect"])
+        if not row.get("gate"):
+            raise ValueError(
+                "prompt gate required before pickup: this card is "
+                "intake-only until a gate is attached")
+        validate_gate(json.loads(row["gate"]), row["title"])
         cur = room.db.execute(
             "UPDATE launchpad_cards SET state='taken',taker_id=?,"
             "updated=? WHERE id=? AND state='open'",
@@ -233,8 +253,9 @@ def submit_proof(room, actor, card_id, proof):
         out = _public(room, _row(room, card_id))
         out["check"] = {"passed": passed, "why": why,
                         "proof_sha256": digest}
+        taker = _public(room, _row(room, card_id))["taker_name"]
         out["receipt"] = (
-            f"closed by {_public(room, _row(room, card_id))['taker_name']}"
+            f"closed by {fresh['name']} (taker: {taker})"
             f" · check {row['check_kind']} passed · proof {digest[:12]}…"
             if passed else
             f"not closed: {why} (attempt {out['attempts']})")
