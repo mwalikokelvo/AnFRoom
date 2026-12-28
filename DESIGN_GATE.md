@@ -86,7 +86,7 @@ covered — missed-count is for the 34 obtained, not her whole feed.
 ## Built now (shared core, KevoRoom)
 `design_gate.py`: brief gate (problem/user/goal/why/result, ≥2
 alternatives, 1 primary, ≤2 fonts, spacing/type scales, flow layout,
-semantic names, empty/loading/error/success/focus/disabled, WCAG AA contrast, 44px
+semantic names, empty/loading/error/success/focus/disabled, WCAG AA contrast, 48px thumb target (44 floor)
 targets, long-text tested, motion ≤600ms/stagger ≤300ms/reduced-
 motion, desktop+mobile screenshots, unknowns need test plans),
 `scan_css` audit of real CSS, `ship_check` that still returns visual
