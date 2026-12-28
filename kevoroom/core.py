@@ -2162,12 +2162,12 @@ class Room:
     def factory_start(self, actor, task_id, surfaces, assumptions=None,
                       acceptance_criteria=None, risk="normal",
                       harness=None, identity=None,
-                      sensitivity="private"):
+                      sensitivity="private", budget=None):
         from .factory import factory_start
         with self.lock:
             return factory_start(self, actor, task_id, surfaces,
                                  assumptions, acceptance_criteria, risk,
-                                 harness, identity, sensitivity)
+                                 harness, identity, sensitivity, budget)
     def factory_submit(self, actor, task_id, head_sha, checks,
                        pr_ref=None, not_tested=None):
         from .factory import factory_submit
