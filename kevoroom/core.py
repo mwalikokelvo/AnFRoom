@@ -1484,6 +1484,54 @@ class Room:
     def ack_routine_delete(self, actor, routine_id):
         from .ack_tracker import routine_delete
         with self.lock: return routine_delete(self, actor, routine_id)
+
+    # -- open-twins slices (open_twins.py) --------------------------------
+    def twin_snapshot(self, actor):
+        from .open_twins import snapshot
+        with self.lock: return snapshot(self, actor)
+    def twin_receipt(self, actor):
+        from .open_twins import receipt
+        with self.lock: return receipt(self, actor)
+    def twin_contact_add(self, actor, name, email="", company=""):
+        from .open_twins import contact_add
+        with self.lock: return contact_add(self, actor, name, email, company)
+    def twin_deal_add(self, actor, contact_id, title, amount_cents=0, probability=0):
+        from .open_twins import deal_add
+        with self.lock: return deal_add(self, actor, contact_id, title, amount_cents, probability)
+    def twin_deal_move(self, actor, deal_id, stage):
+        from .open_twins import deal_move
+        with self.lock: return deal_move(self, actor, deal_id, stage)
+    def twin_account_add(self, actor, name, kind="asset"):
+        from .open_twins import account_add
+        with self.lock: return account_add(self, actor, name, kind)
+    def twin_entry_post(self, actor, memo, lines):
+        from .open_twins import entry_post
+        with self.lock: return entry_post(self, actor, memo, lines)
+    def twin_issue_add(self, actor, title, cycle="", priority=0):
+        from .open_twins import issue_add
+        with self.lock: return issue_add(self, actor, title, cycle, priority)
+    def twin_issue_move(self, actor, issue_id, state):
+        from .open_twins import issue_move
+        with self.lock: return issue_move(self, actor, issue_id, state)
+    def twin_flow_add(self, actor, name, trigger, steps):
+        from .open_twins import flow_add
+        with self.lock: return flow_add(self, actor, name, trigger, steps)
+    def twin_flow_run(self, actor, flow_id):
+        from .open_twins import flow_run
+        with self.lock: return flow_run(self, actor, flow_id)
+    def twin_dictation_insert(self, actor, target, raw, source="device"):
+        from .open_twins import dictation_insert
+        with self.lock: return dictation_insert(self, actor, target, raw, source)
+    def twin_block_add(self, actor, page, type, text, props=None):
+        from .open_twins import block_add
+        with self.lock: return block_add(self, actor, page, type, text, props)
+    def twin_block_toggle(self, actor, block_id):
+        from .open_twins import block_toggle
+        with self.lock: return block_toggle(self, actor, block_id)
+    def twin_database_view(self, actor, page, filter_prop="", filter_value="", sort_prop="", group_prop=""):
+        from .open_twins import database_view
+        with self.lock: return database_view(self, actor, page, filter_prop, filter_value, sort_prop, group_prop)
+
     def lesson_check_add(self, actor, bot, lesson, source="none",
                          retrieval_drill=False, yesterday_recall=False,
                          note="", now=None):

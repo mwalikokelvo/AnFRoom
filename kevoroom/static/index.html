@@ -144,6 +144,23 @@
     <div class="row"><button id="routine-create" type="button">Create routine</button></div>
   </section>
 
+
+  <section aria-labelledby="tw-h">
+    <h2 id="tw-h">Open twins</h2>
+    <p>CRM/ledger(not tax)/board/flows(allowlist)/dictation cleanup
+    (recognition: device's)/notes. Local.</p>
+    <p id="tw-counts" class="meta">—</p>
+    <label for="tw-contact">Contact</label><input id="tw-contact" type="text">
+    <button id="tw-contact-add" type="button">Add</button>
+    <label for="tw-issue">Issue</label><input id="tw-issue" type="text">
+    <button id="tw-issue-add" type="button">Add</button>
+    <label for="tw-note">Note block</label><input id="tw-note" type="text">
+    <button id="tw-note-add" type="button">Add</button>
+    <label for="tw-dict">Dictation</label><input id="tw-dict" type="text">
+    <button id="tw-dict-add" type="button">Clean</button>
+    <p id="tw-dict-out" class="meta"></p>
+  </section>
+
   <section aria-labelledby="ack-tracker-h">
     <h2 id="ack-tracker-h">Brief ACKs &amp; routine proof</h2>
     <p>Who acknowledged their role brief, and when each cron routine next
@@ -258,7 +275,7 @@
       <select id="replay-note-verdict" aria-label="Reviewer verdict">
         <option value="note">note</option><option value="pass">pass</option><option value="flag">flag</option>
       </select>
-      <button id="replay-note-add" type="button" class="secondary">Add note</button>
+      <button id="replay-note-add" type="button" class="secondary">Add</button>
       <button id="replay-blueprint" type="button" class="secondary">Shareable blueprint</button>
       <button id="replay-apply-blueprint" type="button" class="secondary">Apply blueprint</button>
     </div>
@@ -681,5 +698,6 @@
 <script src="/listing-pack.js" defer></script>
 <script src="/portable.js" defer></script>
 <script src="/partner-runs.js" defer></script>
+<script src="/twins.js" defer></script>
 </body>
 </html>
