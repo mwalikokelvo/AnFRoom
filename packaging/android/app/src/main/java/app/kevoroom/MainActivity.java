@@ -9,16 +9,27 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
@@ -34,10 +45,15 @@ public class MainActivity extends Activity {
     private static final String PREFS = "kevoroom";
     private static final String KEY_REMOTE = "remote_url";
     private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+    private static final int FILE_PICK = 41;
+    private final ArrayList<Uri> pendingShared = new ArrayList<>();
+    private int localGeneration;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        collectShared(getIntent());
         String remote = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getString(KEY_REMOTE, "");
         if (remote != null && !remote.isEmpty()) {
@@ -47,24 +63,195 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        collectShared(intent);
+        deliverShared();
+    }
+
+    private void collectShared(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (Intent.ACTION_SEND.equals(action)) {
+            Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (uri != null) pendingShared.add(uri);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            ArrayList<Uri> uris =
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (uris != null) pendingShared.addAll(uris);
+        }
+    }
+
+    /** Stream shared files into the intake queue as base64 pieces.
+     *  Name is JSON-quoted; base64 needs no escaping. 25 MB cap
+     *  matches the server intake limit. */
+    private void deliverShared() {
+        if (web == null || pendingShared.isEmpty()) return;
+        final ArrayList<Uri> uris = new ArrayList<>(pendingShared);
+        pendingShared.clear();
+        new Thread(() -> {
+            for (Uri uri : uris) {
+                try {
+                    String name = displayName(uri);
+                    ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                    try (InputStream in =
+                             getContentResolver().openInputStream(uri)) {
+                        if (in == null) {
+                            toast("Shared file could not be read: " + name);
+                            continue;
+                        }
+                        byte[] chunk = new byte[65536];
+                        int n;
+                        while ((n = in.read(chunk)) > 0) {
+                            buf.write(chunk, 0, n);
+                            if (buf.size() > 25 * 1024 * 1024) break;
+                        }
+                    }
+                    if (buf.size() > 25 * 1024 * 1024) {
+                        toast("Shared file over the 25 MB intake "
+                              + "limit: " + name);
+                        continue;
+                    }
+                    if (buf.size() == 0) {
+                        toast("Shared file was empty: " + name);
+                        continue;
+                    }
+                    String b64 = Base64.encodeToString(
+                        buf.toByteArray(), Base64.NO_WRAP);
+                    final String quoted = JSONObject.quote(name);
+                    runOnUiThread(() -> {
+                        web.evaluateJavascript(
+                            "window.kevoIntakeShared&&window.kevoIntakeShared("
+                            + quoted + ",'',false)", null);
+                        for (int i = 0; i < b64.length(); i += 200000) {
+                            String part = b64.substring(
+                                i, Math.min(b64.length(), i + 200000));
+                            web.evaluateJavascript(
+                                "window.kevoIntakeShared&&window.kevoIntakeShared("
+                                + "'','" + part + "',false)", null);
+                        }
+                        web.evaluateJavascript(
+                            "window.kevoIntakeShared&&window.kevoIntakeShared("
+                            + "'','',true)", null);
+                    });
+                } catch (Exception e) {
+                    toast("Shared file could not be read; "
+                          + "use the picker in the room instead.");
+                }
+            }
+        }).start();
+    }
+
+    private void toast(String msg) {
+        runOnUiThread(() -> Toast.makeText(
+            this, msg, Toast.LENGTH_LONG).show());
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor c = getContentResolver().query(
+                uri, new String[]{OpenableColumns.DISPLAY_NAME},
+                null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String name = c.getString(0);
+                if (name != null && !name.isEmpty())
+                    return withExtension(name, uri);
+            }
+        } catch (Exception ignored) { }
+        String seg = uri.getLastPathSegment();
+        String name = seg != null ? seg : "shared-file";
+        return withExtension(name, uri);
+    }
+
+    /** A shared file whose display name has no extension would be
+     *  refused at intake begin; append one from the resolver type.
+     *  Octet-stream stays bare: the page sniffs magic bytes. */
+    private String withExtension(String name, Uri uri) {
+        String base = name.replaceAll(".*/", "");
+        if (base.contains(".")) return name;
+        String type = null;
+        try { type = getContentResolver().getType(uri); }
+        catch (Exception ignored) { }
+        if (type == null) return name;
+        String ext;
+        switch (type) {
+            case "application/pdf": ext = ".pdf"; break;
+            case "application/epub+zip": ext = ".epub"; break;
+            case "application/x-mobipocket-ebook": ext = ".mobi"; break;
+            case "application/rtf":
+            case "text/rtf": ext = ".rtf"; break;
+            case "text/plain": ext = ".txt"; break;
+            case "application/x-fictionbook+xml": ext = ".fb2"; break;
+            case "application/vnd.amazon.ebook": ext = ".azw3"; break;
+            case "application/vnd.openxmlformats-officedocument"
+                    + ".wordprocessingml.document":
+                ext = ".docx"; break;
+            case "application/vnd.oasis.opendocument.text":
+                ext = ".odt"; break;
+            case "text/html": ext = ".html"; break;
+            case "text/markdown": ext = ".md"; break;
+            case "application/vnd.comicbook+zip": ext = ".cbz"; break;
+            case "image/vnd.djvu": ext = ".djvu"; break;
+            case "application/zip": ext = ".zip"; break;
+            case "audio/mpeg": ext = ".mp3"; break;
+            case "audio/mp4":
+            case "audio/x-m4a": ext = ".m4a"; break;
+            case "audio/ogg": ext = ".ogg"; break;
+            case "audio/opus": ext = ".opus"; break;
+            case "audio/wav":
+            case "audio/x-wav": ext = ".wav"; break;
+            case "audio/flac": ext = ".flac"; break;
+            case "image/jpeg": ext = ".jpg"; break;
+            case "image/png": ext = ".png"; break;
+            case "image/webp": ext = ".webp"; break;
+            default: return name;
+        }
+        return name + ext;
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != FILE_PICK || fileCallback == null) return;
+        Uri[] uris = null;
+        if (result == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                uris = new Uri[data.getClipData().getItemCount()];
+                for (int i = 0; i < uris.length; i++)
+                    uris[i] = data.getClipData().getItemAt(i).getUri();
+            } else if (data.getData() != null) {
+                uris = new Uri[]{data.getData()};
+            }
+        }
+        fileCallback.onReceiveValue(uris);
+        fileCallback = null;
+    }
+
     private void showLocal() {
+        final int generation = ++localGeneration;
         showMessage("Starting your room on this phone...");
         new Thread(() -> {
             String error = null;
+            String localUrl = null;
             try {
                 if (!Python.isStarted()) {
                     Python.start(new AndroidPlatform(this));
                 }
-                Python.getInstance().getModule("roomhost")
-                        .callAttr("start", getFilesDir().getAbsolutePath());
-                waitHealthy();
+                localUrl = Python.getInstance().getModule("roomhost")
+                        .callAttr("start", getFilesDir().getAbsolutePath()).toString();
+                if (!isBoundLocalUrl(localUrl)) {
+                    throw new IOException("invalid bound room URL");
+                }
             } catch (Exception e) {
                 error = String.valueOf(e.getMessage());
             }
             final String failure = error;
+            final String boundUrl = localUrl;
             runOnUiThread(() -> {
+                if (generation != localGeneration || isFinishing() || isDestroyed()) return;
                 if (failure == null) {
-                    showWeb("http://127.0.0.1:8765/");
+                    showWeb(boundUrl);
                 } else {
                     showMessage("Room failed to start: " + failure);
                 }
@@ -72,22 +259,17 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void waitHealthy() throws IOException, InterruptedException {
-        for (int i = 0; i < 120; i++) {
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(
-                        "http://127.0.0.1:8765/health").openConnection();
-                conn.setConnectTimeout(1000);
-                conn.setReadTimeout(1000);
-                if (conn.getResponseCode() == 200) {
-                    return;
-                }
-            } catch (IOException ignored) {
-                // Server still starting; retry below.
-            }
-            Thread.sleep(250);
+    private static boolean isBoundLocalUrl(String value) {
+        try {
+            URL u = new URL(value);
+            return "http".equals(u.getProtocol())
+                    && "127.0.0.1".equals(u.getHost())
+                    && u.getPort() > 0 && u.getPort() <= 65535
+                    && u.getUserInfo() == null && "/".equals(u.getPath())
+                    && u.getQuery() == null && u.getRef() == null;
+        } catch (Exception e) {
+            return false;
         }
-        throw new IOException("room server did not answer /health");
     }
 
     private void showWeb(String url) {
@@ -116,14 +298,59 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
+        // Deliberate guard, kept false: the chooser below returns
+        // user-picked URIs through the callback; the WebView itself
+        // never needs blanket content:// access. Device proof of the
+        // chooser read path is still owed (see INTAKE.md).
         settings.setAllowContentAccess(false);
         final String origin = originOf(url);
+        // Shell pinned to the chosen room origin (client below).
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(
+                    WebView view, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (fileCallback != null)
+                    fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("*/*");
+                pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                    "application/pdf", "application/epub+zip",
+                    "application/x-mobipocket-ebook",
+                    "application/vnd.amazon.ebook", "application/rtf",
+                    "text/plain", "text/rtf", "text/html",
+                    "text/markdown",
+                    "application/x-fictionbook+xml",
+                    "application/vnd.openxmlformats-officedocument"
+                        + ".wordprocessingml.document",
+                    "application/vnd.oasis.opendocument.text",
+                    "application/vnd.comicbook+zip", "image/vnd.djvu",
+                    "application/zip", "audio/mpeg", "audio/mp4",
+                    "audio/x-m4a", "audio/ogg", "audio/opus",
+                    "audio/wav", "audio/x-wav", "audio/flac",
+                    "image/jpeg", "image/png", "image/webp",
+                    // MOBI/FB2 commonly report as octet-stream.
+                    "application/octet-stream"});
+                try {
+                    startActivityForResult(pick, FILE_PICK);
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                deliverShared();
+            }
             @Override
             public boolean shouldOverrideUrlLoading(
                     WebView view, WebResourceRequest request) {
-                // Pin the shell to the chosen room origin; external
-                // links do not navigate this token-holding WebView.
                 return !originOf(request.getUrl().toString())
                         .equals(origin);
             }

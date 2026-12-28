@@ -148,6 +148,15 @@ class RateLimiter:
                                  # low enough that unauthenticated bodies
                                  # are throttled before the JSON parser.
                                  "body": (180, 60),
+                                 # Chunked intake: one 25 MB file is
+                                 # ~103 requests, so chunks get their
+                                 # own bucket (360/min = 3 max files)
+                                 # instead of starving on the shared
+                                 # default/body buckets. Intake still
+                                 # requires auth + session quotas, and
+                                 # non-intake traffic is unchanged.
+                                 "intake": (360, 60),
+                                 "intake_body": (360, 60),
                                  "auth_failure": (20, 60)}
         self.clock = clock
         self.lock = threading.Lock()

@@ -104,6 +104,22 @@
     <div id="workflow-app"></div>
   </section>
 
+  <section aria-labelledby="intake-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Files in</p><h2 id="intake-h">Drop a book or document</h2></div>
+      <p class="meta">Books, documents, archives, audio, images — preview first, then attach.</p>
+    </div>
+    <div id="intake-app"></div>
+  </section>
+
+  <section aria-labelledby="portable-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Portable context</p><h2 id="portable-h">Carry your context anywhere</h2></div>
+      <p class="meta">Export/import with hash receipts. No silo, no re-teaching.</p>
+    </div>
+    <div id="portable-app"></div>
+  </section>
+
   <section aria-labelledby="work-h" class="work-panel">
     <div class="section-head">
       <div><p class="eyebrow">One work state</p><h2 id="work-h">Conversations &amp; runs</h2></div>
@@ -219,9 +235,13 @@
       </div>
       <p id="replay-meta" class="live-state" aria-live="polite">Sign in to replay a run.</p>
     </div>
+    <p class="meta">Mission/session events record themselves;
+    capture is manual, other work is not auto-recorded yet.</p>
+    <label for="replay-picker">Recording</label>
+    <select id="replay-picker"></select>
     <div class="row">
-      <button id="replay-capture" type="button" class="secondary">Capture room snapshot</button>
-      <button id="replay-incident" type="button" class="secondary">Incident preset</button>
+      <button id="replay-capture" type="button" class="secondary">Capture snapshot</button>
+      <button id="replay-incident" type="button" class="secondary">Incident</button>
       <label for="replay-timeline">Timeline</label>
       <select id="replay-timeline">
         <option value="seq">Event sequence</option>
@@ -234,14 +254,20 @@
     <div id="replay-latest"></div>
     <div id="replay-notes"></div>
     <div class="row">
-      <input id="replay-note-text" type="text" autocomplete="off" placeholder="Reviewer note at cursor">
+      <input id="replay-note-text" type="text" autocomplete="off" placeholder="Note at cursor">
       <select id="replay-note-verdict" aria-label="Reviewer verdict">
         <option value="note">note</option><option value="pass">pass</option><option value="flag">flag</option>
       </select>
-      <button id="replay-note-add" type="button" class="secondary">Add reviewer note</button>
+      <button id="replay-note-add" type="button" class="secondary">Add note</button>
       <button id="replay-blueprint" type="button" class="secondary">Shareable blueprint</button>
+      <button id="replay-apply-blueprint" type="button" class="secondary">Apply blueprint</button>
     </div>
     <pre id="replay-blueprint-out" class="meta" hidden></pre>
+  </section>
+
+  <section aria-labelledby="partner-runs-h" class="work-panel">
+    <h2 id="partner-runs-h">Partner runs</h2>
+    <div id="partner-runs-app"></div>
   </section>
 
   <div class="panel-grid">
@@ -543,6 +569,13 @@
     <div id="catalogue"></div>
   </section>
 
+
+<section aria-labelledby="listing-h">
+<h2 id="listing-h">Project pack — honest listing draft</h2>
+<div id="lp-form"></div>
+<noscript><p>Project pack needs JavaScript; nothing is posted or priced here.</p></noscript>
+</section>
+
   <section aria-labelledby="moderation-h">
     <h2 id="moderation-h">Public rooms &amp; moderation</h2>
     <p>Public-read showcase and moderated public-join rooms. AI posts are
@@ -646,5 +679,9 @@
 <script src="/motion.js" defer></script>
 <script src="/app.js" defer></script>
 <script src="/workflow-files.js" defer></script>
+<script src="/intake.js" defer></script>
+<script src="/listing-pack.js" defer></script>
+<script src="/portable.js" defer></script>
+<script src="/partner-runs.js" defer></script>
 </body>
 </html>

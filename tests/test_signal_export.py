@@ -115,12 +115,14 @@ class SignalProofTests(unittest.TestCase):
 
     def test_ui_preview_download_and_stale_owner_fences(self):
         app = (STATIC / "app.js").read_text(encoding="utf-8")
+        signal = (STATIC / "signal.js").read_text(encoding="utf-8")
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="signal-prepare"', html)
         self.assertIn('id="signal-save" type="button" class="secondary" disabled', html)
         self.assertNotIn("innerHTML", app)
-        start = app.index("// Owner-only local signal:")
-        proof = app[start:app.index("// Room Doctor:", start)]
+        start = signal.index("// Owner-only local signal:")
+        proof = signal[start:signal.index(
+            "globalThis.clearSignalReceipt", start)]
         clear = app[app.index("function clearDashboard()"):app.index("async function decide(")]
         signin = app[app.index('$("save").addEventListener("click"'):app.index('$("refresh").addEventListener("click"')]
         if not shutil.which("node"):
@@ -134,11 +136,12 @@ let token="test-only-owner", failRead=false, onCreate=null;
 const tokenKey="fixture-key";
 const localStorage={getItem:()=>{if(failRead)throw Error("read unavailable");return token},setItem:(_,v)=>token=v,removeItem:()=>token=null};
 const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:"",value:"",disabled:false,replaceChildren(){this.textContent=""},remove(){},addEventListener(_,f){this.click=f}});return nodes.get(id)};
-const document={body:{append(){}},createElement(){return {click(){clicks.push(this.download)},remove(){}}}};
+const document={body:{append(){}},querySelectorAll:()=>[],createElement(){return {click(){clicks.push(this.download)},remove(){}}}};
 const window={addEventListener:(k,f)=>events[k]=f};
 const URL={createObjectURL(blob){blobs.push(blob);if(onCreate)onCreate();return "blob:fixture"},revokeObjectURL:u=>revoked.push(u)};
 const setTimeout=f=>f(), renderViews=()=>{}, setStatus=()=>{}, load=async()=>{};
 const api=(method,args)=>new Promise((resolve,reject)=>pending.push({method,args,resolve,reject}));
+globalThis.clearSignalReceipt=eval("(function(){"+proof+";return clearSignalReceipt;})()");
 const functions=eval("(function(){"+proof+clear+signin+";return {runSignalReceipt,clearDashboard};})()");
 const valid={schema:1,app:"kevoroom",version:"0.2.0",platform:"linux",platform_scope:"room_host",
  self_test:"PASS",self_test_scope:"owner_authenticated_database_probe"};

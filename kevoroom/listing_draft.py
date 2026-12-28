@@ -19,6 +19,7 @@ signed up for, or sold here. Price/public/for-sale fields are
 rejected, not ignored. Posting anywhere, and any price, stay human
 decisions made outside this app.
 """
+import datetime
 import html
 import os
 import re
@@ -132,6 +133,27 @@ def _lines(value, field):
     return [_text(v, field, 200) for v in value if v.strip()][:20]
 
 
+def _iso_date(value, field="as_of date"):
+    value = _text(value, field, 20)
+    try:
+        parsed = datetime.date.fromisoformat(value)
+    except ValueError:
+        raise ValueError(f"{field} must be a real ISO date (YYYY-MM-DD)")
+    if parsed > datetime.date.today():
+        raise ValueError(f"{field} cannot be in the future")
+    return parsed.isoformat()
+
+
+def _source_label(m):
+    # Local module: nothing here contacts a provider, so a
+    # provider_verified label is the user's attribution, not proof
+    # this app checked. Say so wherever the number is shown.
+    if m["source"] == "provider_verified":
+        return (f"provider-verified via {m['provider']} "
+                "(user-attributed; no provider receipt checked here)")
+    return m["source"].replace("_", " ")
+
+
 def _metric(m):
     if not isinstance(m, dict):
         raise ValueError("each metric must be an object")
@@ -141,7 +163,7 @@ def _metric(m):
     if source not in ("self_reported", "provider_verified", "local_count"):
         raise ValueError("metric source must be self_reported, "
                          "provider_verified or local_count")
-    as_of = _text(m.get("as_of"), "metric as_of date", 20)
+    as_of = _iso_date(m.get("as_of"), "metric as_of date")
     provider = _text(m.get("provider"), "metric provider", 60) \
         if source == "provider_verified" else ""
     return {"label": label, "value": value, "source": source,
@@ -192,15 +214,41 @@ def build_draft(spec):
         "hourly_rate_low": _num(spec, "hourly_rate_low"),
         "hourly_rate_high": _num(spec, "hourly_rate_high"),
         "revenue_verified": bool(spec.get("revenue_verified")),
+        # Self-attribution only: this app checks no provider receipt.
+        "revenue_verified_attribution": (
+            "user-attributed; no provider receipt checked here"
+            if spec.get("revenue_verified") else ""),
     }
     if draft["demo_url"] and not draft["demo_url"].startswith(
             ("https://", "http://")):
         raise ValueError("demo_url must start with http:// or https://")
-    if draft["revenue_verified"] and not any(
-            m["source"] == "provider_verified" for m in draft["metrics"]):
-        raise ValueError("revenue_verified needs a provider_verified "
-                         "metric naming the provider; numbers are never "
-                         "upgraded on a checkbox")
+    if draft["revenue_verified"]:
+        # The verified metric must be the same number being valued:
+        # a labelled $1 metric never verifies a claimed $1000/month.
+        def _amount(value):
+            # Explicit sign/currency: only a plain non-negative USD
+            # amount counts. "-1000", "\u20ac1000" and "1000 GBP" must
+            # never parse as verified USD revenue.
+            m = re.fullmatch(
+                r"\s*(?:USD\s*)?\$?\s*"
+                r"(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?"
+                r"\s*(?:USD)?\s*", value, re.I)
+            if not m:
+                return None
+            return float(m.group(1).replace(",", "")
+                         + ("." + m.group(2) if m.group(2) else ""))
+        rev = draft["monthly_revenue"]
+        if rev is None or not any(
+                m["source"] == "provider_verified" and any(
+                    word in m["label"].lower()
+                    for word in ("revenue", "mrr", "sales"))
+                and _amount(m["value"]) == rev
+                for m in draft["metrics"]):
+            raise ValueError(
+                "revenue_verified needs a provider_verified revenue/MRR "
+                "metric naming the provider with the same value as "
+                "monthly_revenue; numbers are never upgraded on a "
+                "checkbox or a mismatched metric")
     checks = {
         "one_line_pitch": bool(draft["pitch"]),
         "says_what_works": bool(draft["works"]),
@@ -241,8 +289,10 @@ def valuation(draft):
     if rev and draft.get("revenue_verified"):
         # Illustrative band only; growth/churn move the real multiple.
         out["methods"].append({
-            "method": "revenue multiple (provider-verified revenue)",
-            "basis": f"monthly revenue {rev:g} x 24-48 months",
+            "method": "revenue multiple (user-attributed "
+                      "provider-verified revenue; unchecked here)",
+            "basis": f"monthly revenue {rev:g} x 24-48 months "
+                         "(user-attributed; unchecked here)",
             "range": [round(rev * 24), round(rev * 48)],
             "note": "band is illustrative; buyers pay for growth, "
                     "retention and low owner-dependence, and discount "
@@ -250,11 +300,14 @@ def valuation(draft):
     elif rev:
         out["methods"].append({
             "method": "revenue multiple - NOT usable yet",
-            "basis": "revenue claimed but not provider-verified",
+            "basis": "revenue claimed but not labelled "
+                         "provider-verified by the user",
             "range": None,
             "note": "connect the payment provider (TrustMRR/Acquire "
                     "style) or label the number self-reported; "
-                    "unverified revenue is discounted or ignored"})
+                    "unverified revenue is discounted or ignored, and "
+                    "even a user-attributed provider-verified label "
+                    "is unchecked here until the venue verifies it"})
     if profit:
         out["methods"].append({
             "method": "profit multiple",
@@ -295,7 +348,9 @@ def _fit(venue, draft):
         if need == "provider_verified_revenue":
             if not (draft.get("revenue_verified")
                     and draft.get("monthly_revenue")):
-                missing.append("provider-verified revenue")
+                missing.append("provider-verified revenue (the venue "
+                               "verifies with the provider; a label "
+                               "here is user-attributed, unchecked)")
         elif need == "screenshots":
             if not draft["screenshots"]:
                 missing.append("screenshots (see shot list)")
@@ -306,6 +361,12 @@ def _fit(venue, draft):
             missing.append(need.replace("_", " "))
     if venue["id"] == "microns" and (draft.get("age_months") or 0) < 5:
         missing.append("5+ months old with paying customers")
+    caveats = []
+    if ("provider_verified_revenue" in venue["needs"]
+            and draft.get("revenue_verified")):
+        caveats.append("revenue is user-attributed provider-verified, "
+                       "unchecked here; " + venue["name"] + " must "
+                       "verify it with the provider before listing")
     return {"venue": venue["name"], "id": venue["id"],
             "source": venue["source"], "takes": venue["takes"],
             "listing_cost": venue["listing_cost"],
@@ -313,6 +374,7 @@ def _fit(venue, draft):
             "verification": venue["verification"],
             "warnings": venue["warnings"],
             "fits_now": not missing, "missing": missing,
+            "caveats": caveats,
             "copy": _copy_block(venue, draft)}
 
 
@@ -328,9 +390,7 @@ def _copy_block(venue, draft):
     if draft["metrics"]:
         lines.append("Numbers (source-labelled):")
         for m in draft["metrics"]:
-            src = (f"verified via {m['provider']}"
-                   if m["source"] == "provider_verified"
-                   else m["source"].replace("_", " "))
+            src = _source_label(m)
             lines.append(f"- {m['label']}: {m['value']} ({src}, "
                          f"as of {m['as_of']})")
         lines.append("")
@@ -370,20 +430,19 @@ def metrics_receipt(draft):
     if not draft["metrics"]:
         lines.append("No metrics supplied. Nothing invented.")
     for m in draft["metrics"]:
-        src = (f"provider-verified via {m['provider']}"
-               if m["source"] == "provider_verified"
-               else m["source"].replace("_", " "))
+        src = _source_label(m)
         lines.append(f"- {m['label']}: {m['value']} [{src}, "
                      f"as of {m['as_of']}]")
     lines += ["", "Self-reported and local-count numbers are labelled "
-              "as such; only provider-verified revenue counts as "
-              "verified on TrustMRR/Acquire-style venues."]
+              "as such. Provider-verified here means user-attributed "
+              "and unchecked in this app; TrustMRR/Acquire-style "
+              "venues verify revenue with the provider themselves."]
     return "\n".join(lines)
 
 
 def repo_metrics(path, as_of):
     """Real local counts from a repo folder, labelled local_count."""
-    _text(as_of, "as_of date", 20)
+    as_of = _iso_date(as_of)
     if not os.path.isdir(path):
         raise ValueError("repo path is not a folder")
     files = tests = lines = 0
@@ -434,6 +493,7 @@ def _markdown(d):
         out.append(f"- {v['venue']} ({v['source']}): {state}. "
                    f"List: {v['listing_cost']}; sale fee: "
                    f"{v['sale_fee']}.")
+        out += [f"  Caveat: {c}." for c in v.get("caveats", [])]
     if d["demo_url"]:
         out += ["", f"Demo: {d['demo_url']}"]
     out += ["", "Draft only - not posted, priced, or offered for sale."]
@@ -453,9 +513,7 @@ def render_preview_html(draft):
             sections += f"<h2>{title}</h2><ul>{items}</ul>"
     metrics = ""
     for m in draft["metrics"]:
-        badge = (f"verified via {e(m['provider'])}"
-                 if m["source"] == "provider_verified"
-                 else e(m["source"].replace("_", " ")))
+        badge = e(_source_label(m))
         metrics += (f"<li>{e(m['label'])}: <strong>{e(m['value'])}</strong> "
                     f"<span class='badge'>{badge} · {e(m['as_of'])}</span></li>")
     if metrics:
@@ -464,7 +522,9 @@ def render_preview_html(draft):
         f"<li><strong>{e(v['venue'])}</strong> - "
         f"{'fits now' if v['fits_now'] else 'missing: ' + e(', '.join(v['missing']))}"
         f"<br><span class='hint'>List: {e(v['listing_cost'])}; "
-        f"sale fee: {e(v['sale_fee'])}</span></li>"
+        f"sale fee: {e(v['sale_fee'])}</span>"
+        + "".join(f"<br><span class='hint'>Caveat: {e(c)}.</span>"
+                  for c in v.get("caveats", [])) + "</li>"
         for v in draft["marketplaces"])
     sections += f"<h2>Marketplace fit (draft only)</h2><ul>{venues}</ul>"
     missing = draft["readiness"]["missing"]

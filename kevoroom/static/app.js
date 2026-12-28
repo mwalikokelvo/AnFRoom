@@ -4,8 +4,6 @@ const tokenKey = "kevoroom-owner-token";
 let paused = null;
 let publicPaused = null;
 let generation = 0;
-let signalRequest = 0;
-let signalSession = null;
 let lastDashboard = null;
 let checkedUpdateGeneration = -1;
 let activeView = "all";
@@ -84,13 +82,17 @@ function fill(id, items, empty, total) {
 }
 function clearDashboard() {
   generation += 1;
-  clearSignalReceipt();
+  globalThis.clearSignalReceipt?.();
   $("update-dialog")?.remove();
   ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup", "retention-out", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect"].forEach((id) => $(id).replaceChildren());
+  document.querySelectorAll("[id^=lp-]").forEach((n) => { n.value = n.id === "lp-intent" ? "showcase" : n.id === "lp-metric-source" ? "self_reported" : ""; });
+  $("lp-result")?.replaceChildren(); if ($("lp-copy")) $("lp-copy").disabled = true;
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
   $("pause-state").textContent = "Pause state unknown until loaded.";
+  replayId = replayView = null;
+  globalThis.clearPartnerRuns?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
   $("stop").textContent = "Pause all agents";
   $("public-pause-state").textContent = "Public rooms state unknown until loaded.";
@@ -122,6 +124,8 @@ function attentionCard(i) {
     const no = el("button", "Reject", "secondary"); no.type = "button";
     no.addEventListener("click", () => decide(i.ref, "Rejected"));
     row.append(yes, no);
+  } else if (i.lineage && i.actionable) {
+    row.append(modButton("Acknowledge", "ack_review", {review_id: i.ref}));
   } else if (i.kind === "in_review" && i.actionable) {
     const yes = el("button", "Verify"); yes.type = "button";
     yes.addEventListener("click", async () => {
@@ -598,7 +602,7 @@ renderViews(null);
 $("save").addEventListener("click", async () => {
   const token = $("token").value.trim();
   if (!token) { setStatus("Paste your owner token first."); return; }
-  clearSignalReceipt();
+  globalThis.clearSignalReceipt?.();
   const previous = localStorage.getItem(tokenKey);
   localStorage.setItem(tokenKey, token);
   try {
@@ -727,12 +731,19 @@ function renderReplay(v) {
 }
 async function loadReplay(gen, at, incident) {
   try {
-    if (!replayId) {
-      const list = await api("replay_list", {});
-      if (!list.length) { fill("replay-lanes", [], "No recording yet. Capture a room snapshot to replay it."); return; }
-      replayId = list[0].recording_id;
+    const list = await api("replay_list", {});
+    const picker = $("replay-picker");
+    picker.replaceChildren(...list.map((r) => Object.assign(
+      el("option", r.title + " · " + r.events),
+      {value: r.recording_id})));
+    if (!list.length) {
+      replayId = null;
+      fill("replay-lanes", [], "No recording yet. Capture a snapshot.");
+      return;
     }
-    // Polls must not wipe the scrub position: keep the cursor as `at`.
+    if (!list.some((r) => r.recording_id === replayId))
+      replayId = list[0].recording_id;
+    picker.value = replayId;
     if (at == null && replayView && !incident)
       at = Number($("replay-cursor").value);
     const v = incident
@@ -752,16 +763,31 @@ $("replay-capture").addEventListener("click", async () => {
     await loadReplay(null);
   } catch (e) { setStatus(e.message); }
 });
-$("replay-incident").addEventListener("click", () => loadReplay(null, null, true));
+$("replay-incident").addEventListener("click", () =>
+  replayId ? loadReplay(null, null, true) : setStatus("No recording yet."));
+$("replay-picker").addEventListener("change", (e) => {
+  replayId = e.target.value; replayView = null; loadReplay(null); });
+$("replay-apply-blueprint").addEventListener("click", async () => {
+  if (!replayId) return setStatus("No recording yet.");
+  try {
+    const bp = await api("replay_blueprint",
+      {recording_id: replayId, preset: "incident"});
+    renderReplay(await api("replay_apply_blueprint",
+      {recording_id: replayId, blueprint: bp}));
+    setStatus("Blueprint applied.");
+  } catch (e) { setStatus(e.message); }
+});
 $("replay-timeline").addEventListener("change", () => { replayView = null; loadReplay(null); });
 $("replay-cursor").addEventListener("change", (e) => loadReplay(null, e.target.value));
 $("replay-note-add").addEventListener("click", async () => {
   const text = $("replay-note-text").value.trim();
   if (!replayId || !text) { setStatus("Write a reviewer note first."); return; }
   try {
-    const seq = replayView && replayView.timeline === "seq"
-      ? Number($("replay-cursor").value)
-      : Math.max(0, ...Object.values(replayView ? replayView.latest_at.entities : {}).map((e) => e.seq));
+    const seqs = Object.values(replayView?.latest_at.entities || {})
+      .map((e) => e.seq);
+    const seq = replayView?.timeline === "seq"
+      ? Number($("replay-cursor").value) : Math.max(0, ...seqs);
+    if (!seq) { setStatus("No event at cursor."); return; }
     await api("replay_note", {recording_id: replayId, seq,
       verdict: $("replay-note-verdict").value, text});
     $("replay-note-text").value = "";
@@ -769,6 +795,7 @@ $("replay-note-add").addEventListener("click", async () => {
   } catch (e) { setStatus(e.message); }
 });
 $("replay-blueprint").addEventListener("click", async () => {
+  if (!replayId) return setStatus("No recording yet.");
   try {
     const bp = await api("replay_blueprint", {recording_id: replayId,
       timeline: $("replay-timeline").value});
@@ -1000,8 +1027,9 @@ $("catalogue-search").addEventListener("click", async () => {
 
 function modButton(label, method, args, confirmText, secondary) {
   const b = el("button", label, secondary ? "secondary" : "");
-  b.type = "button";
+  const gen = generation; b.type = "button";
   b.addEventListener("click", async () => {
+    if (method === "ack_review" && (gen !== generation || !b.isConnected)) return;
     if (confirmText && !confirm(confirmText)) return;
     try {
       await api(method, args);
@@ -2203,10 +2231,10 @@ $("hw-dispatch").addEventListener("click", async () => {
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
-    work:["workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
+    work:["partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   function show(group){
     document.querySelectorAll("main section").forEach(s=>{
@@ -2437,6 +2465,18 @@ function updateSize(bytes) {
   if (bytes < 1048576) return Math.round(bytes / 102.4) / 10 + " KB";
   return Math.round(bytes / 104857.6) / 10 + " MB";
 }
+function pickUpdateAsset(info) {
+  const assets = Array.isArray(info.assets) ? info.assets
+    : (info.asset ? [info.asset] : []);
+  const ua = (navigator.userAgent || "").toLowerCase();
+  const find = (re) => assets.find((a) => re.test(a.name || "")) || null;
+  if (/android/.test(ua)) return find(/\.apk$/i);
+  if (/windows/.test(ua)) return find(/windows.*\.exe$/i) ||
+    find(/windows.*\.zip$/i);
+  if (/linux|x11/.test(ua)) return find(/\.appimage$/i) ||
+    find(/linux.*\.tar\.gz$/i);
+  return assets.length === 1 ? assets[0] : null; // release page chooses
+}
 function showUpdate(info) {
   if (updateShownFor === info.latest) return;
   updateShownFor = info.latest;
@@ -2450,22 +2490,27 @@ function showUpdate(info) {
     " (you have " + info.current + ")", "meta"));
   if (info.name) dlg.append(el("p", info.name));
   if (info.notes) dlg.append(el("p", info.notes, "update-notes"));
-  if (info.asset) dlg.append(el("p", info.asset.name +
-    (info.asset.size != null ? " \u00b7 " + updateSize(info.asset.size) : ""), "meta"));
+  const chosen = pickUpdateAsset(info);
+  dlg.append(el("p", chosen ? chosen.name +
+    (chosen.size != null ? " \u00b7 " + updateSize(chosen.size) : "")
+    : "Choose the download for your device on the release page.", "meta"));
   const row = el("div", "", "row update-actions");
   const now = el("button", "Update now"); now.type = "button";
   const later = el("button", "Later", "secondary"); later.type = "button";
   const skip = el("button", "Skip this version", "secondary"); skip.type = "button";
   row.append(now, later, skip);
   const after = el("div", "", "update-after"); after.hidden = true;
-  after.append(el("p", "Opened the download/release page. After the room " +
-    "server is updated, reload this app to pick up the new shell.", "meta"));
+  after.append(el("p", "Opened the download. Install the packaged app " +
+    "over the existing one, or unzip the source beside the old folder " +
+    "(keep your database and environment), stop the old server, run " +
+    "python -m kevoroom from the new folder, then reload this app. " +
+    "Rollback is the old app/folder again; nothing was auto-replaced.", "meta"));
   const reload = el("button", "Reload app", "secondary"); reload.type = "button";
   reload.addEventListener("click", () => window.location.reload());
   after.append(reload);
   dlg.append(row, after);
   now.addEventListener("click", () => {
-    window.open((info.asset && info.asset.url) || info.release_url,
+    window.open((chosen && chosen.url) || info.release_url,
                 "_blank", "noopener");
     after.hidden = false; reload.focus();
   });
@@ -2476,6 +2521,9 @@ function showUpdate(info) {
   skip.addEventListener("click", () => {
     localStorage.setItem(updateSkipKey, info.latest);
     dlg.close();
+  });
+  dlg.addEventListener("cancel", () => {
+    localStorage.setItem(updateSnoozeKey, String(Date.now() + 86400000));
   });
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);
@@ -2502,77 +2550,6 @@ async function checkForUpdate() {
 }
 setInterval(checkForUpdate, 21600000);  // every 6 hours
 
-// Owner-only local signal: fixed fields.
-function clearSignalReceipt() {
-  signalRequest++;
-  signalSession = null;
-  $("signal-preview")?.replaceChildren();
-  $("signal-status")?.replaceChildren();
-  const save = $("signal-save");
-  if (save) save.disabled = true;
-}
-function signalJson(raw) {
-  const unknown = "UNVERIFIED";
-  const pending = ["uptime_seconds", "soak", "drops", "reconnects", "live_partner",
-    "queue_round_trip", "core_journey", "crash", "log_tail"];
-  const scope = "owner_authenticated_database_probe";
-  if (raw?.schema !== 1 || raw.app !== "kevoroom" ||
-      raw.platform_scope !== "room_host" || raw.self_test_scope !== scope ||
-      !["PASS", "FAIL"].includes(raw.self_test) ||
-      !["windows", "linux", "macos", "android", unknown].includes(raw.platform) ||
-      (raw.version !== unknown && (typeof raw.version !== "string" || !/^\d{1,6}\.\d{1,6}\.\d{1,6}(?![\s\S])/.test(raw.version))) ||
-      pending.some(k => raw[k] !== unknown)) throw new Error("Invalid proof");
-  const out = {schema: 1, app: "kevoroom", version: raw.version, platform: raw.platform,
-    platform_scope: "room_host", self_test: raw.self_test, self_test_scope: scope};
-  for (const k of pending) out[k] = unknown;
-  return JSON.stringify(out, null, 2);
-}
-async function runSignalReceipt(download = false) {
-  if (!download) clearSignalReceipt();
-  const gen = generation, request = ++signalRequest;
-  const latest = () => gen === generation && request === signalRequest;
-  const preview = $("signal-preview"), note = $("signal-status"), save = $("signal-save");
-  let token;
-  const current = () => {
-    if (!latest()) return false;
-    try { if (token === localStorage.getItem(tokenKey)) return true; } catch {}
-    clearSignalReceipt(); return false;
-  };
-  try {
-    token = localStorage.getItem(tokenKey);
-    if (!token || (download && (!signalSession?.() || !preview.textContent))) throw Error();
-    const previous = preview.textContent;
-    save.disabled = true;
-    note.textContent = "Checking host…";
-    const json = signalJson(await api("signal_receipt", {}));
-    if (!current()) return;
-    preview.textContent = json;
-    signalSession = () => gen === generation && token === localStorage.getItem(tokenKey);
-    save.disabled = false;
-    if (!download || previous !== json) {
-      note.textContent = "Review before saving.";
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([json], {type: "application/json"}));
-    try {
-      if (!current()) return;
-      const a = document.createElement("a");
-      a.href = url; a.download = "kevoroom-signal-proof.json";
-      document.body.append(a);
-      try { if (current()) a.click(); } finally { a.remove(); }
-      if (current()) note.textContent = "Download requested.";
-    } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
-  } catch (e) {
-    if (!current()) return;
-    clearSignalReceipt();
-    note.textContent = "Proof unavailable. Sign in and retry.";
-  }
-}
-$("signal-prepare")?.addEventListener("click", () => runSignalReceipt());
-$("signal-save")?.addEventListener("click", () => runSignalReceipt(true));
-window.addEventListener("storage", e => { if (e.key === tokenKey || e.key === null) clearSignalReceipt(); });
-window.addEventListener("pagehide", clearSignalReceipt);
-
 // Room Doctor: read-only agent-setup health check (skills, unused
 // tools, memories vs chats, own export, roles). Unknown stays unknown.
 async function runDoctor() {
@@ -2594,3 +2571,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const b = $("doctor-run");
   if (b) b.addEventListener("click", runDoctor);
 });
+
+// Signal proof lazy-loads on first Prepare tap (SPEED.md).
+(() => { let done = false;
+  document.getElementById("signal-prepare")
+    ?.addEventListener("click", () => { if (done) return; done = true;
+      const sc = document.createElement("script");
+      sc.src = "/signal.js";
+      sc.onload = () => document.getElementById("signal-prepare")?.click();
+      document.body.append(sc); }, { once: true });
+})();

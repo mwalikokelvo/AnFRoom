@@ -12,9 +12,14 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/listing-pack.js": ("listing-pack.js", "text/javascript; charset=utf-8"),
+    "/portable.js": ("portable.js", "text/javascript; charset=utf-8"),
+    "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
+    "/signal.js": ("signal.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
+    "/intake.js": ("intake.js", "text/javascript; charset=utf-8"),
     "/motion.css": ("motion.css", "text/css; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -22,7 +27,8 @@ STATIC_FILES = {
     "/icon-192.png": ("icon-192.png", "image/png"),
     "/icon-512.png": ("icon-512.png", "image/png"),
 }
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; "
+       "img-src 'self' blob:; media-src 'self' blob:; "
        "connect-src 'self'; manifest-src 'self'; worker-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
@@ -46,7 +52,7 @@ def _static(name):
     _STATIC_CACHE[name] = ((st.st_mtime_ns, st.st_size), out)
     return out
 
-TOOLS = ["whoami", "inbox", "needs_you", "request_review", "ack_review",
+TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "ack_review",
          "close_review", "list_reviews", "send_steer", "list_steer", "ack_steer", "post", "claim_task", "heartbeat_claim", "release_claim",
          "complete_task", "verify_task", "request_decision", "decide", "presence",
          "adapter_templates", "register_adapter", "checkin", "stale_agents", "digest", "dashboard",
@@ -145,28 +151,43 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "ack_review",
          "replay_start", "replay_record", "replay_seal", "replay_list",
          "replay_view", "replay_note", "replay_blueprint",
          "replay_apply_blueprint", "replay_incident", "replay_capture",
-         "decision_ask", "decision_answer",
+         "mission_create", "mission_list", "mission_get", "mission_event",
+         "edit_gate_request", "edit_gate_list", "edit_gate_decide",
+         "edit_gate_consume", "session_create", "session_list",
+         "session_get", "session_append", "session_compact",
+         "session_queue", "session_run_faux", "session_receipt",
+         "portable_put", "portable_import", "portable_export",
+         "portable_list", "decision_ask", "decision_answer",
          "decision_withdraw", "decision_asks", "review_record",
          "review_status", "review_resolve_escalation",
          "workflow_reframe", "workflow_start", "workflow_list",
-         "workflow_get", "workflow_fill", "workflow_advance"]
+         "workflow_get", "workflow_fill", "workflow_advance",
+         "file_intake_begin", "file_intake_chunk", "file_intake_preview",
+         "file_intake_commit", "file_intake_cancel", "file_intake_list",
+         "file_intake_get", "file_intake_delete",
+         "file_intake_download", "file_intake_page"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
+PORTABLE_METHODS = {"portable_put", "portable_import",
+                    "portable_export", "portable_list"}
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
         raise ValueError("args must be an object")
     if limiter is not None:
-        category = method if method in ("register_agent", "github_event") else "default"
+        category = method if method in ("register_agent", "github_event") \
+            else "intake" if isinstance(method, str) \
+            and method.startswith("file_intake_") else "default"
         # Bucket by client only: keying on the unauthenticated token would
         # let token rotation mint a fresh bucket per request.
         limiter.check(str(client_key), category)
-    # Dispatch-level locking for E2EE read paths (and bootstrap registration)
-    # so a concurrent revoke/rotation/pause cannot interleave with a read.
+    # Dispatch-level locking for E2EE reads, portable operations and bootstrap
+    # registration, so revoke/rotation/pause cannot interleave with auth and use.
     try:
-        if method in E2EE_READ_METHODS or method in ("register_agent", "signal_receipt"):
+        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS
+                or method in ("register_agent", "signal_receipt")):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
@@ -210,6 +231,7 @@ def _dispatch(room, token, method, args):
         "inbox": lambda: room.inbox(actor),
         "needs_you": lambda: __import__("kevoroom.attention", fromlist=["needs_you"]).needs_you(room, actor),
         "request_review": lambda: __import__("kevoroom.review_steer", fromlist=["request_review"]).request_review(room, actor, args["room"], args["reviewer"], args["subject_ref"], args.get("title", ""), args.get("ack_timeout_seconds", 3600)),
+        "request_handoff": lambda: __import__("kevoroom.review_steer", fromlist=["request_handoff"]).request_handoff(room, actor, args["room"], args["receiver"], args["subject_ref"], args["lineage"], args.get("ack_timeout_seconds", 14400)),
         "ack_review": lambda: __import__("kevoroom.review_steer", fromlist=["ack_review"]).ack_review(room, actor, args["review_id"]),
         "close_review": lambda: __import__("kevoroom.review_steer", fromlist=["close_review"]).close_review(room, actor, args["review_id"], args["outcome"], args.get("note", "")),
         "list_reviews": lambda: __import__("kevoroom.review_steer", fromlist=["list_reviews"]).list_reviews(room, actor, args.get("pending_only", True)),
@@ -250,6 +272,10 @@ def _dispatch(room, token, method, args):
         "verify_task": lambda: room.verify_task(actor, args["task_id"], args.get("approve", True)),
         "request_decision": lambda: room.request_decision(actor, args["room"], args["question"], args.get("recommendation", ""), args.get("options"), args.get("approver_id")),
         "decide": lambda: room.decide(actor, args["decision_id"], args["outcome"]),
+        "portable_put": lambda: __import__("kevoroom.portable_store", fromlist=["put"]).put(room, actor, args["room"], args["kind"], args.get("body") or {}, args.get("visibility", "private"), args.get("principal_id")),
+        "portable_import": lambda: __import__("kevoroom.portable_store", fromlist=["import_bundle"]).import_bundle(room, actor, args["room"], args.get("bundle", "")),
+        "portable_export": lambda: __import__("kevoroom.portable_store", fromlist=["export_bundle"]).export_bundle(room, actor, args["room"]),
+        "portable_list": lambda: __import__("kevoroom.portable_store", fromlist=["list_records"]).list_records(room, actor, args["room"]),
         "decision_ask": lambda: __import__("kevoroom.human_gate", fromlist=["ask"]).ask(room, actor, args["room"], args["workstream"], args["question"], args.get("recommendation", ""), args.get("options")),
         "decision_answer": lambda: __import__("kevoroom.human_gate", fromlist=["answer"]).answer(room, actor, args["ask_id"], args["answer"]),
         "decision_withdraw": lambda: __import__("kevoroom.human_gate", fromlist=["withdraw"]).withdraw(room, actor, args["ask_id"]),
@@ -263,6 +289,16 @@ def _dispatch(room, token, method, args):
         "workflow_get": lambda: __import__("kevoroom.workflow_files", fromlist=["get"]).get(room, actor, args["workflow_id"]),
         "workflow_fill": lambda: __import__("kevoroom.workflow_files", fromlist=["fill"]).fill(room, actor, args["workflow_id"], args.get("provided") or {}),
         "workflow_advance": lambda: __import__("kevoroom.workflow_files", fromlist=["advance_job"]).advance_job(room, actor, args["workflow_id"], args["stage"], args.get("output", ""), bool(args.get("approved"))),
+        "file_intake_begin": lambda: __import__("kevoroom.intake", fromlist=["begin"]).begin(room, actor, args["target_kind"], args["target_id"], args["filename"], args["size"]),
+        "file_intake_chunk": lambda: __import__("kevoroom.intake", fromlist=["chunk"]).chunk(room, actor, args["session_id"], args["idx"], args["data"]),
+        "file_intake_preview": lambda: __import__("kevoroom.intake", fromlist=["preview"]).preview(room, actor, args["session_id"]),
+        "file_intake_commit": lambda: __import__("kevoroom.intake", fromlist=["commit"]).commit(room, actor, args["session_id"], args.get("sha256", "")),
+        "file_intake_cancel": lambda: __import__("kevoroom.intake", fromlist=["cancel"]).cancel(room, actor, args["session_id"]),
+        "file_intake_list": lambda: __import__("kevoroom.intake", fromlist=["list_files"]).list_files(room, actor, args["target_kind"], args["target_id"], args.get("limit", 100), args.get("offset", 0)),
+        "file_intake_get": lambda: __import__("kevoroom.intake", fromlist=["get_file"]).get_file(room, actor, args["file_id"], args.get("offset", 0), args.get("limit", 20000)),
+        "file_intake_delete": lambda: __import__("kevoroom.intake", fromlist=["delete_file"]).delete_file(room, actor, args["file_id"]),
+        "file_intake_download": lambda: __import__("kevoroom.intake", fromlist=["download_original"]).download_original(room, actor, args["file_id"], args.get("offset", 0), args.get("limit", 262144)),
+        "file_intake_page": lambda: __import__("kevoroom.intake", fromlist=["cbz_page"]).cbz_page(room, actor, args["file_id"], args.get("page", 0), args.get("offset", 0), args.get("limit", 262144)),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
@@ -319,6 +355,22 @@ def _dispatch(room, token, method, args):
         "replay_apply_blueprint": lambda: __import__("kevoroom.replay", fromlist=["x"]).apply_blueprint(room, actor, args["recording_id"], args["blueprint"]),
         "replay_incident": lambda: __import__("kevoroom.replay", fromlist=["x"]).incident_view(room, actor, args["recording_id"]),
         "replay_capture": lambda: __import__("kevoroom.replay", fromlist=["x"]).capture(room, actor, args.get("title", "Room snapshot")),
+        "mission_create": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).mission_create(room, actor, args["room"], args.get("job", ""), args.get("asking_thread", ""), args.get("team"), args.get("learned_rules"), args.get("routine"), args.get("gate")),
+        "mission_list": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).mission_list(room, actor, args["room"]),
+        "mission_get": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).mission_get(room, actor, args["mission_id"]),
+        "mission_event": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).mission_event(room, actor, args["mission_id"], args.get("event_type", ""), args.get("task_id"), args.get("role")),
+        "edit_gate_request": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).edit_gate_request(room, actor, args["room"], args.get("tool", ""), args.get("summary", "")),
+        "edit_gate_list": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).edit_gate_list(room, actor, args["room"]),
+        "edit_gate_decide": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).edit_gate_decide(room, actor, args["request_id"], args.get("approve", False)),
+        "edit_gate_consume": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).edit_gate_consume(room, actor, args["request_id"], args.get("tool", ""), args.get("summary", "")),
+        "session_create": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_create(room, actor, args["room"], args.get("title", ""), args.get("first_message", "")),
+        "session_list": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_list(room, actor, args["room"]),
+        "session_get": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_get(room, actor, args["session_id"]),
+        "session_append": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_append(room, actor, args["session_id"], args.get("parent_id"), args.get("text", ""), args.get("role", "user"), args.get("provider"), args.get("kind", "message")),
+        "session_compact": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_compact(room, actor, args["session_id"], args.get("summary", ""), args.get("keep_last", 0), args.get("head_id")),
+        "session_queue": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_queue(room, actor, args["session_id"], args.get("mode", ""), args.get("text", "")),
+        "session_run_faux": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_run_faux(room, actor, args["session_id"], args.get("replies"), args.get("head_id"), args.get("max_turns", 8)),
+        "session_receipt": lambda: __import__("kevoroom.partner_runs", fromlist=["x"]).session_receipt(room, actor, args["session_id"], args.get("head_id")),
         "list_views": lambda: room.list_views(actor),
         "save_view": lambda: room.save_view(actor, args["name"], args.get("query", "")),
         "delete_view": lambda: room.delete_view(actor, args["view_id"]),
@@ -1028,19 +1080,31 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 # cannot be checked pre-parse, so it relies on this
                 # bucket plus the bounded parser. Bootstrap registration
                 # has no owner to authenticate against yet.
-                limiter.check(client, "body")
                 bearer = self.headers.get("Authorization", "")\
                     .removeprefix("Bearer ").strip()
                 bootstrap = self.path == "/api/register_agent" and not \
                     room.db.execute(
                         "SELECT 1 FROM agents WHERE role='owner'").fetchone()
-                if bearer and not bootstrap:
+                intake_path = self.path.startswith("/api/file_intake_")
+                if intake_path and bearer and not bootstrap:
+                    # Authenticate before the larger intake bucket so
+                    # unauthenticated bodies stay on the tight bucket.
                     try:
                         room.auth(bearer)
                     except PermissionError as e:
                         if str(e) == "bad or revoked token":
                             limiter.check(client, "auth_failure")
                         raise
+                    limiter.check(client, "intake_body")
+                else:
+                    limiter.check(client, "body")
+                    if bearer and not bootstrap:
+                        try:
+                            room.auth(bearer)
+                        except PermissionError as e:
+                            if str(e) == "bad or revoked token":
+                                limiter.check(client, "auth_failure")
+                            raise
                 body = loads_bounded(raw or b"{}")
                 if not isinstance(body, dict): raise ValueError("body must be an object")
                 token = bearer or body.get("token")
@@ -1123,16 +1187,74 @@ def check_bind_host(host):
             "or localhost only (HTTPS tunnel/proxy for remote access)")
     return host
 
-def serve(db_path=None, host="127.0.0.1", port=None):
+def serve(db_path=None, host="127.0.0.1", port=None, on_bound=None):
     check_bind_host(host)
     room = Room(db_path or os.environ.get("KEVOROOM_DB", "kevoroom.db"))
-    port = port or int(os.environ.get("PORT", "8765"))
+    port = int(os.environ.get("PORT", "8765")) if port is None else port
     tick = os.environ.get("KEVOROOM_AUTOMATION_TICK_SECONDS", "")
     if tick:
         interval = int(tick)
         if interval < 60:
             raise ValueError("KEVOROOM_AUTOMATION_TICK_SECONDS must be >= 60")
-        start_scheduler(room, interval)
-        print(f"Automation scheduler tick every {interval}s")
-    print(f"Kevo Room on http://{host}:{port} (health: /health, api: /api/<method>, mcp: /mcp)")
-    BoundedThreadingHTTPServer((host, port), make_handler(room)).serve_forever()
+    with BoundedThreadingHTTPServer((host, port), make_handler(room)) as server:
+        address = server.server_address
+        if on_bound is not None:
+            on_bound(address)
+        if tick:
+            start_scheduler(room, interval)
+            print(f"Automation scheduler tick every {interval}s")
+        print(f"Kevo Room on http://{address[0]}:{address[1]} (health: /health, api: /api/<method>, mcp: /mcp)")
+        server.serve_forever()
+
+
+def start_bound_host(db_path, port, timeout=30):
+    """Start exactly one loopback server; wait for its own successful bind.
+
+    Never probe a possibly unrelated HTTP service. If startup times out,
+    the delayed callback refuses to serve and the server context closes.
+    """
+    event = threading.Event()
+    guard = threading.Lock()
+    state = {"address": None, "error": None, "abandoned": False}
+
+    def bound(address):
+        with guard:
+            if state["abandoned"]:
+                raise RuntimeError("room startup was abandoned")
+            host, bound_port = address
+            if host != "127.0.0.1" or not 1 <= bound_port <= 65535:
+                raise RuntimeError("unexpected bound room address")
+            state["address"] = address
+            event.set()
+
+    def run():
+        try:
+            serve(db_path=db_path, port=port, on_bound=bound)
+        except Exception as exc:
+            with guard:
+                state["error"] = exc
+        finally:
+            with guard:
+                if state["error"] is None:
+                    state["error"] = RuntimeError("room stopped")
+                event.set()
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    event.wait(timeout)
+    with guard:
+        # The lock decides whether publication or abandonment wins. A
+        # wait timeout alone is not authoritative: bind may have published
+        # in the interval before this lock was acquired.
+        if state["error"] is not None:
+            raise RuntimeError("room failed to bind") from state["error"]
+        if state["address"] is None:
+            state["abandoned"] = True
+            raise RuntimeError("room startup timed out")
+        host, bound_port = state["address"]
+        if host != "127.0.0.1" or not 1 <= bound_port <= 65535:
+            state["abandoned"] = True
+            raise RuntimeError("unexpected bound room address")
+        if not thread.is_alive():
+            raise RuntimeError("room stopped during startup")
+        return thread, f"http://{host}:{bound_port}/"

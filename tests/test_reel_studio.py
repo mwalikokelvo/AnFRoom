@@ -73,7 +73,7 @@ class StyleRulePackAndReceipt(unittest.TestCase):
         "tracks": {"en": True, "es": True},
         "tools": ["piper", "whisper", "ffmpeg"],
         "owner_face": False, "owner_voice": False, "owner_tap": False,
-        "flow_credits_today": 10,
+        "flow_credits_today": 10, "preview_approved": True,
     }
 
     def test_workspace_contract(self):
@@ -114,7 +114,7 @@ class StyleRulePackAndReceipt(unittest.TestCase):
         self.assertTrue(any("long-first" in p
                             for p in render_receipt(short)["problems"]))
         ok_short = dict(self.PROJECT, format="short", long_id="long-1",
-                        long_duration_s=600, source_range=[10, 55])
+                        long_duration_s=600, source_range=[10, 60])
         self.assertEqual(render_receipt(ok_short)["problems"], [])
         no_es = dict(self.PROJECT, tracks={"en": True})
         self.assertTrue(any("ES" in p
@@ -133,3 +133,53 @@ class StyleRulePackAndReceipt(unittest.TestCase):
         flow = dict(self.PROJECT, flow_credits_today=51)
         self.assertTrue(any("50 credits" in p
                             for p in render_receipt(flow)["problems"]))
+
+    def test_preview_and_owner_tap_are_explicit_metadata(self):
+        for value in (False, None, 0, 1, "true", []):
+            with self.subTest(value=value):
+                r = render_receipt(dict(self.PROJECT, preview_approved=value,
+                                        owner_tap=True))
+                self.assertFalse(r["ready_to_render"])
+                self.assertFalse(r["upload_ready"])
+                self.assertFalse(r["execute"])
+        missing = dict(self.PROJECT)
+        del missing["preview_approved"]
+        self.assertFalse(render_receipt(missing)["ready_to_render"])
+        self.assertFalse(render_receipt(dict(self.PROJECT, owner_tap="true"))["upload_ready"])
+        self.assertIn("not verified", render_receipt(self.PROJECT)["receipt"]["approval_basis"])
+
+    def test_short_interval_must_fit_finite_storyboard(self):
+        short = dict(self.PROJECT, format="short", long_id="long-1",
+                     long_duration_s=600, source_range=[10, 60])
+        self.assertTrue(render_receipt(short)["ready_to_render"])
+        for overrides in ({"source_range": [10, 11]}, {"source_range": [10, float("inf")]},
+                          {"source_range": [float("nan"), 60]}, {"source_range": 5},
+                          {"source_range": [False, 60]}, {"long_duration_s": None},
+                          {"long_duration_s": float("inf")}, {"long_duration_s": float("nan")},
+                          {"long_duration_s": 30}, {"long_duration_s": True},
+                          {"long_id": 12}):
+            with self.subTest(overrides=overrides):
+                self.assertFalse(render_receipt({**short, **overrides})["ready_to_render"])
+
+    def test_malformed_receipts_fail_closed_without_crashing(self):
+        for sheet in (None, "invalid", ["invalid"], dict(self.SHEET2, palette=["invalid"]),
+                      dict(self.SHEET2, transitions=1)):
+            self.assertEqual(style_rule_pack(sheet)[0], "")
+            self.assertFalse(render_receipt(dict(self.PROJECT, style_sheet=sheet))["ready_to_render"])
+        for changes in ({"folders": 1}, {"scenes": [1]}, {"scenes": {"a": "b"}},
+                        {"scenes": [dict(self.PROJECT["scenes"][0], tts=["piper"])]},
+                        {"scenes": [dict(self.PROJECT["scenes"][0], duration_s=float("nan"))]},
+                        {"scenes": [dict(self.PROJECT["scenes"][0], duration_s=1e308)] * 2},
+                        {"tracks": ["en", "es"]}, {"tracks": {"en": "true", "es": True}},
+                        {"tools": 7}, {"flow_credits_today": float("nan")},
+                        {"flow_credits_today": -1}):
+            with self.subTest(changes=changes):
+                r = render_receipt(dict(self.PROJECT, **changes))
+                self.assertFalse(r["ready_to_render"])
+                self.assertFalse(r["upload_ready"])
+        self.assertFalse(render_receipt(None)["ready_to_render"])
+
+    def test_local_tool_name_normalization(self):
+        r = render_receipt(dict(self.PROJECT, tools=["own_voice", "ffmpeg"]))
+        self.assertEqual(r["problems"], [])
+        self.assertTrue(r["ready_to_render"])
