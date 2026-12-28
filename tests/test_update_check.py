@@ -300,7 +300,7 @@ class HttpAndUiTest(unittest.TestCase):
         self.assertTrue(parse_semver(__version__))
         # Bump with every release tag, or installs prompt forever
         # for the version they already run (v0.1.1 shipped 0.1.0).
-        self.assertEqual(__version__, "0.2.0")  # = latest release tag
+        self.assertEqual(__version__, "0.2.1")  # = latest release tag
         self.assertIn("python -m kevoroom", app)
         self.assertIn("Rollback is the old app/folder", app)
         self.assertIn("pickUpdateAsset", app)
