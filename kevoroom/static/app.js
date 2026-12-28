@@ -136,6 +136,7 @@ function fill(id, items, empty, total) {
 }
 function clearDashboard() {
   generation += 1;
+  globalThis.clearSignalReceipt?.();
   $("update-dialog")?.remove();
   ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup", "retention-out", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect"].forEach((id) => $(id).replaceChildren());
   document.querySelectorAll("[id^=lp-]").forEach((n) => { n.value = n.id === "lp-intent" ? "showcase" : n.id === "lp-metric-source" ? "self_reported" : ""; });
@@ -658,6 +659,7 @@ renderViews(null);
 $("save").addEventListener("click", async () => {
   const token = $("token").value.trim();
   if (!token) { fieldError($("token"), "Paste your owner token first."); return; }
+  globalThis.clearSignalReceipt?.();
   const previous = localStorage.getItem(tokenKey);
   localStorage.setItem(tokenKey, token);
   try {
@@ -2071,4 +2073,14 @@ setInterval(checkForUpdate, 21600000);  // every 6 hours
   if (localStorage.getItem("as.token")) load();
   document.getElementById("account-sync")
     ?.addEventListener("click", load, { once: true });
+})();
+
+// Signal proof lazy-loads on first Prepare tap (SPEED.md).
+(() => { let done = false;
+  document.getElementById("signal-prepare")
+    ?.addEventListener("click", () => { if (done) return; done = true;
+      const sc = document.createElement("script");
+      sc.src = "/signal.js";
+      sc.onload = () => document.getElementById("signal-prepare")?.click();
+      document.body.append(sc); }, { once: true });
 })();

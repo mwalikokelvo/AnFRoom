@@ -41,6 +41,7 @@ STATIC_FILES = {
     "/fonts/AlwaysForeverSans-Display.woff2": ("fonts/AlwaysForeverSans-Display.woff2", "font/woff2"),
     "/fonts/AlwaysForeverMono-Regular.woff2": ("fonts/AlwaysForeverMono-Regular.woff2", "font/woff2"),
     "/fonts/AlwaysForeverMono-Bold.woff2": ("fonts/AlwaysForeverMono-Bold.woff2", "font/woff2"),
+    "/signal.js": ("signal.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -257,8 +258,8 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
     # Dispatch-level locking for E2EE reads, portable operations and bootstrap
     # registration, so revoke/rotation/pause cannot interleave with auth and use.
     try:
-        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS or
-                method == "register_agent"):
+        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS
+                or method in ("register_agent", "signal_receipt")):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
@@ -290,6 +291,14 @@ def _dispatch(room, token, method, args):
     # agent guard; blocks exfiltration/override content from
     # non-owner actors on content-bearing methods.
     __import__("kevoroom.seven_layers", fromlist=["enforce_injection_guard"]).enforce_injection_guard(actor, method, args)
+    if method == "signal_receipt":
+        from .signal_export import receipt
+        # Dispatch holds the room lock across auth, owner recheck and probe.
+        room._require_owner(actor)
+        if args:
+            raise ValueError("signal_receipt takes no arguments")
+        code, _ = health(room)
+        return receipt(code == 200)
     fn = {
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},

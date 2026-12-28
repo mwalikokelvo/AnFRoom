@@ -83,7 +83,7 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "agent-guard.js", "self-improve.js", "app-shelf.js",
         "key-shield.js", "update.js", "seven-layers.js",
         "stack-desk.js", "drift-gates.js", "paved-paths.js",
-        "fresh-probe.js", "factory-dispatch.js")
+        "fresh-probe.js", "factory-dispatch.js", "signal.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -101,7 +101,8 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "drift-gates.js": (6_600, 2_450),
              "paved-paths.js": (18_500, 6_100),
              "fresh-probe.js": (20_000, 6_800),
-             "factory-dispatch.js": (17_300, 6_400)}
+             "factory-dispatch.js": (17_300, 6_400),
+             "signal.js": (5_000, 2_000)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
@@ -212,6 +213,17 @@ class SpeedTest(unittest.TestCase):
         gz = sum(len(_static(n)[1]) for n in LAZY)
         self.assertLessEqual(raw, LAZY_RAW_BUDGET, f"lazy {raw} raw")
         self.assertLessEqual(gz, LAZY_GZIP_BUDGET, f"lazy {gz} gzipped")
+
+    def test_lazy_signal_is_accounted_not_hidden(self):
+        raw = (STATIC / "signal.js").stat().st_size
+        gz = len(_static("signal.js")[1])
+        cap_raw, cap_gz = LAZY_CAPS["signal.js"]
+        self.assertLessEqual(raw, cap_raw, f"signal {raw} raw")
+        self.assertLessEqual(gz, cap_gz, f"signal {gz} gzipped")
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('<script src="/signal.js" defer>', index)
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        self.assertNotIn("signal.js", sw)
 
     def test_every_lazy_file_capped_not_precached_not_deferred(self):
         index = (STATIC / "index.html").read_text(encoding="utf-8")
