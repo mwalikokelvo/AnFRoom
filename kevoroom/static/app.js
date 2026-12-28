@@ -2569,3 +2569,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const b = $("doctor-run");
   if (b) b.addEventListener("click", runDoctor);
 });
+
+// Account sync lazy-loads for signed-in devices or on section open,
+// so cold load never pays for the opt-in crypto client (SPEED.md).
+(() => { let done = false;
+  const load = () => { if (done) return; done = true;
+    const sc = document.createElement("script");
+    sc.src = "/account-sync.js"; document.body.append(sc); };
+  if (localStorage.getItem("as.token")) load();
+  document.getElementById("account-sync")
+    ?.addEventListener("click", load, { once: true });
+})();

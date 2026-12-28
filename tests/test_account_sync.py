@@ -513,6 +513,7 @@ class CrossAppShapeTests(unittest.TestCase):
             "email": EMAIL, "oldAuthProof": auth_proof(key),
             "salt": self.b64u(new_salt), "authProof": auth_proof(new_key),
             "wrappedKey": wrapped, "deviceName": "phone",
+            "expected": srv._expected(EMAIL),
             "records": reencrypted_records(
                 new_key, {"spanish": [dict(rec, vv={dev: 1},
                                            updatedAt=1000,
@@ -612,6 +613,7 @@ class LaneBShapeTests(unittest.TestCase):
             "wrappedKey": json.dumps(
                 {"v": 1, **wrap(new_key, new_wrap_key)}),
             "deviceName": "reset phone",
+            "expected": srv._expected(EMAIL),
             "records": reencrypted_records(new_key, held)})
         self.assertEqual(status, 200, done)
         self.assertEqual(done["recordsReencrypted"], 1)
@@ -676,6 +678,7 @@ class AtomicResetTests(unittest.TestCase):
                 "newAuthProof": auth_proof(self.new_key),
                 "newRecoveryProof": recovery_proof(self.recovery),
                 "wrappedKey": self.wrapped, "deviceName": "reset"}
+        body["expected"] = self.srv._expected(EMAIL)
         if records_marker == "atomic":
             body["records"] = reencrypted_records(self.new_key, self.held)
         elif records_marker is not None:
@@ -720,9 +723,6 @@ class AtomicResetTests(unittest.TestCase):
         dropped = json.loads(json.dumps(good))
         dropped["books"] = dropped["books"][:1]
         cases.append(dropped)                          # record dropped
-        invented = json.loads(json.dumps(good))
-        invented["anf"].append(dict(invented["anf"][0], id="note:new"))
-        cases.append(invented)                         # record invented
         stale_vv = json.loads(json.dumps(good))
         stale_vv["anf"][0]["vv"] = {self.dev: 1}
         cases.append(stale_vv)                         # vv not advanced
@@ -782,6 +782,122 @@ class AtomicResetTests(unittest.TestCase):
         tomb = [r for r in stored["books"] if r["id"] == "book:gone"][0]
         self.assertTrue(tomb["tombstone"])  # tombstone preserved
 
+
+
+class ResetHoldTests(AtomicResetTests):
+    """Review HOLD regressions: same-vv race, recovery-session
+    authority, unsynced edits, password verify without a session."""
+
+    def test_same_vv_winner_after_prepare_blocks_reset(self):
+        before = self.stored()
+        # Prepare-time expected digests, as the client would echo.
+        expected = self.srv._expected(EMAIL)
+        # Concurrent same-vv winner replaces ciphertext, vv unmoved.
+        held_rec = self.held["kevoroom"][0]
+        # merge rule: larger ciphertext wins same-vv; force that side
+        winner = None
+        for i in range(100):
+            cand = encrypt_record(self.key, "kevoroom", "identity",
+                                  MARKER + f"-newer-{i}",
+                                  held_rec["vv"], 900)
+            if cand["ciphertext"] > before["kevoroom"][0]["ciphertext"]:
+                winner = cand; break
+        self.assertIsNotNone(winner)
+        status, out = self.srv.handle(
+            "PUT", "/api/sync/kevoroom",
+            {"Authorization": f"Bearer {self.token}"},
+            {"records": [winner]})
+        self.assertEqual(status, 200, out)
+        canon = winner["ciphertext"].replace("+", "-").replace(
+            "/", "_").rstrip("=")
+        self.assertEqual(self.stored()["kevoroom"][0]["ciphertext"],
+                         canon)
+        # Stale reset (prepared before the winner) must refuse.
+        body = {"email": EMAIL,
+                "recoveryProof": recovery_proof(self.recovery),
+                "newSalt": b64(self.new_salt),
+                "newAuthProof": auth_proof(self.new_key),
+                "newRecoveryProof": recovery_proof(self.recovery),
+                "wrappedKey": self.wrapped, "deviceName": "reset",
+                "expected": expected,
+                "records": reencrypted_records(self.new_key, self.held)}
+        status, out = self.srv.handle("POST", "/api/account/reset",
+                                      {}, body)
+        self.assertEqual(status, 409, out)
+        # Newest ciphertext and old credentials both intact.
+        self.assertEqual(self.stored()["kevoroom"][0]["ciphertext"],
+                         canon)
+        status, _ = self.login(PASSWORD)
+        self.assertEqual(status, 200)
+
+    def test_missing_expected_fails_closed(self):
+        before = self.stored()
+        body = {"email": EMAIL,
+                "recoveryProof": recovery_proof(self.recovery),
+                "newSalt": b64(self.new_salt),
+                "newAuthProof": auth_proof(self.new_key),
+                "newRecoveryProof": recovery_proof(self.recovery),
+                "wrappedKey": self.wrapped, "deviceName": "reset",
+                "records": reencrypted_records(self.new_key, self.held)}
+        status, out = self.srv.handle("POST", "/api/account/reset",
+                                      {}, body)
+        self.assertEqual(status, 409, out)
+        self.assert_unchanged(before)
+
+    def test_unsynced_extra_record_rekeys_in_commit(self):
+        records = reencrypted_records(self.new_key, self.held)
+        extra = encrypt_record(self.new_key, "kevoroom", "rooms",
+                               MARKER, {"dev-reset": 1}, 6000)
+        extra["deviceId"] = "dev-reset"
+        records["kevoroom"].append(extra)
+        status, out = self.commit(records_marker=records)
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["recordsReencrypted"], 6)
+        ids = {r["id"] for r in self.stored()["kevoroom"]}
+        self.assertEqual(ids, {"identity", "rooms"})
+
+    def test_recovery_session_is_read_only(self):
+        status, begin = self.srv.handle("POST", "/api/account/reset",
+                                        {}, {
+            "email": EMAIL,
+            "recoveryProof": recovery_proof(self.recovery),
+            "deviceName": "reset phone"})
+        self.assertEqual(status, 200, begin)
+        auth = {"Authorization": f"Bearer {begin['token']}"}
+        # Reads for staging the reset work.
+        status, out = self.srv.handle("GET", "/api/sync/kevoroom", auth)
+        self.assertEqual(status, 200, out)
+        self.assertIn("expected", out)
+        status, _ = self.srv.handle("GET", "/api/account/export", auth)
+        self.assertEqual(status, 200)
+        # Every write is refused: no new-key PUT ahead of the commit.
+        rec = encrypt_record(self.new_key, "kevoroom", "identity",
+                             MARKER, {"dev-x": 9}, 9000)
+        for method, path, body in (
+                ("PUT", "/api/sync/kevoroom", {"records": [rec]}),
+                ("POST", "/api/account/signout-everywhere", {}),
+                ("DELETE", "/api/account",
+                 {"authProof": auth_proof(self.key)}),
+                ("POST", "/api/account/passkey/register/options", {})):
+            status, out = self.srv.handle(method, path, auth, body)
+            self.assertEqual(status, 401, (method, path, out))
+        # Stored record untouched by the refused PUT.
+        self.assertNotEqual(
+            self.stored()["kevoroom"][0]["ciphertext"],
+            rec["ciphertext"])
+
+    def test_verify_proves_password_without_session(self):
+        status, out = self.srv.handle(
+            "POST", "/api/account/verify", {},
+            {"email": EMAIL, "authProof": auth_proof(self.key)})
+        self.assertEqual(status, 200, out)
+        self.assertNotIn("token", out)
+        wrong = master_key("wrong password", self.salt)
+        status, out = self.srv.handle(
+            "POST", "/api/account/verify", {},
+            {"email": EMAIL, "authProof": auth_proof(wrong)})
+        self.assertEqual(status, 401)
+        self.assertNotIn("token", out)
 
 
 class HttpRoutingTests(unittest.TestCase):

@@ -105,3 +105,11 @@ It now carries its own explicit budget in `tests/test_speed.py`
 budget itself (205,000 / 55,000) was not raised for it. Any future
 deferred script joins that accounting instead of hiding outside
 the shell.
+
+`account-sync.js` (opt-in account sync crypto client, 29,152 raw /
+~8,400 gzipped) is lazy, not deferred: `app.js` loads it only for a
+signed-in device (auto-sync preserved) or when the user opens the
+Account sync section, and it is not service-worker precached, so a
+cold load without an account never pays for it. It carries its own
+explicit budget in `tests/test_speed.py` (`LAZY`, 31,000 / 9,000);
+the shell and deferred caps were not raised for it.

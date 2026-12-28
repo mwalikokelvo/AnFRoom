@@ -30,6 +30,13 @@ RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
             "portable.js", "partner-runs.js")
 DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
+# Lazy opt-in script: account-sync.js is NOT deferred on cold load;
+# app.js loads it only for a signed-in device or when the user opens
+# the section, and it is not SW-precached. It still carries its own
+# explicit budget instead of hiding: measured 29,152 raw / ~8,400
+# gzipped Dec 27. Shell/deferred caps above unchanged.
+LAZY = ("account-sync.js",)
+LAZY_RAW_BUDGET, LAZY_GZIP_BUDGET = 31_000, 9_000
 
 
 class SpeedTest(unittest.TestCase):
@@ -107,6 +114,16 @@ class SpeedTest(unittest.TestCase):
         shell_raw = sum((STATIC / n).stat().st_size for n in SHELL)
         self.assertLessEqual(shell_raw + raw,
                              RAW_BUDGET + DEFERRED_RAW_BUDGET)
+
+    def test_lazy_account_sync_is_accounted_not_hidden(self):
+        raw = sum((STATIC / n).stat().st_size for n in LAZY)
+        gz = sum(len(_static(n)[1]) for n in LAZY)
+        self.assertLessEqual(raw, LAZY_RAW_BUDGET, f"lazy {raw} raw")
+        self.assertLessEqual(gz, LAZY_GZIP_BUDGET, f"lazy {gz} gzipped")
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('<script src="/account-sync.js" defer>', index)
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        self.assertNotIn("account-sync.js", sw)
 
     def test_static_gzip_etag_and_api_stays_no_store(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.r))

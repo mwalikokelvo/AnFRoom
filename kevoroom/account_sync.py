@@ -229,6 +229,39 @@ def _validate_reset_records(value):
     return out
 
 
+def _record_digest(rec):
+    """Canonical digest of one stored encrypted envelope. A reset
+    commit must echo the digest of every envelope it re-encrypted
+    (from prepare / sync download), so a concurrent same-vv winner
+    that replaced the ciphertext after prepare is detected even
+    though its version vector did not move."""
+    canon = {k: rec[k] for k in
+             ("id", "vv", "updatedAt", "tombstone", "iv", "ciphertext")}
+    if rec.get("deviceId"):
+        canon["deviceId"] = rec["deviceId"]
+    return hashlib.sha256(json.dumps(
+        canon, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _validate_expected(value):
+    """{ns: {id: digest}} echoed from prepare/download, or None."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != set(NAMESPACES):
+        raise ValueError("reset expected must cover every namespace")
+    out = {}
+    for ns in NAMESPACES:
+        digests = value[ns]
+        if not isinstance(digests, dict) or len(digests) > 10_000:
+            raise ValueError(f"reset expected for {ns} must be an object")
+        for rid, digest in digests.items():
+            if not _ID.match(rid) or not isinstance(digest, str) \
+                    or not _HEX64.match(digest):
+                raise ValueError("bad reset expected digest")
+        out[ns] = dict(digests)
+    return out
+
+
 def _email(value):
     if not isinstance(value, str):
         raise ValueError("bad email")
@@ -420,7 +453,7 @@ class AccountSync:
               created INTEGER, last_seen INTEGER, revoked INTEGER);
             CREATE TABLE IF NOT EXISTS sessions(
               token_hash TEXT PRIMARY KEY, email TEXT, device_id TEXT,
-              expires INTEGER);
+              expires INTEGER, scope TEXT NOT NULL DEFAULT 'full');
             CREATE TABLE IF NOT EXISTS records(
               email TEXT, ns TEXT, id TEXT, vv TEXT, updated_at INTEGER,
               tombstone INTEGER, iv TEXT, ciphertext TEXT, device_id TEXT,
@@ -432,6 +465,12 @@ class AccountSync:
               id TEXT PRIMARY KEY, email TEXT, kind TEXT,
               challenge TEXT, expires INTEGER);
             """)
+            scols = [r[1] for r in self.db.execute(
+                "PRAGMA table_info(sessions)")]
+            if "scope" not in scols:  # store predates recovery sessions
+                self.db.execute(
+                    "ALTER TABLE sessions ADD COLUMN scope TEXT "
+                    "NOT NULL DEFAULT 'full'")
             cols = [r[1] for r in self.db.execute(
                 "PRAGMA table_info(records)")]
             if "device_id" not in cols:  # store created before interop fix
@@ -459,28 +498,38 @@ class AccountSync:
                        hashlib.sha256).digest()
         return _b64e(mac[:16])
 
-    def _new_session(self, email, device_name):
+    def _new_session(self, email, device_name, scope="full"):
         device_id = "dev-" + secrets.token_hex(8)
         token = secrets.token_urlsafe(32)
         now = int(self._now())
         self.db.execute("INSERT INTO devices VALUES(?,?,?,?,?,0)",
                         (device_id, email, device_name, now, now))
-        self.db.execute("INSERT INTO sessions VALUES(?,?,?,?)",
-                        (hashlib.sha256(token.encode()).hexdigest(),
-                         email, device_id, now + SESSION_TTL))
+        self.db.execute(
+            "INSERT INTO sessions(token_hash,email,device_id,expires,"
+            "scope) VALUES(?,?,?,?,?)",
+            (hashlib.sha256(token.encode()).hexdigest(),
+             email, device_id, now + SESSION_TTL, scope))
         return token, device_id
 
-    def _auth(self, headers):
+    def _auth(self, headers, write=False):
         auth = headers.get("authorization", "")
         if not auth.startswith("Bearer ") or not auth[7:].strip():
             raise PermissionError("sign-in required")
         token_hash = hashlib.sha256(auth[7:].strip().encode()).hexdigest()
         row = self.db.execute(
-            "SELECT s.email, s.device_id, s.expires, d.revoked "
+            "SELECT s.email, s.device_id, s.expires, s.scope, d.revoked "
             "FROM sessions s JOIN devices d ON d.id = s.device_id "
             "WHERE s.token_hash = ?", (token_hash,)).fetchone()
         if not row or row["revoked"] or row["expires"] < self._now():
             raise PermissionError("session invalid, revoked, or expired")
+        if write and row["scope"] != "full":
+            # A recovery-proof session exists only to download and
+            # stage a reset. It must never write records (an older
+            # client PUTting new-key ciphertext before the atomic
+            # commit would strand the account) or change the account.
+            raise PermissionError(
+                "recovery session is read-only; finish the reset "
+                "to sign in")
         with self.db:
             self.db.execute("UPDATE devices SET last_seen = ? WHERE id = ?",
                             (int(self._now()), row["device_id"]))
@@ -543,6 +592,23 @@ class AccountSync:
         return 200, {"token": token, "deviceId": device_id,
                      "wrappedKey": json.loads(row["wrapped_key"])}
 
+    def _expected(self, email):
+        return {ns: {r["id"]: _record_digest(r)
+                     for r in self._records(email, ns)}
+                for ns in NAMESPACES}
+
+    def _verify(self, body):
+        """Password proof check with no session issued: unlock on a
+        device that signed in by passkey must prove the password is
+        right before trusting the derived key, even with no local
+        record to test-decrypt."""
+        email = _email(body.get("email"))
+        proof = _proof(body.get("authProof"))
+        row = self._account(email)
+        if not self._proof_ok(proof, row, "proof_hash"):
+            return 401, {"error": "email or password not recognised"}
+        return 200, {"verified": True}
+
     def _reset_prepare(self, body):
         """Recovery proof -> old salt/wrapped key + every namespace's
         ciphertext, changing nothing. The client decrypts with the old
@@ -556,7 +622,8 @@ class AccountSync:
         return 200, {"salt": row["salt"],
                      "wrappedKey": json.loads(row["wrapped_key"]),
                      "records": {ns: self._records(email, ns)
-                                 for ns in NAMESPACES}}
+                                 for ns in NAMESPACES},
+                     "expected": self._expected(email)}
 
     def _reset_begin(self, body):
         """POST /api/account/reset {email} -> {salt, wrappedKey}. The
@@ -576,18 +643,24 @@ class AccountSync:
                                     "ciphertext": _b64e(fake + fake[:16])}}
 
     def _commit_reset(self, email, salt, proof, wrapped, recovery_hash,
-                      device_name, records=None, expected_salt=None):
+                      device_name, records=None, expected_salt=None,
+                      expected=None):
         """Swap credentials AND re-encrypted records in ONE transaction.
 
         The reset commit carries the records for every namespace,
         re-encrypted under the new master key, so a crash or failure
         anywhere mid-commit rolls everything back: old credentials and
         old-key records stay intact together, never a mix. The record
-        set must match the stored set exactly (same ids per namespace,
-        same tombstones, version vector advanced by exactly one writer
-        increment) or nothing changes and the client retries from a
-        fresh prepare — a concurrent edit can never be silently
-        dropped or stranded under the old key. A commit without
+        set must cover the stored set (every stored id present, same
+        tombstones, version vector advanced by exactly one writer
+        increment, and `expected` echoing the digest of every stored
+        envelope the client re-encrypted) or nothing changes and the
+        client retries from a fresh prepare — a concurrent edit,
+        including a same-vv winner that replaced ciphertext without
+        moving the vector, can never be silently dropped or stranded
+        under the old key. Extra ids are the client's unsynced local
+        edits, re-encrypted in the same commit instead of dropped.
+        A commit without
         records (older client shape) is accepted only when the account
         holds no records at all; otherwise it fails closed.
         recovery_hash=None keeps the stored one."""
@@ -610,16 +683,27 @@ class AccountSync:
                     "this reset did not include the re-encrypted "
                     "records, so nothing was changed; update the app "
                     "and retry the reset"}
+            if records is not None and held:
+                if expected is None or any(
+                        set(expected[ns]) != set(existing[ns])
+                        or any(expected[ns][rid] != _record_digest(old)
+                               for rid, old in existing[ns].items())
+                        for ns in NAMESPACES):
+                    self.db.rollback()
+                    return 409, {"error":
+                        "synced records changed during the reset, "
+                        "so nothing was changed; update the app "
+                        "and retry the reset"}
             if records is not None:
                 for ns in NAMESPACES:
                     incoming = {r["id"]: r for r in records[ns]}
-                    if set(incoming) != set(existing[ns]):
+                    if not set(existing[ns]) <= set(incoming):
                         self.db.rollback()
                         return 409, {"error":
                             "synced records changed during the reset, "
                             "so nothing was changed; retry the reset"}
-                    for rid, rec in incoming.items():
-                        old = existing[ns][rid]
+                    for rid, old in existing[ns].items():
+                        rec = incoming[rid]
                         if (rec["tombstone"] != old["tombstone"]
                                 or rec["updatedAt"] < old["updatedAt"]
                                 or not _one_vv_increment(old["vv"],
@@ -666,7 +750,9 @@ class AccountSync:
             self.db.rollback()
             raise
         return 200, {"token": token, "deviceId": device_id,
-                     "recordsReencrypted": held}
+                     "recordsReencrypted":
+                         sum(len(v) for v in records.values())
+                         if records is not None else 0}
 
     def _reset(self, body):
         if set(body) <= {"email"}:
@@ -700,15 +786,18 @@ class AccountSync:
             _scrypt_hash(new_recovery),
             _device_name(body.get("deviceName")),
             records=_validate_reset_records(body.get("records")),
-            expected_salt=row["salt"])
+            expected_salt=row["salt"],
+            expected=_validate_expected(body.get("expected")))
 
     def _reset_recovery_begin(self, body):
         """Lane B first reset call {email, recoveryProof, deviceName}:
         proof of the recovery key earns a session plus the old
         salt/wrappedKey, so the client can download and re-encrypt
-        every namespace before committing new credentials. A recovery
-        holder could already reset the password outright, so the
-        session grants nothing beyond that. Wrong proof or unknown
+        every namespace before committing new credentials. The
+        session is read-only (scope=recovery): downloads and export
+        work, record writes and account changes are refused, so no
+        client can PUT new-key ciphertext ahead of the atomic
+        commit. Wrong proof or unknown
         email: one generic 401, no session, no enumeration."""
         email = _email(body.get("email"))
         recovery = _proof(body.get("recoveryProof"), "recoveryProof")
@@ -717,10 +806,12 @@ class AccountSync:
             return 401, {"error": "email or recovery key not recognised"}
         with self.db:
             token, device_id = self._new_session(
-                email, _device_name(body.get("deviceName")))
+                email, _device_name(body.get("deviceName")),
+                scope="recovery")
         return 200, {"token": token, "deviceId": device_id,
                      "salt": row["salt"],
-                     "wrappedKey": json.loads(row["wrapped_key"])}
+                     "wrappedKey": json.loads(row["wrapped_key"]),
+                     "expected": self._expected(email)}
 
     def _reset_recovery_commit(self, body):
         """Lane B second reset call {email, recoveryProof, salt,
@@ -740,7 +831,8 @@ class AccountSync:
             email, _canon(body["salt"], 64), new_proof, wrapped,
             _scrypt_hash(recovery), _device_name(body.get("deviceName")),
             records=_validate_reset_records(body.get("records")),
-            expected_salt=row["salt"])
+            expected_salt=row["salt"],
+            expected=_validate_expected(body.get("expected")))
 
     def _reset_with_old_proof(self, body):
         """Recovery unwrap yields the old master key, hence the old
@@ -767,7 +859,8 @@ class AccountSync:
             _scrypt_hash(recovery) if recovery else None,
             _device_name(body.get("deviceName")),
             records=_validate_reset_records(body.get("records")),
-            expected_salt=row["salt"])
+            expected_salt=row["salt"],
+            expected=_validate_expected(body.get("expected")))
 
     def _devices(self, headers):
         email, current = self._auth(headers)
@@ -780,7 +873,7 @@ class AccountSync:
              "current": r["id"] == current} for r in rows]}
 
     def _revoke(self, headers, device_id):
-        email, _ = self._auth(headers)
+        email, _ = self._auth(headers, write=True)
         with self.db:
             cur = self.db.execute(
                 "UPDATE devices SET revoked=1 WHERE id=? AND email=?",
@@ -793,7 +886,7 @@ class AccountSync:
         return 200, {"revoked": device_id}
 
     def _signout_everywhere(self, headers):
-        email, _ = self._auth(headers)
+        email, _ = self._auth(headers, write=True)
         with self.db:
             self.db.execute("DELETE FROM sessions WHERE email = ?", (email,))
             self.db.execute(
@@ -815,7 +908,7 @@ class AccountSync:
                              "password or recovery key"}
 
     def _delete(self, headers, body):
-        email, _ = self._auth(headers)
+        email, _ = self._auth(headers, write=True)
         proof = _proof(body.get("authProof"))
         row = self._account(email)
         if not _scrypt_ok(proof, row["proof_hash"]):
@@ -848,10 +941,12 @@ class AccountSync:
 
     def _sync_get(self, headers, ns):
         email, _ = self._auth(headers)
-        return 200, {"records": self._records(email, ns)}
+        return 200, {"records": self._records(email, ns),
+                     "expected": {r["id"]: _record_digest(r)
+                                  for r in self._records(email, ns)}}
 
     def _sync_put(self, headers, ns, body):
-        email, _ = self._auth(headers)
+        email, _ = self._auth(headers, write=True)
         incoming = body.get("records")
         if not isinstance(incoming, list) \
                 or len(incoming) > MAX_RECORDS_PER_PUT:
@@ -929,7 +1024,7 @@ class AccountSync:
         return raw
 
     def _passkey_register_options(self, headers):
-        email, _ = self._auth(headers)
+        email, _ = self._auth(headers, write=True)
         cid, challenge = self._challenge(email, "register")
         existing = [r["cred_id"] for r in self.db.execute(
             "SELECT cred_id FROM passkeys WHERE email = ?", (email,))]
@@ -948,7 +1043,7 @@ class AccountSync:
                      "attestation": "none"}
 
     def _passkey_register_verify(self, headers, body):
-        email, _ = self._auth(headers)
+        email, _ = self._auth(headers, write=True)
         resp = (body.get("credential") or {}).get("response") or body
         challenge = self._take_challenge(
             str(body.get("challengeId", "")), email, "register")
@@ -1053,6 +1148,8 @@ class AccountSync:
             return self._salt(body)
         if path == "/api/account/login" and method == "POST":
             return self._login(body)
+        if path == "/api/account/verify" and method == "POST":
+            return self._verify(body)
         if path == "/api/account/reset/prepare" and method == "POST":
             return self._reset_prepare(body)
         if path == "/api/account/reset" and method == "POST":

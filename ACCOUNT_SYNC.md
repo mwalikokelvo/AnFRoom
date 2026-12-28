@@ -58,6 +58,9 @@ http only for localhost); cross-origin app origins must be in
   for unknown emails).
 - `POST /api/account/login` `{email, authProof, deviceName}` ->
   `{token, deviceId, wrappedKey}`.
+- `POST /api/account/verify` `{email, authProof}` -> `{verified}`
+  (401 generic on wrong proof; no session issued — passkey sign-in
+  unlock proves the password before trusting the derived key).
 - Password reset, three client shapes, one endpoint
   `POST /api/account/reset`. Every shape first obtains the old
   salt/wrapped key (and the records, via prepare or a recovery-proof
@@ -72,21 +75,31 @@ http only for localhost); cross-origin app origins must be in
     still returns `{salt, wrappedKey}` with fakes for unknown
     emails, for older clients.)
   - AnF/Books: `{email, recoveryProof, deviceName}` ->
-    `{token, deviceId, salt, wrappedKey}` (wrong proof or unknown
-    email: generic 401, no session), client downloads and
+    `{token, deviceId, salt, wrappedKey, expected}` (wrong proof or
+    unknown email: generic 401, no session), client downloads and
     re-encrypts every namespace, then `{email, recoveryProof, salt,
-    authProof, wrappedKey, records, deviceName}` commits.
+    authProof, wrappedKey, records, expected, deviceName}` commits.
+    The recovery session is read-only: sync downloads and export
+    work, record writes and account changes are refused, so no
+    client can PUT new-key ciphertext ahead of the atomic commit.
   - KevoRoom: `POST /api/account/reset/prepare`
-    `{email, recoveryProof}` -> `{salt, wrappedKey, records}` (all
-    namespaces, nothing changed), then reset with
+    `{email, recoveryProof}` -> `{salt, wrappedKey, records,
+    expected}` (all namespaces, nothing changed), then reset with
     `{email, recoveryProof, newSalt, newAuthProof, newRecoveryProof,
-    wrappedKey, records, deviceName}` commits.
+    wrappedKey, records, expected, deviceName}` commits. Spanish
+    prepare likewise returns `expected`; sync downloads return the
+    per-namespace digest map too.
   Atomicity: the commit is one server transaction. The record set
-  must match the stored set exactly (same ids per namespace, same
+  must cover the stored set (every stored id present, same
   tombstones, each version vector advanced by exactly one writer
-  increment, `updatedAt` not older) or the commit is refused (409,
-  nothing changed) and the client retries from a fresh prepare — a
-  concurrent edit is never silently dropped or stranded. A commit
+  increment, `updatedAt` not older) and `expected` must echo the
+  SHA-256 digest of every stored envelope the client re-encrypted,
+  or the commit is refused (409, nothing changed) and the client
+  retries from a fresh prepare — a concurrent edit, including a
+  same-vv winner that replaced ciphertext without moving the
+  vector, is never silently dropped or stranded. Extra record ids
+  are the client's unsynced local edits, re-encrypted in the same
+  commit instead of dropped. A commit
   without `records` (older client shape) is accepted only when the
   account holds no records; otherwise it fails closed (409). The
   commit returns `{token, deviceId, recordsReencrypted}` and revokes
