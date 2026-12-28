@@ -6,6 +6,7 @@ stored. Restore verifies authenticity; a wrong passphrase or tampered
 file fails closed. No upload automation lives here.
 """
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -66,11 +67,10 @@ def encrypt_backup(source, destination, passphrase):
     return dst
 
 
-def decrypt_backup(source, destination, passphrase):
-    src, dst = Path(source), Path(destination)
-    if dst.exists() or dst.is_symlink():
-        raise ValueError("destination already exists; refusing overwrite")
-    data = _read_capped(src)
+def _decrypt_bytes(data, passphrase):
+    """(header, plaintext) or ValueError. Shared by restore and verify so
+    both authenticate exactly the same way."""
+
     if not data.startswith(MAGIC):
         raise ValueError("not an encrypted backup")
     line, sep, ct = data[len(MAGIC):].partition(b"\n")
@@ -91,5 +91,36 @@ def decrypt_backup(source, destination, passphrase):
         plain = ChaCha20Poly1305(_key(passphrase, salt)).decrypt(nonce, ct, head)
     except InvalidTag as exc:
         raise ValueError("wrong passphrase or damaged backup") from exc
+    return header, plain
+
+
+def decrypt_backup(source, destination, passphrase):
+    src, dst = Path(source), Path(destination)
+    if dst.exists() or dst.is_symlink():
+        raise ValueError("destination already exists; refusing overwrite")
+    _header, plain = _decrypt_bytes(_read_capped(src), passphrase)
     _write_new_private(dst, plain)
     return dst
+
+
+def verify_backup(source, passphrase):
+    """Receipt that an encrypted backup decrypts with this passphrase,
+    without writing any plaintext anywhere. The plaintext fingerprint lets
+    the owner match it against a manifest root later; the container
+    fingerprint identifies this exact file. Neither proves a copy exists
+    anywhere else."""
+    data = _read_capped(Path(source))
+    header, plain = _decrypt_bytes(data, passphrase)
+    name = header.get("name")
+    return {
+        "ok": True,
+        "name": name if isinstance(name, str) else "",
+        "containerBytes": len(data),
+        "containerSha256": hashlib.sha256(data).hexdigest(),
+        "plaintextBytes": len(plain),
+        "plaintextSha256": hashlib.sha256(plain).hexdigest(),
+        "plaintextWritten": False,
+        "label": "Decryption authenticated in memory; no plaintext was "
+                 "written. This proves this file and passphrase, not that "
+                 "any other copy exists.",
+    }
