@@ -1606,6 +1606,36 @@ class Room:
         from .tip_ledger import receipt
         with self.lock: return receipt(self, actor)
 
+
+    # -- tip ledger + free entitlements (tip_ledger.py) -------------------
+    def tip_snapshot(self, actor):
+        from .tip_ledger import snapshot
+        with self.lock: return snapshot(self, actor)
+    def tip_add(self, actor, amount_cents, supporter="", currency="USD", source="manual", external_ref="", note="", thanks_opt_in=False, occurred=""):
+        from .tip_ledger import tip_add
+        with self.lock: return tip_add(self, actor, amount_cents, supporter, currency, source, external_ref, note, thanks_opt_in, occurred)
+    def tip_import_csv(self, actor, csv):
+        from .tip_ledger import import_csv
+        with self.lock: return import_csv(self, actor, csv)
+    def tip_thanks(self, actor):
+        from .tip_ledger import thanks
+        with self.lock: return thanks(self, actor)
+    def tip_features(self, actor):
+        from .tip_ledger import features
+        with self.lock: return features(self, actor)
+    def tip_entitlement_create(self, actor, name, label="", access="free", requires_tip=False, price_cents=0):
+        from .tip_ledger import entitlement_create
+        with self.lock: return entitlement_create(self, actor, name, label, access, requires_tip, price_cents)
+    def tip_check_access(self, actor, feature, has_tipped=False):
+        from .tip_ledger import check_access
+        with self.lock: return check_access(self, actor, feature, has_tipped)
+    def tip_export_csv(self, actor):
+        from .tip_ledger import export_csv
+        with self.lock: return export_csv(self, actor)
+    def tip_receipt(self, actor):
+        from .tip_ledger import receipt
+        with self.lock: return receipt(self, actor)
+
     def lesson_check_add(self, actor, bot, lesson, source="none",
                          retrieval_drill=False, yesterday_recall=False,
                          note="", now=None):
