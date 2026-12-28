@@ -241,6 +241,15 @@ def _criteria_state(job, verdicts):
             [c for c in criteria if c not in met])
 
 
+def _self_improve_state(room):
+    from .self_improve import _enabled
+    on = _enabled(room)
+    return {"enabled": on, "default": "on",
+            "label": ("self-improvement ON by default; owner may "
+                      "pause in the panel" if on else
+                      "self-improvement PAUSED by the owner")}
+
+
 def _summary(room, job):
     required = json.loads(job["required_lenses"])
     current = _verdicts(room, job["task_id"], job["round"]) \
@@ -293,6 +302,7 @@ def _summary(room, job):
              for v in current for f in _finding_dicts(v)],
             key=lambda x: -x["severity"]),
         "take_it_far": _take_it_far(room, job),
+        "self_improve": _self_improve_state(room),
         "builder_identity": builder_identity,
         "sensitivity": sensitivity, "pr_ref": job.get("pr_ref"),
         "diversity": council.diversity(builder_identity, seats),
@@ -341,6 +351,8 @@ def factory_start(room, actor, task_id, surfaces, assumptions=None,
     Prompt Pyramid gate is not made stricter for every existing
     task and registry entry (FACTORY.md)."""
     _ensure(room)
+    from .self_improve import _ensure as _si_ensure
+    _si_ensure(room)  # self-improvement granted ON in the buildup
     task, _ = _context(room, actor, task_id)
     if task["owner_id"] != actor["id"]:
         raise PermissionError("only the claim owner (builder) starts "
@@ -883,6 +895,7 @@ def factory_board(room, actor):
         board.setdefault(job["state"], []).append(item)
     from .factory_brain import review_pressure
     return {"jobs_by_state": board, "max_reworks": MAX_REWORKS,
+            "self_improve": _self_improve_state(room),
             "review": review_pressure(room)}
 
 
