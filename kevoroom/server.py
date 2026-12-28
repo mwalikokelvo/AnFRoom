@@ -18,6 +18,7 @@ STATIC_FILES = {
     "/twins.js": ("twins.js", "text/javascript; charset=utf-8"),
     "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
+    "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -178,7 +179,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "file_intake_commit", "file_intake_cancel", "file_intake_list",
          "file_intake_get", "file_intake_delete",
          "file_intake_download", "file_intake_page",
-         "toolbox_catalog", "toolbox_run"]
+         "toolbox_catalog", "toolbox_run",
+         "security_scan", "security_panel"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -310,6 +312,8 @@ def _dispatch(room, token, method, args):
         "file_intake_page": lambda: __import__("kevoroom.intake", fromlist=["cbz_page"]).cbz_page(room, actor, args["file_id"], args.get("page", 0), args.get("offset", 0), args.get("limit", 262144)),
         "toolbox_catalog": lambda: __import__("kevoroom.toolbox", fromlist=["catalog"]).catalog(),
         "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
+        "security_scan": lambda: __import__("kevoroom.security_desk", fromlist=["scan_for_actor"]).scan_for_actor(actor, args.get("path", "")),
+        "security_panel": lambda: __import__("kevoroom.security_desk", fromlist=["panel_snapshot"]).panel_snapshot(),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private"), args.get("budget")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
