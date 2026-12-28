@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.ValueCallback;
+import android.webkit.JavascriptInterface;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -355,6 +356,43 @@ public class MainActivity extends Activity {
                         .equals(origin);
             }
         });
+        // In-app downloads (Dec 28 rule): blob exports and the
+        // downloaded update never leave for a browser. The shell is
+        // pinned to the room origin above, so this bridge is only
+        // reachable by the room's own pages.
+        // Bridge only for the on-device room: a remote HTTPS room
+        // must never reach the installer or Downloads writer.
+        final boolean localRoom = isBoundLocalUrl(url);
+        if (localRoom) {
+            web.addJavascriptInterface(new DownloadBridge(),
+                    "KevoRoomNative");
+        }
+        web.setDownloadListener((url, userAgent, disposition, mime,
+                                 length) -> {
+            String name = "kevoroom-download";
+            if (disposition != null) {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("filename=\"?([^\";]+)\"?")
+                        .matcher(disposition);
+                if (m.find()) name = m.group(1);
+            }
+            if (localRoom && url != null && url.startsWith("blob:")) {
+                String safeName = name.replaceAll(
+                        "[^A-Za-z0-9._+ -]", "_");
+                web.evaluateJavascript(
+                    "fetch('" + url + "').then(r=>r.blob()).then(b=>{"
+                    + "const fr=new FileReader();"
+                    + "fr.onload=()=>KevoRoomNative.saveBase64('"
+                    + safeName + "',fr.result);"
+                    + "fr.readAsDataURL(b);})"
+                    + ".catch(e=>KevoRoomNative.saveFailed(String(e)))",
+                    null);
+            } else {
+                Toast.makeText(this,
+                    "Download stayed in the app; use Save a copy.",
+                    Toast.LENGTH_LONG).show();
+            }
+        });
         root.addView(web, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
@@ -451,6 +489,96 @@ public class MainActivity extends Activity {
             web.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    /** Bridge for in-app downloads: save blob exports to Downloads,
+     *  and hand a verified downloaded APK to the OS installer.
+     *  Names are basenames only; install never happens silently —
+     *  Android always shows its confirmation prompt. */
+    public class DownloadBridge {
+        @JavascriptInterface
+        public void saveFailed(String message) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Save failed: " + message, Toast.LENGTH_LONG).show());
+        }
+
+        @JavascriptInterface
+        public void saveBase64(String name, String dataUrl) {
+            try {
+                String safe = new java.io.File(name == null
+                        ? "kevoroom-download" : name).getName()
+                        .replaceAll("[^A-Za-z0-9._+-]", "_");
+                int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+                if (comma < 0 || dataUrl.length() > 36_000_000) {
+                    throw new IllegalArgumentException(
+                            "file too large to save this way");
+                }
+                byte[] bytes = Base64.decode(
+                        dataUrl.substring(comma + 1), Base64.DEFAULT);
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues values =
+                            new android.content.ContentValues();
+                    values.put(android.provider.MediaStore.Downloads
+                            .DISPLAY_NAME, safe);
+                    Uri uri = getContentResolver().insert(
+                            android.provider.MediaStore.Downloads
+                                    .EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) throw new IOException("no Downloads");
+                    try (java.io.OutputStream out =
+                                 getContentResolver()
+                                         .openOutputStream(uri)) {
+                        out.write(bytes);
+                    }
+                } else {
+                    java.io.File dir = getExternalFilesDir(
+                            android.os.Environment.DIRECTORY_DOWNLOADS);
+                    try (java.io.FileOutputStream out =
+                                 new java.io.FileOutputStream(
+                                         new java.io.File(dir, safe))) {
+                        out.write(bytes);
+                    }
+                }
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "Saved " + safe + " to Downloads",
+                        Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                saveFailed(String.valueOf(e.getMessage()));
+            }
+        }
+
+        @JavascriptInterface
+        public String installUpdate(String name) {
+            if (name == null || !name.matches(
+                    "[A-Za-z0-9][A-Za-z0-9._+-]{0,119}\\.apk")
+                    || name.contains("..")) {
+                return "That update file cannot be installed.";
+            }
+            java.io.File file = new java.io.File(
+                    new java.io.File(getFilesDir(), "downloads"), name);
+            if (!file.isFile()) {
+                return "Downloaded update not found; download it again.";
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 26
+                    && !getPackageManager().canRequestPackageInstalls()) {
+                Intent settings = new Intent(
+                        android.provider.Settings
+                                .ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                runOnUiThread(() -> startActivity(settings));
+                return "Android needs your permission to install "
+                        + "updates from Kevo Room. Allow it, come back, "
+                        + "and tap Install update again.";
+            }
+            Uri uri = Uri.parse("content://app.kevoroom.downloads/"
+                    + Uri.encode(name));
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri,
+                    "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_ACTIVITY_NEW_TASK);
+            runOnUiThread(() -> startActivity(install));
+            return "";
         }
     }
 }

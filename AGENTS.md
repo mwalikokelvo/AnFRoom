@@ -48,3 +48,12 @@ Every PR fills the Prompt Pyramid checklist in the PR template.
   spine / filesystem) in the same breath; never declare work missing from
   one unchecked location; diverged duplicates are unified, never written
   in parallel; agents audit their own claims.
+
+- Download UX (user, Dec 28, 2026, permanent): one click and the
+  download starts in-app; never reroute the user to HuggingFace or
+  another site to get a model/voice/pack/map/update. Source may be
+  a CDN under the hood; user stays in app with progress,
+  pause/resume, cancel, retry, SHA-256 verify, size warning,
+  licence, and an honest OS activate label. Shared core:
+  `kevoroom/downloads.py`; audit in `DOWNLOAD_UX.md`. Manual/OS
+  steps are labelled manual in the UI, never dressed as in-app.

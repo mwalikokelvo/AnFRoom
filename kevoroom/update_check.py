@@ -16,9 +16,11 @@ release lookup itself.
 
 Self-update is deliberately not implemented: replacing and
 restarting a running Python server from inside itself is unsafe
-(half-written code, lost room state, no rollback). The popup opens
-the release asset/page on the user's tap; updating the server and
-reloading the PWA stay manual, explicit steps.
+(half-written code, lost room state, no rollback). One tap in the
+popup downloads the update inside the app (see downloads.py:
+progress, pause/resume, cancel, SHA-256 verify); the user is never
+rerouted to a release page or browser. Activating stays an honest,
+labelled OS step (installer prompt / unzip + restart / reload).
 """
 import json, os, re, threading, time, urllib.error, urllib.request
 
@@ -103,10 +105,31 @@ def _pick_assets(assets):
                 (".sha256", ".sha512", ".sig", ".asc")) or \
                 "checksum" in low or "sha256sums" in low:
             continue
-        out.append({"name": name, "url": url,
+        digest = asset.get("digest")
+        sha = digest[7:].lower() if isinstance(digest, str) and \
+            re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest) else None
+        out.append({"name": name, "url": url, "sha256": sha,
                     "size": size if isinstance(size, int)
                     and size >= 0 else None})
     return out
+
+
+def _checksums_url(assets):
+    """Pinned SHA256SUMS asset URL, so the in-app download can verify
+    against the published checksum instead of trusting the bytes."""
+    if not isinstance(assets, list):
+        return None
+    for asset in assets[:50]:
+        if not isinstance(asset, dict):
+            continue
+        name = _clean_text(asset.get("name"), 120).lower()
+        if "sha256" in name and name.endswith((".txt", ".sha256")):
+            url = _safe_url(asset.get("browser_download_url"),
+                            "https://github.com/mwalikokelvo/KevoRoom/"
+                            "releases/download/")
+            if url:
+                return url
+    return None
 
 
 def _source_asset(tag, latest):
@@ -115,6 +138,7 @@ def _source_asset(tag, latest):
     if not re.fullmatch(r"[0-9A-Za-z._+-]{1,64}", tag or ""):
         return None
     return {"name": "KevoRoom-" + latest + "-source.zip", "size": None,
+            "sha256": None,
             "url": "https://github.com/mwalikokelvo/KevoRoom/archive/"
                    "refs/tags/" + tag + ".zip"}
 
@@ -152,6 +176,11 @@ def release_info(payload, current=CURRENT_VERSION):
         "assets": _pick_assets(payload.get("assets")) or
             ([_source_asset(tag.strip(), latest)]
              if _source_asset(tag.strip(), latest) else []),
+        "checksums_url": _checksums_url(payload.get("assets")),
+        # No licence file is published in the repo; say so plainly
+        # instead of inventing one. Free and ad-free, nothing locked.
+        "licence": "Free and ad-free; no licence file is published "
+                   "with this release yet.",
     }
 
 
@@ -204,10 +233,10 @@ class UpdateChecker:
         self._cached_at = None
         self._cached = None
 
-    def check(self, now=None):
+    def check(self, now=None, force=False):
         now = time.time() if now is None else now
         with self._lock:
-            if self._cached is not None:
+            if self._cached is not None and not force:
                 ttl = FAILURE_CACHE_SECONDS if \
                     self._cached.get("status") == "unavailable" \
                     else CACHE_SECONDS
@@ -250,10 +279,13 @@ class UpdateChecker:
                              "html_url": RELEASE_PAGE + "/tag/" + tag,
                              "assets": []}, self.current)
                         if info.get("available"):
-                            # Assets unknown without the API: send the
-                            # owner to the release page to pick their
-                            # platform build, not a guessed download.
-                            info["asset"], info["assets"] = None, []
+                            # Assets unknown without the API: never
+                            # reroute to the release page and never
+                            # guess a platform build. The pinned
+                            # source zip is known from the tag alone
+                            # and downloads in-app; the dialog labels
+                            # it and offers a re-check for app builds.
+                            info["rate_limited"] = True
                         return info
                 return unavailable(
                     "rate_limited" if status in (403, 429)
