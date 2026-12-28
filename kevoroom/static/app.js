@@ -535,6 +535,7 @@ async function load(quiet = false) {
     await loadDesk(gen);
     await loadTracker(gen);
     await globalThis.loadTwins?.();
+    await globalThis.loadTips?.();
     await loadPill(gen);
     await loadReplay(gen);
     await loadCatalogue(gen);

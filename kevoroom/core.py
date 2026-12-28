@@ -1535,6 +1535,35 @@ class Room:
         from .open_twins import database_view
         with self.lock: return database_view(self, actor, page, filter_prop, filter_value, sort_prop, group_prop)
 
+    # -- tip ledger + free entitlements (tip_ledger.py) -------------------
+    def tip_snapshot(self, actor):
+        from .tip_ledger import snapshot
+        with self.lock: return snapshot(self, actor)
+    def tip_add(self, actor, amount_cents, supporter="", currency="USD", source="manual", external_ref="", note="", thanks_opt_in=False, occurred=""):
+        from .tip_ledger import tip_add
+        with self.lock: return tip_add(self, actor, amount_cents, supporter, currency, source, external_ref, note, thanks_opt_in, occurred)
+    def tip_import_csv(self, actor, csv):
+        from .tip_ledger import import_csv
+        with self.lock: return import_csv(self, actor, csv)
+    def tip_thanks(self, actor):
+        from .tip_ledger import thanks
+        with self.lock: return thanks(self, actor)
+    def tip_features(self, actor):
+        from .tip_ledger import features
+        with self.lock: return features(self, actor)
+    def tip_entitlement_create(self, actor, name, label="", access="free", requires_tip=False, price_cents=0):
+        from .tip_ledger import entitlement_create
+        with self.lock: return entitlement_create(self, actor, name, label, access, requires_tip, price_cents)
+    def tip_check_access(self, actor, feature, has_tipped=False):
+        from .tip_ledger import check_access
+        with self.lock: return check_access(self, actor, feature, has_tipped)
+    def tip_export_csv(self, actor):
+        from .tip_ledger import export_csv
+        with self.lock: return export_csv(self, actor)
+    def tip_receipt(self, actor):
+        from .tip_ledger import receipt
+        with self.lock: return receipt(self, actor)
+
     def lesson_check_add(self, actor, bot, lesson, source="none",
                          retrieval_drill=False, yesterday_recall=False,
                          note="", now=None):
@@ -1933,6 +1962,7 @@ class Room:
         from .registry import _ensure as _ensure_registry; _ensure_registry(self)
         from .ack_tracker import _ensure as _ensure_ack; _ensure_ack(self)
         from .open_twins import _ensure as _ensure_twins; _ensure_twins(self)
+        from .tip_ledger import _ensure as _ensure_tips; _ensure_tips(self)
         out = {}
         for table in ("rooms", "members", "messages", "tasks", "decisions", "audit", "adapters",
                       "devices", "room_key_wraps",
@@ -1952,7 +1982,8 @@ class Room:
                       "capabilities", "correction_rules",
                       "twin_contacts", "twin_deals", "twin_accounts",
                       "twin_entries", "twin_issues", "twin_flows",
-                      "twin_flow_runs", "twin_dictation", "twin_blocks"):
+                      "twin_flow_runs", "twin_dictation", "twin_blocks",
+                      "tip_records", "tip_features"):
             out[table] = [dict(r) for r in self.db.execute(f"SELECT * FROM {table}")]
         out["agents"] = [dict(r) for r in self.db.execute(
             "SELECT id,name,role,kind,capabilities,paused,revoked,last_heartbeat,created FROM agents")]
