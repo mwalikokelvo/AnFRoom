@@ -17,7 +17,7 @@ class ReplayTransactionTest(unittest.TestCase):
         room = SimpleNamespace(db=db, lock=base_lock)
         db.executescript("""
             CREATE TABLE sentinel(value TEXT);
-            CREATE TABLE agents(name TEXT, paused INTEGER, revoked INTEGER,
+            CREATE TABLE agents(id TEXT, name TEXT, paused INTEGER, revoked INTEGER,
                                 last_heartbeat INTEGER, role TEXT);
             CREATE TABLE rooms(id TEXT, visibility TEXT, e2ee INTEGER);
             CREATE TABLE tasks(id TEXT, title TEXT, status TEXT,
