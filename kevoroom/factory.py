@@ -211,6 +211,8 @@ def _summary(room, job):
                        if job.get("head_start") else None),
         "harness": (json.loads(job["harness"])
                     if job.get("harness") else "undeclared"),
+        "budget": (json.loads(job["budget"])
+                   if job.get("budget") else "undeclared"),
         "deciders": {"review_lenses": required,
                      "needs_human": "owner",
                      "merge": "independent reviewer, green CI, owner",
@@ -234,7 +236,7 @@ def _context(room, actor, task_id, write=True):
 def factory_start(room, actor, task_id, surfaces, assumptions=None,
                   acceptance_criteria=None, risk="normal",
                   harness=None, identity=None,
-                  sensitivity="private"):
+                  sensitivity="private", budget=None):
     """Attach the round machine to a gated, claimed task.
 
     Assumptions and criteria are factory-only on purpose: the
@@ -271,8 +273,9 @@ def factory_start(room, actor, task_id, surfaces, assumptions=None,
                        (task_id,)).fetchone():
         raise ValueError("factory job already exists for this task")
     from .factory_brain import (head_start, review_pressure,
-                                validate_harness)
+                                validate_budget, validate_harness)
     harness = validate_harness(harness)
+    budget = validate_budget(budget)
     packet = head_start(room, task["repo"], surfaces, task["title"],
                         room_id=task["room_id"])
     pressure = review_pressure(room, task["room_id"])
@@ -281,14 +284,16 @@ def factory_start(room, actor, task_id, surfaces, assumptions=None,
         "INSERT INTO factory_jobs(task_id,builder_id,surfaces,risk,"
         "required_lenses,assumptions,criteria,round,reworks,state,"
         "head_sha,checks,card,decision_id,created,updated,"
-        "head_start,harness,builder_identity,sensitivity,pr_ref) "
+        "head_start,harness,builder_identity,sensitivity,pr_ref,"
+        "budget) "
         "VALUES(?,?,?,?,?,?,?,0,0,'building',NULL,NULL,NULL,NULL,"
-        "?,?,?,?,?,?,NULL)",
+        "?,?,?,?,?,?,NULL,?)",
         (task_id, actor["id"], json.dumps(surfaces), risk,
          json.dumps(lenses), json.dumps(assumptions),
          json.dumps(criteria), _now(), _now(), json.dumps(packet),
          json.dumps(harness) if harness else None,
-         json.dumps(builder_identity), sensitivity))
+         json.dumps(builder_identity), sensitivity,
+         json.dumps(budget) if budget else None))
     room.db.commit()
     room._audit(actor["id"], "factory_start",
                 f"{task['title']}:{','.join(lenses)}")
