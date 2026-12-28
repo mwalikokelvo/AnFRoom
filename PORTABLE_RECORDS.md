@@ -11,7 +11,10 @@ and the Portable context panel: `portable_put`, `portable_export`
 each returning a receipt (counts, per-record content hashes, bundle
 SHA-256). Import refuses tampered signatures and id conflicts
 whole-bundle; identical re-imports skip by name; private records
-are visible only to their author or a human owner. No account, no
+are visible only to their author or a human owner. Members need
+read capability for list/export and post capability for put/import.
+Both writes check the complete record before storage; list/export
+refuse incompatible stored records without rewriting them. No account, no
 network: the bundle file is the transport until the user chooses a
 live one.
 
@@ -39,7 +42,9 @@ live one.
   tuples/NaN/int-keys/private_key fields are rejected). A future
   schema version is rejected whole-bundle, never half-read.
 - Private by default; visibility is required, duplicate JSON keys
-  are rejected, import never widens it.
+  are rejected, import never widens it. Imported public records are
+  shared only inside the receiving room; signed records keep the original
+  signed declaration unchanged for verification and lossless re-export.
 - Same records, many views: a record written by one app is readable
   unchanged by another — the schema is the contract.
 

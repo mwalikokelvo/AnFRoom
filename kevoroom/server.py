@@ -125,7 +125,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "desk_update_approve_restart",
          "attach_prompt_gate", "validate_prompt_gate", "compile_prompt",
          "teachback_start", "teachback_check", "listing_draft",
-         "listing_repo_metrics", "harness_compare",
+         "listing_repo_metrics", "shorts_check", "shorts_verdict",
+         "harness_compare",
          "harness_one_line", "harness_selection", "harness_dispatch",
          "harness_context", "harness_tool_calls", "harness_usage",
          "harness_review", "harness_board", "harness_dispatch_tasks",
@@ -161,6 +162,7 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "portable_list", "decision_ask", "decision_answer",
          "decision_withdraw", "decision_asks", "review_record",
          "review_status", "review_resolve_escalation",
+         "fleet_route", "fleet_board",
          "workflow_reframe", "workflow_start", "workflow_list",
          "workflow_get", "workflow_fill", "workflow_advance",
          "file_intake_begin", "file_intake_chunk", "file_intake_preview",
@@ -171,6 +173,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
+PORTABLE_METHODS = {"portable_put", "portable_import",
+                    "portable_export", "portable_list"}
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
@@ -182,10 +186,11 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
         # Bucket by client only: keying on the unauthenticated token would
         # let token rotation mint a fresh bucket per request.
         limiter.check(str(client_key), category)
-    # Dispatch-level locking for E2EE read paths (and bootstrap registration)
-    # so a concurrent revoke/rotation/pause cannot interleave with a read.
+    # Dispatch-level locking for E2EE reads, portable operations and bootstrap
+    # registration, so revoke/rotation/pause cannot interleave with auth and use.
     try:
-        if method in E2EE_READ_METHODS or method == "register_agent":
+        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS or
+                method == "register_agent"):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
@@ -236,6 +241,8 @@ def _dispatch(room, token, method, args):
         "teachback_check": lambda: __import__("kevoroom.teachback", fromlist=["check"]).check(args.get("source", ""), args.get("explanation", ""), args.get("mode", "anf")),
         "listing_draft": lambda: __import__("kevoroom.listing_draft", fromlist=["build_draft"]).build_draft(args.get("spec") or {}),
         "listing_repo_metrics": lambda: __import__("kevoroom.listing_draft", fromlist=["repo_metrics"]).repo_metrics(args.get("path", "."), args.get("as_of", "")),
+        "shorts_check": lambda: __import__("kevoroom.shorts_desk", fromlist=["check_script"]).check_script(args.get("spec") or {}),
+        "shorts_verdict": lambda: __import__("kevoroom.shorts_desk", fromlist=["metrics_verdict"]).metrics_verdict(args.get("rows") or []),
         "harness_compare": lambda: __import__("kevoroom.harness_runs", fromlist=["compare"]).compare(args.get("runs") or [], args.get("need", "decide-and-prove")),
         "harness_one_line": lambda: __import__("kevoroom.harness_runs", fromlist=["one_line_change"]).one_line_change(args.get("before") or {}, args.get("after") or {}),
         "harness_selection": lambda: __import__("kevoroom.harness_runs", fromlist=["selection_gate"]).selection_gate(args.get("parent") or {}, args.get("candidate") or {}),
@@ -273,6 +280,8 @@ def _dispatch(room, token, method, args):
         "review_record": lambda: __import__("kevoroom.human_gate", fromlist=["record_review"]).record_review(room, actor, args["room"], args["workstream"], args["head_sha"], args["verdict"]),
         "review_status": lambda: __import__("kevoroom.human_gate", fromlist=["review_status"]).review_status(room, actor, args["room"], args["workstream"], args["current_head_sha"]),
         "review_resolve_escalation": lambda: __import__("kevoroom.human_gate", fromlist=["resolve_escalation"]).resolve_escalation(room, actor, args["room"], args["workstream"], args.get("note", "")),
+        "fleet_route": lambda: __import__("kevoroom.fleet", fromlist=["api_route"]).api_route(actor, args),
+        "fleet_board": lambda: __import__("kevoroom.fleet", fromlist=["api_board"]).api_board(actor, args),
         "workflow_reframe": lambda: __import__("kevoroom.workflow_files", fromlist=["reframe"]).reframe(args.get("title", ""), args.get("outcome", "")),
         "workflow_start": lambda: __import__("kevoroom.workflow_files", fromlist=["start"]).start(room, actor, args["room"], args.get("title", ""), args.get("outcome", ""), args.get("required"), args.get("provided"), args.get("stages")),
         "workflow_list": lambda: __import__("kevoroom.workflow_files", fromlist=["list_jobs"]).list_jobs(room, actor, args.get("room")),
