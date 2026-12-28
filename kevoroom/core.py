@@ -2432,6 +2432,22 @@ class Room:
     def factory_metrics(self, actor):
         from .factory_brain import factory_metrics
         with self.lock: return factory_metrics(self, actor)
+    def factory_video_agent(self, actor, task_id, beats, skill_md,
+                            top3=None, source_url="",
+                            provider="local",
+                            source_visibility=None):
+        from .factory_video import factory_video_agent
+        with self.lock:
+            return factory_video_agent(
+                self, actor, task_id, beats, skill_md, top3,
+                source_url, provider, source_visibility)
+    def factory_video_proof(self, actor, task_id, command, result,
+                            receipt, head_sha):
+        from .factory_video import factory_video_proof
+        with self.lock:
+            return factory_video_proof(self, actor, task_id,
+                                       command, result, receipt,
+                                       head_sha)
 
     # -- self-improvement loop, default ON (self_improve.py) --------------
     def _si(self, name, *a, **kw):
