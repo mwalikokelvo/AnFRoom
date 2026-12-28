@@ -209,12 +209,14 @@ def issue_move(room, actor, issue_id, state):
     room._require_owner(actor); _ensure(room)
     if state not in ISSUE_STATES:
         raise ValueError(f"state must be one of {ISSUE_STATES}")
-    cur = room.db.execute("UPDATE twin_issues SET state=?, updated=? WHERE id=?",
-                          (state, _now(), issue_id))
-    if cur.rowcount == 0:
+    prev = room.db.execute("SELECT state FROM twin_issues WHERE id=?",
+                           (issue_id,)).fetchone()
+    if not prev:
         raise ValueError("unknown issue")
-    room.db.commit()
-    if state == "done":
+    room.db.execute("UPDATE twin_issues SET state=?, updated=? WHERE id=?",
+                    (state, _now(), issue_id))
+    room.db.commit(); room._audit(actor["id"], "twin_issue_move", f"{issue_id}:{state}")
+    if state == "done" and prev["state"] != "done":
         _fire(room, actor, "issue_done", {"issue_id": issue_id})
     return {"id": issue_id, "state": state}
 
@@ -412,7 +414,8 @@ def block_toggle(room, actor, block_id):
         raise ValueError("only todo blocks toggle")
     done = 0 if row["done"] else 1
     room.db.execute("UPDATE twin_blocks SET done=? WHERE id=?", (done, block_id))
-    room.db.commit(); return {"id": block_id, "done": bool(done)}
+    room.db.commit(); room._audit(actor["id"], "twin_block_toggle", block_id)
+    return {"id": block_id, "done": bool(done)}
 
 
 def database_view(room, actor, page, filter_prop="", filter_value="",
