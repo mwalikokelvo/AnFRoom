@@ -27,6 +27,7 @@ STATIC_FILES = {
     "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
     "/drift-gates.js": ("drift-gates.js", "text/javascript; charset=utf-8"),
     "/paved-paths.js": ("paved-paths.js", "text/javascript; charset=utf-8"),
+    "/factory-dispatch.js": ("factory-dispatch.js", "text/javascript; charset=utf-8"),
     "/fresh-probe.js": ("fresh-probe.js", "text/javascript; charset=utf-8"),
     "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -222,6 +223,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "dataset_clean_local", "finetune_dataset_build",
          "injection_guard_test",
          "stack_catalog", "stack_pick", "stack_cost", "stack_plan",
+         "factory_skill_plan", "factory_story_shorts",
+         "factory_claim_check",
          "probe_plan", "probe_report"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
@@ -373,6 +376,9 @@ def _dispatch(room, token, method, args):
         "stack_pick": lambda: __import__("kevoroom.stack_desk", fromlist=["pick"]).owner_call(actor, "pick", args.get("spec") or {}),
         "stack_cost": lambda: __import__("kevoroom.stack_desk", fromlist=["cost"]).owner_call(actor, "cost", args.get("spec") or {}),
         "stack_plan": lambda: __import__("kevoroom.stack_desk", fromlist=["plan"]).owner_call(actor, "plan", args.get("spec") or {}),
+        "factory_skill_plan": lambda: __import__("kevoroom.factory_dispatch", fromlist=["skill_mastery_plan"]).skill_mastery_plan(args.get("spec") or {}),
+        "factory_story_shorts": lambda: __import__("kevoroom.factory_dispatch", fromlist=["story_shorts_pack"]).story_shorts_pack(args.get("spec") or {}),
+        "factory_claim_check": lambda: __import__("kevoroom.factory_dispatch", fromlist=["claim_check"]).claim_check(),
         "probe_plan": lambda: __import__("kevoroom.fresh_probe", fromlist=["plan"]).plan(args.get("spec") or {}),
         "probe_report": lambda: __import__("kevoroom.fresh_probe", fromlist=["report"]).report(args.get("spec") or {}),
         "guard_state": lambda: __import__("kevoroom.agent_guard", fromlist=["state"]).state(room, actor),
