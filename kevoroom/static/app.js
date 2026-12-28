@@ -11,6 +11,7 @@ let askQuery = "";
 let loading = null;
 let pendingOwner = null;
 let activeRepo = "";
+let replayId = null, replayView = null;
 let activeAsk = "";
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 function scrollToId(id) {

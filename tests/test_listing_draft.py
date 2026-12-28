@@ -382,6 +382,73 @@ eval(harness);
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("owner switch private boundary PASS", result.stdout)
 
+    def test_fresh_overview_save_without_more_open(self):
+        # Regression: replay state was declared only in lazy more.js, so
+        # clearDashboard() on the fresh-overview Save/Forget path (More
+        # never opened) threw ReferenceError in strict mode after the
+        # stored token was removed and before the candidate whoami.
+        # This harness deliberately does NOT stub-declare replay state:
+        # only the app.js shell top-level declarations cut below may
+        # provide it, exactly as in the browser before any lazy load.
+        if not shutil.which("node"):
+            self.skipTest("node unavailable")
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        harness = r"""
+const assert = require("assert");
+const fs = require("fs");
+const path = process.argv[1];
+const app = fs.readFileSync(path+"/kevoroom/static/app.js","utf8");
+const more = fs.readFileSync(path+"/kevoroom/static/more.js","utf8");
+assert.equal((app.match(/let replayId = null, replayView = null;/g)||[]).length, 1,
+             "shell app.js declares replay state exactly once");
+assert.ok(!/let replayId/.test(more),
+          "lazy more.js must not redeclare replay state");
+const cut=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+const harness = `
+"use strict";
+const assert=require('assert');
+const nodes=new Map();
+const document={getElementById(id){if(!nodes.has(id))nodes.set(id,{id,value:"",textContent:"",disabled:false,children:[],hidden:false,remove(){},replaceChildren(){this.children=[];this.textContent=""},addEventListener(event,fn){this[event]=fn}});return nodes.get(id)},querySelectorAll(){return []},dispatchEvent(){return true}};
+global.document=document;
+const store=new Map([["kevoroom-owner-token","fixture-A"]]);
+const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+`+app.slice(0,app.indexOf("const reducedMotion"))+`
+let botTemplates=[1],botsKilled=true,pillGen=0,pillTimer=null,pillTalkPending=false;
+const renderPill=()=>{},renderViews=()=>{};
+const setStatus=t=>{$("status").textContent=t;};
+const fieldError=(n,m)=>setStatus(m);
+let loads=0;const load=async()=>{loads++;};
+let calls=[];
+const fetch=async(url,opts)=>{calls.push({url,owner:opts.headers.Authorization,stored:localStorage.getItem(tokenKey)});return {ok:true,json:async()=>({role:"owner"})};};
+`+cut("async function api(","function taskCard(")+cut("function clearDashboard()","async function decide(")+cut('$("save").addEventListener','$("refresh").addEventListener')+`
+(async()=>{
+for(const id of ["bots","replay-meta","summary"])$(id).textContent="synthetic A panel";
+$("token").value="fixture-B";
+await $("save").click();
+assert.equal(calls.length,1,"candidate whoami reached on fresh overview");
+assert.equal(calls[0].url,"/api/whoami");
+assert.equal(calls[0].owner,"Bearer fixture-B");
+assert.equal(calls[0].stored,null,"candidate not persisted before owner check");
+assert.equal(localStorage.getItem(tokenKey),"fixture-B");
+assert.equal(replayId,null);assert.equal(replayView,null);
+assert.equal($("bots").textContent,"","prior-owner panel cleared");
+assert.equal($("summary").textContent,"Sign in to see what needs you.");
+assert.equal(loads,1);
+replayId="fixture-recording";replayView={};
+$("forget").click();
+assert.equal(replayId,null);assert.equal(replayView,null);
+assert.equal(localStorage.getItem(tokenKey),null);
+assert.equal($("status").textContent,"Owner token forgotten on this device.");
+console.log("fresh overview save PASS");
+})().catch(e=>{console.error(e);process.exitCode=1});
+`;
+eval(harness);
+"""
+        result = subprocess.run(["node", "-e", harness, here],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("fresh overview save PASS", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

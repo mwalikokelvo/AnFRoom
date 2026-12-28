@@ -330,7 +330,6 @@ function recipeCard(r) {
   row.append(dry, toggleBtn); c.append(row);
   return c;
 }
-let replayId = null, replayView = null;
 async function loadRecipes(gen) {
   const recipes = await api("automation_list");
   if (gen !== undefined && gen !== generation) return;
