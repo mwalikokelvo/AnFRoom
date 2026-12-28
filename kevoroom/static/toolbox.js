@@ -8,20 +8,25 @@
     if (text) e.textContent = text;
     return e;
   }
-  var search = el("input"); search.type = "search";
-  search.placeholder = "Search 92 tools…"; search.setAttribute("aria-label", "Search tools");
-  var select = el("select"); select.setAttribute("aria-label", "Functioning tool");
-  var input = el("textarea"); input.rows = 4;
+  function lab(id, text) {
+    var l = el("label", text); l.htmlFor = id; return l;
+  }
+  var search = el("input"); search.type = "search"; search.id = "tb-search";
+  search.placeholder = "Search 92 tools…";
+  var searchLabel = lab("tb-search", "Search tools");
+  var select = el("select"); select.id = "tb-tool";
+  var selectLabel = lab("tb-tool", "Functioning tool");
+  var input = el("textarea"); input.rows = 4; input.id = "tb-input";
   input.placeholder = "Input (text, colour #336699, expression, subtitle…)";
-  input.setAttribute("aria-label", "Tool input");
-  var extra = el("input"); extra.type = "text";
+  var inputLabel = lab("tb-input", "Tool input");
+  var extra = el("input"); extra.type = "text"; extra.id = "tb-extra";
   extra.placeholder = 'Extra options as JSON, e.g. {"fg":"#000","bg":"#fff"}';
-  extra.setAttribute("aria-label", "Extra options JSON");
+  var extraLabel = lab("tb-extra", "Extra options JSON");
   var runBtn = el("button", "Run tool"); runBtn.type = "button";
   var copyBtn = el("button", "Copy result"); copyBtn.type = "button";
   copyBtn.className = "secondary";
-  var file = el("input"); file.type = "file";
-  file.setAttribute("aria-label", "Load a file as base64 input");
+  var file = el("input"); file.type = "file"; file.id = "tb-file";
+  var fileLabel = lab("tb-file", "Load a file as base64 input");
   var dlBtn = el("button", "Download result file"); dlBtn.type = "button";
   dlBtn.className = "secondary";
   var recVoice = el("button", "Record voice"); recVoice.type = "button";
@@ -182,7 +187,8 @@
       "Speech recogniser error: " + e.error; };
     recog.start();
   });
-  [search, select, input, extra, runBtn, copyBtn, file, dlBtn,
+  [searchLabel, search, selectLabel, select, inputLabel, input,
+   extraLabel, extra, runBtn, copyBtn, fileLabel, file, dlBtn,
    recVoice, recScreen, subBtn, out, list]
     .forEach(function (e) { root.appendChild(e); });
   load();

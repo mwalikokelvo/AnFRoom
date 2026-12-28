@@ -13,14 +13,16 @@
     "Files are read, nothing is executed, no network is touched. " +
     "A clean receipt is not proof of safety.");
   note.className = "meta";
-  var path = el("input"); path.type = "text";
+  var pathLabel = el("label", "Local repo path to scan");
+  pathLabel.htmlFor = "security-path";
+  var path = el("input"); path.type = "text"; path.id = "security-path";
   path.placeholder = "Local repo path to scan";
-  path.setAttribute("aria-label", "Local repo path to scan");
   var runBtn = el("button", "Run static scan"); runBtn.type = "button";
   var out = el("pre"); out.setAttribute("aria-live", "polite");
   out.textContent = "Enter a local repo path, then run the scan. " +
     "Owner token required; findings never echo secret values.";
-  root.appendChild(note); root.appendChild(path);
+  root.appendChild(note); root.appendChild(pathLabel);
+  root.appendChild(path);
   root.appendChild(runBtn); root.appendChild(out);
   runBtn.addEventListener("click", function () {
     var token = localStorage.getItem("kevoroom-owner-token") || "";

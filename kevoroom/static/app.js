@@ -23,6 +23,56 @@ function el(tag, text, cls) {
   if (cls) n.className = cls;
   return n;
 }
+/* Mobile form UX: plain error under the box; DOB number-pad mask
+   with age echo, never a calendar. Guarded by tools/form_check.py. */
+function fieldError(input, message) {
+  clearFieldError(input);
+  const err = el("p", message, "field-error");
+  err.id = input.id + "-error";
+  err.setAttribute("role", "alert");
+  input.after(err);
+  input.setAttribute("aria-invalid", "true");
+  input.setAttribute("aria-describedby", err.id);
+  input.addEventListener("input", () => clearFieldError(input),
+    {once: true});
+  input.focus();
+}
+function clearFieldError(input) {
+  const err = input.id && document.getElementById(input.id + "-error");
+  if (err) err.remove();
+  input.removeAttribute("aria-invalid");
+  if (input.getAttribute("aria-describedby") === input.id + "-error")
+    input.removeAttribute("aria-describedby");
+}
+function formatDob(value) {
+  const d = String(value).replace(/\D/g, "").slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)]
+    .filter(Boolean).join("/");
+}
+function dobAge(value, now) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value).trim());
+  if (!m) return null;
+  const born = new Date(+m[3], +m[1] - 1, +m[2]);
+  if (born.getMonth() !== +m[1] - 1 || born.getDate() !== +m[2])
+    return null;
+  const today = now || new Date();
+  let age = today.getFullYear() - born.getFullYear();
+  if (today < new Date(today.getFullYear(), born.getMonth(),
+                       born.getDate())) age -= 1;
+  return age >= 0 && age <= 130 ? age : null;
+}
+document.querySelectorAll("[data-dob]").forEach((input) => {
+  const echo = document.querySelector(
+    `[data-dob-age-for="${input.id}"]`);
+  input.addEventListener("input", () => {
+    input.value = formatDob(input.value);
+    if (!echo) return;
+    const age = dobAge(input.value);
+    echo.textContent = input.value.length < 10 ? ""
+      : age === null ? "Check that date — use MM/DD/YYYY."
+      : "Age " + age + ".";
+  });
+});
 async function api(method, args = {}) {
   const token = localStorage.getItem(tokenKey) || "";
   if (!token) throw new Error("Enter your owner token first.");
@@ -557,8 +607,8 @@ $("ask-form").addEventListener("submit", async (e) => {
 $("new-view").addEventListener("click", async () => {
   const query = $("ask").value.trim();
   if (!query) {
-    $("ask").focus();
-    setStatus("Type an Ask query first, for example activity:waiting repo:AnF.");
+    fieldError($("ask"),
+      "Type an Ask query first, for example activity:waiting repo:AnF.");
     return;
   }
   try {
@@ -603,7 +653,7 @@ setInterface(localStorage.getItem("kevoroom-interface") || "table");
 renderViews(null);
 $("save").addEventListener("click", async () => {
   const token = $("token").value.trim();
-  if (!token) { setStatus("Paste your owner token first."); return; }
+  if (!token) { fieldError($("token"), "Paste your owner token first."); return; }
   const previous = localStorage.getItem(tokenKey);
   localStorage.setItem(tokenKey, token);
   try {
@@ -613,7 +663,7 @@ $("save").addEventListener("click", async () => {
   } catch (e) {
     if (previous) localStorage.setItem(tokenKey, previous);
     else localStorage.removeItem(tokenKey);
-    clearDashboard(); setStatus(e.message);
+    clearDashboard(); fieldError($("token"), e.message);
   }
 });
 $("forget").addEventListener("click", () => {
@@ -783,7 +833,8 @@ $("replay-timeline").addEventListener("change", () => { replayView = null; loadR
 $("replay-cursor").addEventListener("change", (e) => loadReplay(null, e.target.value));
 $("replay-note-add").addEventListener("click", async () => {
   const text = $("replay-note-text").value.trim();
-  if (!replayId || !text) { setStatus("Write a reviewer note first."); return; }
+  if (!text) { fieldError($("replay-note-text"), "Write a reviewer note first."); return; }
+  if (!replayId) { setStatus("Capture or pick a recording first."); return; }
   try {
     const seqs = Object.values(replayView?.latest_at.entities || {})
       .map((e) => e.seq);
@@ -1921,7 +1972,7 @@ $("repo-register").addEventListener("click", async () => {
 async function fileStory(kind) {
   if (!activeRepo) { setStatus("Register/select a repo first."); return; }
   const path = $("file-path").value.trim();
-  if (!path) { setStatus("Enter a repo-relative file path."); return; }
+  if (!path) { fieldError($("file-path"), "Enter a repo-relative file path."); return; }
   try {
     const box = $("file-story"); box.replaceChildren();
     if (kind === "history") {

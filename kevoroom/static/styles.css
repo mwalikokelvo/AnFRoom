@@ -505,3 +505,58 @@ button.ghost,.rail button,.view-chip,.view-delete{min-height:3rem;min-width:3rem
 .pr-panel :focus-visible{outline-color:#f2b705}
 .pr-selected{border:1px solid #d9b64a;border-radius:.65rem;background:rgba(217,182,74,.14);padding:.6rem .8rem;font-weight:700;overflow-wrap:anywhere}
 body.contrast .pr-panel button.primary{background:#ff0;border-color:#ff0;color:#000}
+
+/* Mobile form UX (tools/form_check.py guards these rules).
+   Labels are visible and persistent: they never vanish while typing,
+   so a placeholder is only ever a hint, never the label. */
+input,select,textarea{font-size:max(16px,1em)}
+label{overflow-wrap:anywhere}
+.field-label-compact{display:inline-flex;align-items:center;margin:0;
+  font-size:.85em;font-weight:800;white-space:nowrap}
+.ask .field-label-compact{color:#e9e2cd}
+#pill .field-label-compact{color:#f7f1e3}
+label:has(>input[type="checkbox"]),label:has(>input[type="radio"]){
+  display:flex;align-items:center;gap:.6rem;min-height:3rem;cursor:pointer}
+input[type="checkbox"],input[type="radio"]{
+  width:1.5rem;height:1.5rem;min-height:1.5rem;flex:0 0 auto;margin:0}
+/* Choice groups: segmented toggle, never tiny bare radios. */
+.segmented{display:flex;gap:.35rem;margin:.4rem 0}
+.segmented label{flex:1 1 0;display:flex;align-items:center;
+  justify-content:center;gap:.45rem;min-height:3rem;margin:0;
+  padding:.55rem .7rem;border:1px solid var(--line);border-radius:.65rem;
+  cursor:pointer;text-align:center}
+.segmented label:has(>input:checked){
+  background:var(--green);color:var(--cream);border-color:var(--green)}
+.segmented label:has(>input:focus-visible){
+  outline:3px solid var(--focus);outline-offset:2px}
+.segmented input[type="radio"]{width:1.25rem;height:1.25rem;
+  min-height:1.25rem}
+body.contrast .segmented label:has(>input:checked){
+  background:#ffff00;color:#000;border-color:#ffff00}
+/* Plain error directly under the box it belongs to. */
+.field-error{flex:1 1 100%;margin:.35rem 0 .6rem;color:#b3261e;font-weight:700}
+.ask{flex-wrap:wrap}
+.row>label{display:inline-flex;align-items:center;margin:0}
+input[aria-invalid="true"],select[aria-invalid="true"],
+textarea[aria-invalid="true"]{border-color:#b3261e;
+  box-shadow:0 0 0 2px rgba(179,38,30,.25)}
+body.contrast .field-error{color:#ff6b6b}
+body.contrast :is(input,select,textarea)[aria-invalid="true"]{
+  border-color:#ff6b6b}
+/* Date of birth: number-pad mask + age echo, never a calendar. */
+.dob-age{margin:.35rem 0 .6rem;color:var(--muted);font-weight:700}
+/* Save pinned in thumb reach on mobile, clear of the listening pill.
+   .form-actions must sit inside the (long) form/section it saves:
+   sticky travel is bounded by that parent, by design. */
+.form-actions{align-items:stretch}
+@media (max-width:640px){
+  .form-actions{position:sticky;z-index:30;
+    bottom:calc(env(safe-area-inset-bottom) + 10.5rem);
+    padding:.5rem;background:var(--paper);border:1px solid var(--line);
+    border-radius:.85rem;box-shadow:0 12px 32px rgba(11,61,46,.25)}
+  .form-actions .save-pinned{flex:1 1 100%;min-height:3.5rem}
+  body.contrast .form-actions{background:#000}
+  .ask{flex-wrap:wrap}
+  .segmented{flex-wrap:wrap}
+  .segmented label{flex-basis:calc(50% - .35rem)}
+}
