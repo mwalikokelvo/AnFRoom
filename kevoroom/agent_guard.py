@@ -896,7 +896,7 @@ def tool_call(room, actor, tool, action, payload=None, destination=None,
 # independent monitor). Normal internal room work is untouched.
 _EXTERNAL_METHODS = {"post", "post_conversation", "create_task",
                      "complete_task", "portable_put", "session_append",
-                     "offline_enqueue", "send_steer",
+                     "offline_enqueue", "send_steer", "key_shield_send",
                      "portable_export", "export"}
 
 

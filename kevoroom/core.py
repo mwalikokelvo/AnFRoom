@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS room_key_wraps(room_id TEXT, key_version INTEGER,
 
 class Room:
     def __init__(self, db_path="kevoroom.db"):
+        self.db_path = db_path
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row; self.lock = threading.RLock()
         self.db.executescript(SCHEMA)
@@ -2315,6 +2316,23 @@ class Room:
         from .alwayson import record_eval
         with self.lock: return record_eval(self, actor, proposer_id,
                                            surface, title, cases, **kw)
+
+    # -- key shield (key_shield.py): memory-only, owner only ------
+    def key_shield_register(self, actor, name, host, header, secret, ttl_seconds=900, agents=None, max_uses=None, scheme="https"):
+        from .key_shield import register
+        return register(self, actor, name, host, header, secret, ttl_seconds, agents, max_uses, scheme)
+    def key_shield_list(self, actor):
+        from .key_shield import list_shields
+        return list_shields(self, actor)
+    def key_shield_send(self, actor, name, method, url, headers=None, body=None):
+        from .key_shield import send
+        return send(self, actor, name, method, url, headers, body)
+    def key_shield_forget(self, actor, name):
+        from .key_shield import forget
+        return forget(self, actor, name)
+    def key_shield_audit(self, actor):
+        from .key_shield import audit
+        return audit(self, actor)
 
     # -- factory review rounds (factory.py) --------------------------------
     def factory_start(self, actor, task_id, surfaces, assumptions=None,

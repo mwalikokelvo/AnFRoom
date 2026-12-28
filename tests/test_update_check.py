@@ -186,7 +186,14 @@ class CheckerTest(unittest.TestCase):
             current="0.1.1", tag_fetcher=lambda: "v0.2.0").check(now=1)
         self.assertTrue(out["available"])
         self.assertEqual(out["latest"], "0.2.0")
-        self.assertIsNone(out["asset"])  # release page picks platform
+        # Dec 28 rule: never reroute to the release page. The pinned
+        # source zip (known from the tag alone) downloads in-app and
+        # the payload is labelled rate_limited for a re-check offer.
+        self.assertTrue(out["rate_limited"])
+        self.assertEqual(out["asset"]["name"],
+                         "KevoRoom-0.2.0-source.zip")
+        self.assertTrue(out["asset"]["url"].startswith(
+            "https://github.com/mwalikokelvo/KevoRoom/archive/"))
         same = UpdateChecker(
             fetcher=lambda u, h: (429, b""), environ={},
             current="0.2.0", tag_fetcher=lambda: "v0.2.0").check(now=1)
@@ -278,7 +285,7 @@ class HttpAndUiTest(unittest.TestCase):
             # No private details can be read back from the populated cache.
             deny()
             self.assertEqual(len(upstream_calls), 1)
-            checker.check.assert_called_once_with()
+            checker.check.assert_called_once_with(force=False)
         finally:
             srv.shutdown()
             srv.server_close()
@@ -287,7 +294,7 @@ class HttpAndUiTest(unittest.TestCase):
         app = (STATIC / "app.js").read_text(encoding="utf-8")
         for text in ("/update-check", "kevoroom-update-skip",
                      "kevoroom-update-snooze", "21600000",
-                     "Update now", "Skip this version", "update-dialog"):
+                     "Download update in app", "Skip this version", "update-dialog"):
             self.assertIn(text, app)
         self.assertIn('mode: "same-origin"', app)
         self.assertIn('if (!token || !lastDashboard) return;', app)
@@ -302,6 +309,6 @@ class HttpAndUiTest(unittest.TestCase):
         # for the version they already run (v0.1.1 shipped 0.1.0).
         self.assertEqual(__version__, "0.2.0")  # = latest release tag
         self.assertIn("python -m kevoroom", app)
-        self.assertIn("Rollback is the old app/folder", app)
+        self.assertIn("Rollback is the old folder", app)
         self.assertIn("pickUpdateAsset", app)
         self.assertIn('"cancel"', app)  # Esc snoozes like Later

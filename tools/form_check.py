@@ -27,7 +27,7 @@ STATIC = ROOT / "kevoroom" / "static"
 # Files with a labelled-field helper; every other JS file builds its
 # controls one-by-one and is audited control-by-control below.
 HELPERS = {"app.js", "partner-runs.js", "workflow-files.js",
-           "listing-pack.js"}
+           "listing-pack.js", "key-shield.js"}
 
 
 class Page(HTMLParser):
@@ -122,6 +122,8 @@ def audit(root=ROOT):
     # workflow: field() calls + the owner-approval checkbox
     counts["workflow"] = len(re.findall(
         r'= field\(', js.get("workflow-files.js", ""))) + 1
+    counts["key-shield"] = len(re.findall(
+        r'= field\(', js.get("key-shield.js", "")))
     for name in sorted(set(js) - HELPERS):
         text = js[name]
         direct = len(re.findall(
@@ -147,9 +149,10 @@ def audit(root=ROOT):
     # Direct control creation outside the labelled helpers / DIRECT
     # files would escape the count above; pin the known sites.
     for name, known in (("app.js", 1), ("partner-runs.js", 1),
-                        ("workflow-files.js", 3), ("listing-pack.js", 0)):
+                        ("workflow-files.js", 3), ("listing-pack.js", 0),
+                        ("key-shield.js", 1)):
         direct = len(re.findall(
-            r'createElement\((?:"(?:input|textarea|select)"'
+            r'(?:createElement|el)\((?:"(?:input|textarea|select)"'
             r'|multiline \? "textarea" : "input")', js.get(name, "")))
         if direct != known:
             problems.append(
