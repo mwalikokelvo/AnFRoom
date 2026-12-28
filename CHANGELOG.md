@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Update download route finished: the dialog POSTs same-origin
+  `/update-download` (pause/resume/retry/cancel subpaths; the older
+  `/api/update_download*` alias still works), progress polls
+  `/update-download-status`, and no release-page URL is carried in
+  the update payload at all — there is no route out of the app to
+  fetch an update. Dialog code moved to lazy `update.js` (loaded
+  after the dashboard renders, not precached), bringing the shell
+  back inside its budget. Resume proven against a synthetic local
+  HTTP server (Range honoured and ignored). Device proof
+  UNVERIFIED.
+
 - Key Shield: owner-only memory-only secret broker — agents hold
   `{{secret:name}}` placeholders, injection only to the approved
   host/header, TTL expiry with delete receipts, redacted audit,

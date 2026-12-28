@@ -185,24 +185,118 @@ class UpdatePayloadTest(unittest.TestCase):
         info = release_info(payload, "0.2.0")
         self.assertEqual(info["assets"][0]["sha256"], SHA)
         self.assertTrue(info["checksums_url"].endswith("SHA256SUMS.txt"))
+        self.assertNotIn("release_url", info)
         self.assertIn("no licence file", info["licence"])
 
 
 class NoRerouteGuardTest(unittest.TestCase):
     def test_no_external_download_reroute_in_shell(self):
-        for name in ("app.js", "intake.js", "portable.js", "toolbox.js"):
+        for name in ("app.js", "intake.js", "portable.js", "toolbox.js",
+                     "update.js"):
             text = (STATIC / name).read_text(encoding="utf-8")
             self.assertNotIn("window.open", text, name)
             self.assertNotIn("huggingface", text.lower(), name)
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        self.assertIn("Download update in app", app)
-        self.assertIn("/api/update_download", app)
-        self.assertNotIn("on the release page", app)
-        self.assertNotIn("Opened the download", app)
+        # Dialog is lazy (shell budget): app.js only loads it.
+        self.assertIn('"/update.js"', app)
+        dialog = (STATIC / "update.js").read_text(encoding="utf-8")
+        self.assertIn("Download update in app", dialog)
+        self.assertIn('"/update-download"', dialog)
+        self.assertIn("/update-download-status", dialog)
+        self.assertNotIn("release_url", dialog)
+        self.assertNotIn("releases/tag", dialog)
+        self.assertNotIn("on the release page", dialog)
+        self.assertNotIn("Opened the download", dialog)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class LocalServerResumeTest(unittest.TestCase):
+    """Resume over a real socket: a synthetic local HTTP server
+    honouring (or ignoring) Range, reached through an opener that
+    maps the pinned release URL onto loopback. No fake response
+    objects, so the 206/200 handling is exercised end to end."""
+
+    def _serve(self, honor_range=True):
+        import urllib.request
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        seen_ranges = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                rng = self.headers.get("Range")
+                seen_ranges.append(rng)
+                start = 0
+                if rng and honor_range and rng.startswith("bytes="):
+                    start = int(rng[6:].rstrip("-"))
+                body = DATA[start:]
+                self.send_response(206 if start else 200)
+                if start:
+                    self.send_header(
+                        "Content-Range",
+                        f"bytes {start}-{len(DATA) - 1}/{len(DATA)}")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        worker = threading.Thread(target=srv.serve_forever, daemon=True)
+        worker.start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+        def opener(url, headers):
+            req = urllib.request.Request(base + "/asset.apk",
+                                         headers=headers)
+            return urllib.request.urlopen(req, timeout=5)
+
+        return srv, worker, opener, seen_ranges
+
+    def _seed_partial(self, directory, count, opener):
+        asset = {"name": "KevoRoom-0.3.0-android.apk", "url": URL,
+                 "size": len(DATA), "sha256": SHA}
+        with open(os.path.join(directory, asset["name"] + ".part"),
+                  "wb") as f:
+            f.write(DATA[:count])
+        mgr = DownloadManager(directory, opener=opener)
+        mgr.state = {"status": "paused", "name": asset["name"],
+                     "url": URL, "size": len(DATA),
+                     "downloaded": count, "error": None,
+                     "expected_sha256": SHA, "checksums_url": None}
+        mgr._save_meta()
+        # Fresh manager, as after an app restart mid-download.
+        return DownloadManager(directory, opener=opener)
+
+    def test_resume_partial_over_local_http_range(self):
+        srv, worker, opener, ranges = self._serve(honor_range=True)
+        try:
+            mgr = self._seed_partial(tempfile.mkdtemp(), 40_000, opener)
+            mgr.resume()
+            st = wait_status(mgr, {"done"})
+            self.assertTrue(st["verified"])
+            self.assertEqual(ranges, ["bytes=40000-"])
+            with open(mgr.final_path(), "rb") as f:
+                self.assertEqual(f.read(), DATA)
+        finally:
+            srv.shutdown(); srv.server_close(); worker.join()
+
+    def test_resume_restarts_honestly_when_range_ignored(self):
+        srv, worker, opener, ranges = self._serve(honor_range=False)
+        try:
+            mgr = self._seed_partial(tempfile.mkdtemp(), 40_000, opener)
+            mgr.resume()
+            st = wait_status(mgr, {"done"})
+            self.assertTrue(st["verified"])
+            self.assertEqual(ranges, ["bytes=40000-"])  # asked, ignored
+            with open(mgr.final_path(), "rb") as f:
+                self.assertEqual(f.read(), DATA)  # not partial+full
+        finally:
+            srv.shutdown(); srv.server_close(); worker.join()
 
 
 class HttpDownloadTest(unittest.TestCase):
@@ -248,7 +342,7 @@ class HttpDownloadTest(unittest.TestCase):
         try:
             # Partner and anonymous cannot start or read downloads.
             for token in (None, partner["token"]):
-                code, _ = call("/api/update_download", token,
+                code, _ = call("/update-download", token,
                                {"name": "KevoRoom-0.3.0-android.apk"})
                 self.assertEqual(code, 403)
                 code, _ = call("/update-download-status", token)
@@ -256,13 +350,13 @@ class HttpDownloadTest(unittest.TestCase):
                 code, _ = call("/update-download-file", token)
                 self.assertEqual(code, 403)
             # A client-supplied URL/name not on offer is refused.
-            code, _ = call("/api/update_download", owner["token"],
+            code, _ = call("/update-download", owner["token"],
                            {"name": "evil.apk",
                             "url": "https://evil.example/evil.apk"})
             self.assertEqual(code, 400)
             # Owner one-tap: starts, finishes verified, file served
             # same-origin from the room (no external reroute).
-            code, _ = call("/api/update_download", owner["token"],
+            code, _ = call("/update-download", owner["token"],
                            {"name": "KevoRoom-0.3.0-android.apk"})
             self.assertEqual(code, 200)
             wait_status(mgr, {"done"})

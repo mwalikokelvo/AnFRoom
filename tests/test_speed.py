@@ -49,8 +49,14 @@ DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 56_500, 19_400
 # voice/screen recording + auto-subtitle capture measured
 # 9,090 raw / 3,075 gzipped; lazy budget raised to match --
 # still not cold load, not precached, still accounted.
-LAZY = ("toolbox.js",)
-LAZY_RAW_BUDGET, LAZY_GZIP_BUDGET = 9_500, 3_300
+# Dec 28 update-download round: the update dialog moved out of
+# app.js into lazy update.js (loaded after the dashboard renders,
+# not precached). Shell measured 214,039 raw / 57,596 gzipped --
+# back inside the unchanged shell budget (main had drifted to
+# 61,114 gzipped, over the 61,000 cap). Lazy measured 23,496 /
+# 7,548; lazy budgets raised to that measured cost plus headroom.
+LAZY = ("toolbox.js", "update.js")
+LAZY_RAW_BUDGET, LAZY_GZIP_BUDGET = 24_500, 8_000
 
 
 class SpeedTest(unittest.TestCase):

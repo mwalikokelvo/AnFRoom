@@ -79,7 +79,8 @@ class ReleaseInfoTest(unittest.TestCase):
                      "browser_download_url": "https://evil.example/x"}]),
             "0.1.0")
         self.assertTrue(info["available"])  # popup still shows
-        self.assertNotIn("evil.example", info["release_url"])
+        # No release-page route is carried in the payload at all.
+        self.assertNotIn("release_url", info)
         # Hostile asset dropped; pinned source zip is the download.
         self.assertNotIn("evil.example", info["asset"]["url"])
         self.assertEqual(info["asset"]["url"],
@@ -292,14 +293,18 @@ class HttpAndUiTest(unittest.TestCase):
             worker.join()
             room.db.close()
         app = (STATIC / "app.js").read_text(encoding="utf-8")
+        # Dialog is lazy (shell budget): app.js only loads /update.js.
+        self.assertIn('"/update.js"', app)
+        dialog = (STATIC / "update.js").read_text(encoding="utf-8")
         for text in ("/update-check", "kevoroom-update-skip",
                      "kevoroom-update-snooze", "21600000",
                      "Download update in app", "Skip this version", "update-dialog"):
-            self.assertIn(text, app)
-        self.assertIn('mode: "same-origin"', app)
-        self.assertIn('if (!token || !lastDashboard) return;', app)
-        self.assertIn('headers: {"Authorization": "Bearer " + token}', app)
+            self.assertIn(text, dialog)
+        self.assertIn('mode: "same-origin"', dialog)
+        self.assertIn('if (!token || !lastDashboard) return;', dialog)
+        self.assertIn('headers: {"Authorization": "Bearer " + token}', dialog)
         self.assertNotIn("innerHTML", app)
+        self.assertNotIn("innerHTML", dialog)
         css = (STATIC / "styles.css").read_text(encoding="utf-8")
         self.assertIn(".update-dialog", css)
         self.assertIn("backdrop-filter", css)
@@ -308,7 +313,7 @@ class HttpAndUiTest(unittest.TestCase):
         # Bump with every release tag, or installs prompt forever
         # for the version they already run (v0.1.1 shipped 0.1.0).
         self.assertEqual(__version__, "0.2.0")  # = latest release tag
-        self.assertIn("python -m kevoroom", app)
-        self.assertIn("Rollback is the old folder", app)
-        self.assertIn("pickUpdateAsset", app)
-        self.assertIn('"cancel"', app)  # Esc snoozes like Later
+        self.assertIn("python -m kevoroom", dialog)
+        self.assertIn("Rollback is the old folder", dialog)
+        self.assertIn("pickUpdateAsset", dialog)
+        self.assertIn('"cancel"', dialog)  # Esc snoozes like Later
