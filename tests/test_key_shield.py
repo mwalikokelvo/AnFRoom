@@ -286,28 +286,31 @@ class WiringTest(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             room = Room(str(Path(tmp) / "room.db"))
-            owner = room.register_agent("owner", role="owner")
-            agent = room.register_agent("agent")
-            for tool in ("key_shield_register", "key_shield_list",
-                         "key_shield_send", "key_shield_forget",
-                         "key_shield_audit"):
-                self.assertIn(tool, TOOLS)
-            out = dispatch(room, owner["token"],
-                           "key_shield_register",
-                           {"name": "demo_api",
-                            "host": "api.example.com",
-                            "header": "Authorization",
-                            "secret": FAKE})
-            self.assertNotIn(FAKE, json.dumps(out))
-            with self.assertRaises(PermissionError):
-                dispatch(room, agent["token"], "key_shield_list", {})
-            audit = dispatch(room, owner["token"],
-                             "key_shield_audit", {})
-            self.assertNotIn(FAKE, json.dumps(audit))
-            # never persisted: the secret is not in the database file
-            room.db.commit()
-            self.assertNotIn(FAKE.encode(),
-                             Path(tmp, "room.db").read_bytes())
+            try:
+                owner = room.register_agent("owner", role="owner")
+                agent = room.register_agent("agent")
+                for tool in ("key_shield_register", "key_shield_list",
+                             "key_shield_send", "key_shield_forget",
+                             "key_shield_audit"):
+                    self.assertIn(tool, TOOLS)
+                out = dispatch(room, owner["token"],
+                               "key_shield_register",
+                               {"name": "demo_api",
+                                "host": "api.example.com",
+                                "header": "Authorization",
+                                "secret": FAKE})
+                self.assertNotIn(FAKE, json.dumps(out))
+                with self.assertRaises(PermissionError):
+                    dispatch(room, agent["token"], "key_shield_list", {})
+                audit = dispatch(room, owner["token"],
+                                 "key_shield_audit", {})
+                self.assertNotIn(FAKE, json.dumps(audit))
+                # never persisted: the secret is not in the database file
+                room.db.commit()
+                self.assertNotIn(FAKE.encode(),
+                                 Path(tmp, "room.db").read_bytes())
+            finally:
+                room.close()
 
 
 

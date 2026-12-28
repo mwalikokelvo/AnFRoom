@@ -141,7 +141,7 @@ def lint(root):
         return [f"not a folder: {root}"], [], {}
     files = [p for p in iter_files(root) if p.is_file() and not p.is_symlink()]
     skipped_links = sum(1 for p in iter_files(root) if p.is_symlink())
-    rels = {str(p.relative_to(root)) for p in files}
+    rels = {p.relative_to(root).as_posix() for p in files}
     for req in ("AGENTS.md", "index.md", "log.md"):
         if req not in rels:
             errors.append(f"missing {req}")
@@ -164,7 +164,7 @@ def lint(root):
         for target in LINK_RE.findall(index.read_text(encoding="utf-8", errors="replace")):
             indexed.add(target.split("#")[0])
     for p in files:
-        rel = str(p.relative_to(root))
+        rel = p.relative_to(root).as_posix()
         if p.suffix.lower() not in TEXT_SUFFIXES:
             continue
         text = p.read_text(encoding="utf-8", errors="replace")
@@ -218,7 +218,7 @@ def packet(root, query="", budget=12000, level=1):
     for p in iter_files(root):
         if not p.is_file() or p.is_symlink() or p.suffix.lower() not in TEXT_SUFFIXES:
             continue
-        rel = str(p.relative_to(root))
+        rel = p.relative_to(root).as_posix()
         text = p.read_text(encoding="utf-8", errors="replace")
         score = sum(text.lower().count(t) for t in terms)
         candidates.append((rel, text, score))
@@ -262,13 +262,13 @@ def pack(root, out):
         if p.is_symlink():
             skipped += 1
             continue
-        if p.is_file() and str(p.relative_to(root)) != "MANIFEST.json":
+        if p.is_file() and p.relative_to(root).as_posix() != "MANIFEST.json":
             entries.append(p)  # reserved: pack writes its own manifest
-    manifest = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+    manifest = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in entries}
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for p in entries:
-            z.write(p, f"{root.name}/{p.relative_to(root)}")
+            z.write(p, f"{root.name}/{p.relative_to(root).as_posix()}")
         z.writestr(f"{root.name}/MANIFEST.json",
                    json.dumps({"format": "process-folder/1", "files": manifest},
                               indent=2, sort_keys=True))
@@ -298,14 +298,17 @@ def verify(zip_path):
                                      "warnings": warnings, **stats}
         manifest = json.loads(z.read(manifest_name))
         prefix = manifest_name[: -len("MANIFEST.json")]
-        for rel, want in manifest.get("files", {}).items():
+        # Packs made on Windows before the POSIX fix carry \\ keys.
+        files = {rel.replace("\\", "/"): want
+                 for rel, want in manifest.get("files", {}).items()}
+        for rel, want in files.items():
             name = prefix + rel
             if name not in names:
                 errors.append(f"manifest file missing from zip: {rel}")
             elif hashlib.sha256(z.read(name)).hexdigest() != want:
                 errors.append(f"hash mismatch: {rel}")
         extra = [n for n in names if n != manifest_name
-                 and n[len(prefix):] not in manifest.get("files", {})]
+                 and n[len(prefix):] not in files]
         if extra:
             errors.append(f"files not in manifest: {', '.join(extra)}")
         if errors:
@@ -324,7 +327,7 @@ def regen_index(root):
     for p in iter_files(root):
         if p.is_file() and not p.is_symlink() and p.name != "index.md" \
                 and p.suffix.lower() in TEXT_SUFFIXES:
-            rel = str(p.relative_to(root))
+            rel = p.relative_to(root).as_posix()
             first = next((l.lstrip("# ").strip() for l in
                           p.read_text(encoding="utf-8", errors="replace").splitlines()
                           if l.strip()), "")
