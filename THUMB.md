@@ -14,14 +14,16 @@ dialogs (drawer + update), icon/ghost buttons, view chips, toggles,
 drawer close X, checkboxes/radios (measured through their label,
 the real hit area), segmented options, range, file inputs, inline
 links, intake drop zone, listening pill — revealed and measured at
-1280px and 390px with `tools/thumb_audit.mjs`:
+1280px and 390px with `tools/thumb_audit.mjs` (after-counts include
+the stack-desk/drift-gates panels that landed on main mid-lane and
+were re-audited the same way):
 
 | | audited | <48px | <44px |
 |---|---|---|---|
 | before, desktop 1280 | 345 | 1 (tip-jar inline link, 324x20) | 1 |
 | before, mobile 390 | 345 | 1 (same link, 258x44, floor-labelled) | 0 |
-| after, desktop 1280 | 345 | 0 | 0 |
-| after, mobile 390 | 345 | 0 | 0 |
+| after, desktop 1280 | 370 | 0 | 0 |
+| after, mobile 390 | 370 | 0 | 0 |
 
 Also fixed, outside the DOM count: motion.css loaded after
 styles.css, so its 44px rules (`.anf-morphed`, `button.anf-pressable`,

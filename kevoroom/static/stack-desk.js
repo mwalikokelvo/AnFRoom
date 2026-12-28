@@ -17,14 +17,14 @@
     "purchase, payment accounts, deploys — your taps only.");
   note.className = "meta"; root.appendChild(note);
   function field(label, id, value) {
-    var wrap = el("label", label + " ");
+    var wrap = el("label", label + " "); wrap.htmlFor = id;
     var input = el("input"); input.id = id; input.value = value;
     input.type = "number"; input.min = "0";
     wrap.appendChild(input); root.appendChild(wrap);
     return input;
   }
   function check(label, id, on) {
-    var wrap = el("label", label + " ");
+    var wrap = el("label", label + " "); wrap.htmlFor = id;
     var input = el("input"); input.id = id; input.type = "checkbox";
     input.checked = on; wrap.appendChild(input);
     root.appendChild(wrap); return input;

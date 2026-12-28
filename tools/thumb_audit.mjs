@@ -68,7 +68,15 @@ await new Promise(r => setTimeout(r, 2500));
 await S('Runtime.evaluate', {expression:
   `document.querySelector('.rail button[data-group="more"]')?.click()`,
   returnByValue: true});
-await new Promise(r => setTimeout(r, 1500));
+// Wait for deferred panels to build (load race would under-count).
+for (let i = 0; i < 40; i++) {
+  const {result} = await S('Runtime.evaluate', {expression:
+    `['toolbox-app','seven-layers-app','stack-desk-app','drift-gates-app']` +
+    `.every(id => { const e = document.getElementById(id);` +
+    ` return !e || e.children.length > 0; })`, returnByValue: true});
+  if (result.result.value) break;
+  await new Promise(r => setTimeout(r, 250));
+}
 if (shotsDir) {
   await S('Runtime.evaluate', {expression: `(() => {
     const b = document.createElement('div');
