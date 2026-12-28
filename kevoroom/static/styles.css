@@ -1,3 +1,11 @@
+/* Always Forever Sans — original house type (OFL 1.1, fonts/OFL.txt). Self-hosted; no external font requests. */
+@font-face{font-family:"Always Forever Sans";src:url("fonts/AlwaysForeverSans-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Always Forever Sans";src:url("fonts/AlwaysForeverSans-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Always Forever Sans Display";src:url("fonts/AlwaysForeverSans-Display.woff2") format("woff2");font-weight:800;font-style:normal;font-display:swap}
+/* Always Forever Mono — original house type (OFL 1.1, fonts/OFL.txt). Self-hosted; no external font requests. */
+@font-face{font-family:"Always Forever Mono";src:url("fonts/AlwaysForeverMono-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Always Forever Mono";src:url("fonts/AlwaysForeverMono-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+code,kbd,samp,pre,.lane-dots,.diff-view{font-family:"Always Forever Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 :root{
   color-scheme:dark;
   --bg:#020807;--bg2:#04110f;--card:rgba(8,28,25,.72);--card2:rgba(13,43,38,.82);
@@ -9,7 +17,7 @@
 html{scroll-behavior:smooth}
 body{
   margin:0;min-height:100vh;padding:0 1rem 3rem;
-  font:400 1.125rem/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+  font:400 1.125rem/1.55 "Always Forever Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   background:
     radial-gradient(900px 520px at 82% -10%,rgba(45,212,191,.20),transparent 62%),
     radial-gradient(760px 480px at 8% 18%,rgba(20,184,166,.13),transparent 60%),
@@ -181,7 +189,7 @@ button.ghost:hover{color:var(--ink);background:var(--surface-2)}
   --accent:var(--green);--accent2:var(--green-2);--on-accent:#f7f1e3;
   --line:rgba(184,134,11,.45);--line2:rgba(11,61,46,.16);
   --surface:var(--paper);--surface-2:rgba(11,61,46,.05);--focus:#8a6408;
-  --serif:Georgia,"Iowan Old Style","Times New Roman",serif}
+  --serif:"Always Forever Sans Display","Always Forever Sans",Georgia,serif}
 body{background:linear-gradient(180deg,#efe6d0,var(--cream) 340px);color:var(--ink)}
 .topbar{background:var(--green);border-color:rgba(232,207,138,.4);box-shadow:0 12px 32px rgba(11,61,46,.28)}
 .brand{color:var(--cream);font-family:var(--serif);letter-spacing:.01em}
