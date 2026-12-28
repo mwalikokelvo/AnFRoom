@@ -21,6 +21,8 @@ STATIC_FILES = {
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
     "/agent-guard.js": ("agent-guard.js", "text/javascript; charset=utf-8"),
+    "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
+    "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -156,6 +158,15 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "factory_board", "factory_export", "factory_failure",
          "factory_ci_record", "factory_lesson_promote",
          "factory_metrics",
+         "self_improve_status", "self_improve_set_enabled",
+         "self_improve_request_disable",
+         "self_improve_decide_disable",
+         "self_improve_register_target", "self_improve_observe",
+         "self_improve_propose", "self_improve_review",
+         "self_improve_fix", "self_improve_prove",
+         "self_improve_apply", "self_improve_rollback",
+         "self_improve_attempt", "self_improve_ledger",
+         "self_improve_export", "self_improve_synthetic_proof",
          "council_opinion", "council_challenge", "council_rebut",
          "council_adjudicate", "council_packet", "council_plan",
          "council_escape", "council_escape_close",
@@ -192,7 +203,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "guard_approval_request", "guard_approval_list",
          "guard_approval_decide", "guard_receipts", "guard_verify",
          "guard_alerts", "guard_monitor_disable",
-         "guard_receipts_clear", "guard_trifecta_check"]
+         "guard_receipts_clear", "guard_trifecta_check",
+         "shelf_catalog", "shelf_qr"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -345,6 +357,8 @@ def _dispatch(room, token, method, args):
         "guard_monitor_disable": lambda: __import__("kevoroom.agent_guard", fromlist=["monitor_disable"]).monitor_disable(room, actor, "disable"),
         "guard_receipts_clear": lambda: __import__("kevoroom.agent_guard", fromlist=["monitor_disable"]).monitor_disable(room, actor, "clear_receipts"),
         "guard_trifecta_check": lambda: __import__("kevoroom.agent_guard", fromlist=["trifecta_check"]).trifecta_check(__import__("kevoroom.agent_guard", fromlist=["trifecta_legs"]).trifecta_legs(__import__("kevoroom.agent_guard", fromlist=["classify_payload"]).classify_payload(args.get("payload")), args.get("action", "read"), args.get("destination"), args.get("context"))),
+        "shelf_catalog": lambda: __import__("kevoroom.app_shelf", fromlist=["catalog"]).catalog(installed=args.get("installed") or {}),
+        "shelf_qr": lambda: __import__("kevoroom.app_shelf", fromlist=["qr_for"]).qr_for(args.get("app", ""), args.get("asset", ""), args.get("base", "")),
         "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private"), args.get("budget")),
         "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
         "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
@@ -366,6 +380,22 @@ def _dispatch(room, token, method, args):
         "factory_ci_record": lambda: room.factory_ci_record(actor, args["task_id"], args.get("head_sha"), args.get("result"), args.get("minutes")),
         "factory_lesson_promote": lambda: room.factory_lesson_promote(actor, args.get("lesson_text")),
         "factory_metrics": lambda: room.factory_metrics(actor),
+        "self_improve_status": lambda: room.self_improve_status(actor),
+        "self_improve_set_enabled": lambda: room.self_improve_set_enabled(actor, args.get("enabled")),
+        "self_improve_request_disable": lambda: room.self_improve_request_disable(actor, args.get("reason", "")),
+        "self_improve_decide_disable": lambda: room.self_improve_decide_disable(actor, args["request_id"], args.get("approve")),
+        "self_improve_register_target": lambda: room.self_improve_register_target(actor, args.get("name"), args.get("value"), args.get("rule")),
+        "self_improve_observe": lambda: room.self_improve_observe(actor),
+        "self_improve_propose": lambda: room.self_improve_propose(actor, args["cycle_id"], args.get("value"), args.get("rationale"), args.get("action", "fix_local"), args.get("flags"), bool(args.get("owner_approved"))),
+        "self_improve_review": lambda: room.self_improve_review(actor, args["cycle_id"], args.get("verdict"), args.get("weakest", ""), args.get("evidence", "")),
+        "self_improve_fix": lambda: room.self_improve_fix(actor, args["cycle_id"], args.get("value"), args.get("summary")),
+        "self_improve_prove": lambda: room.self_improve_prove(actor, args["cycle_id"]),
+        "self_improve_apply": lambda: room.self_improve_apply(actor, args["cycle_id"]),
+        "self_improve_rollback": lambda: room.self_improve_rollback(actor, args["cycle_id"]),
+        "self_improve_attempt": lambda: room.self_improve_attempt(actor, args.get("action"), args.get("flags"), bool(args.get("owner_approved"))),
+        "self_improve_ledger": lambda: room.self_improve_ledger(actor, args.get("limit", 200)),
+        "self_improve_export": lambda: room.self_improve_export(actor),
+        "self_improve_synthetic_proof": lambda: room.self_improve_synthetic_proof(actor),
         "set_pause": lambda: room.set_pause(actor, args["scope"], args.get("target_id"), args.get("paused", True)),
         "revoke_agent": lambda: room.revoke_agent(actor, args["agent_id"]),
         "token_issue": lambda: room.token_issue(
@@ -1084,6 +1114,70 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 # Release metadata is cached for 6h, but access is checked
                 # on every request before reaching the checker.
                 self._send(200, update_checker.check())
+            elif path == "/shelf/download":
+                # One click, download starts here: stream our own
+                # release asset through the shelf. Only assets in the
+                # allowlisted repos' latest releases resolve (see
+                # app_shelf.resolve_asset) — no open proxy, and the
+                # user is never rerouted to another site.
+                from urllib.parse import parse_qs, urlparse
+                import urllib.request as _ur
+                try:
+                    limiter.check(self.client_address[0], "shelf_download")
+                except PermissionError as e:
+                    self._send(429, {"error": str(e)}); return
+                q = parse_qs(urlparse(self.path).query)
+                try:
+                    from .app_shelf import resolve_asset
+                    asset, upstream = resolve_asset(
+                        (q.get("app") or [""])[0],
+                        (q.get("asset") or [""])[0])
+                except Exception as e:
+                    self._send(404, {"error": str(e)}); return
+                try:
+                    req = _ur.Request(upstream, headers={
+                        "User-Agent": "AlwaysForever-AppShelf"})
+                    with _ur.urlopen(req, timeout=30) as resp:
+                        length = resp.headers.get("Content-Length")
+                        self.send_response(200)
+                        self.send_header(
+                            "Content-Type", "application/octet-stream")
+                        safe_name = "".join(
+                            c for c in asset["name"]
+                            if c.isalnum() or c in "._-") or "download"
+                        self.send_header(
+                            "Content-Disposition",
+                            'attachment; filename="' + safe_name + '"')
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options",
+                                         "nosniff")
+                        if length:
+                            self.send_header("Content-Length", length)
+                        if asset.get("sha256"):
+                            self.send_header("X-Shelf-SHA256",
+                                             asset["sha256"])
+                        self.end_headers()
+                        import hashlib as _hl
+                        hasher, sent = _hl.sha256(), 0
+                        while True:
+                            chunk = resp.read(262144)
+                            if not chunk:
+                                break
+                            hasher.update(chunk); sent += len(chunk)
+                            self.wfile.write(chunk)
+                        # Receipt in server log only; a mismatch or
+                        # short stream is named, never hidden. The
+                        # panel shows the expected SHA for checking.
+                        if asset.get("sha256") and \
+                                hasher.hexdigest() != asset["sha256"]:
+                            print("shelf download SHA MISMATCH",
+                                  asset["name"], sent, flush=True)
+                        elif asset.get("size") and sent != asset["size"]:
+                            print("shelf download size mismatch",
+                                  asset["name"], sent,
+                                  asset["size"], flush=True)
+                except Exception:
+                    self.close_connection = True
             elif path in STATIC_FILES:
                 name, ctype = STATIC_FILES[path]
                 raw, gz, etag = _static(name)
