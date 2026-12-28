@@ -6,15 +6,17 @@ class ToolboxTest(unittest.TestCase):
         c = catalog()
         self.assertEqual(c["total"], 92)
         self.assertEqual(sum(c["counts"].values()), 92)
-        self.assertGreaterEqual(c["counts"]["functioning"], 45)
+        self.assertEqual(c["counts"], {"functioning": 85, "manual": 7, "not_built": 0})
         for t in c["tools"]:
             self.assertIn(t["status"], ("functioning", "manual", "not_built"))
             self.assertTrue(t["note"])
 
     def test_not_built_and_manual_refuse_honestly(self):
         with self.assertRaises(ValueError) as e:
-            run("qr_generator", {"input": "x"})
-        self.assertIn("not_built", str(e.exception))
+            run("palette_collection", {})
+        self.assertIn("manual", str(e.exception))
+        self.assertIn("<svg", run("qr_generator",
+            {"input": "x"})["result"]["svg"])
         with self.assertRaises(ValueError):
             run("nope_tool", {})
 
