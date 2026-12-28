@@ -21,6 +21,7 @@ STATIC_FILES = {
     "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
+    "/seven-layers.js": ("seven-layers.js", "text/javascript; charset=utf-8"),
     "/agent-guard.js": ("agent-guard.js", "text/javascript; charset=utf-8"),
     "/key-shield.js": ("key-shield.js", "text/javascript; charset=utf-8"),
     "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
@@ -208,7 +209,10 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "guard_receipts_clear", "guard_trifecta_check",
          "shelf_catalog", "shelf_qr",
          "key_shield_register", "key_shield_list", "key_shield_send",
-         "key_shield_forget", "key_shield_audit"]
+         "key_shield_forget", "key_shield_audit",
+         "seven_layers_plan", "seven_layers_cost_model",
+         "dataset_clean_local", "finetune_dataset_build",
+         "injection_guard_test"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -258,6 +262,10 @@ def _dispatch(room, token, method, args):
     # external-capable methods, Factory decisions owner-only, both
     # receipted in the independent monitor (agent_guard.py).
     __import__("kevoroom.agent_guard", fromlist=["enforce_dispatch"]).enforce_dispatch(room, actor, method, args)
+    # Seven-layers injection guard: after (never instead of) the
+    # agent guard; blocks exfiltration/override content from
+    # non-owner actors on content-bearing methods.
+    __import__("kevoroom.seven_layers", fromlist=["enforce_injection_guard"]).enforce_injection_guard(actor, method, args)
     fn = {
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},
@@ -346,6 +354,11 @@ def _dispatch(room, token, method, args):
         "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
         "security_scan": lambda: __import__("kevoroom.security_desk", fromlist=["scan_for_actor"]).scan_for_actor(actor, args.get("path", "")),
         "security_panel": lambda: __import__("kevoroom.security_desk", fromlist=["panel_snapshot"]).panel_snapshot(),
+        "seven_layers_plan": lambda: __import__("kevoroom.seven_layers", fromlist=["seven_layers_plan"]).seven_layers_plan(args.get("spec") or {}),
+        "seven_layers_cost_model": lambda: __import__("kevoroom.seven_layers", fromlist=["cost_model"]).cost_model(args.get("spec") or {}),
+        "dataset_clean_local": lambda: __import__("kevoroom.seven_layers", fromlist=["dataset_clean_local"]).dataset_clean_local(actor, args.get("chats")),
+        "finetune_dataset_build": lambda: __import__("kevoroom.seven_layers", fromlist=["finetune_dataset_build"]).finetune_dataset_build(actor, args.get("pairs"), args.get("spec") or {}),
+        "injection_guard_test": lambda: __import__("kevoroom.seven_layers", fromlist=["injection_guard_test"]).injection_guard_test(args.get("extra")),
         "guard_state": lambda: __import__("kevoroom.agent_guard", fromlist=["state"]).state(room, actor),
         "guard_risk_map": lambda: __import__("kevoroom.agent_guard", fromlist=["risk_map"]).risk_map(room, actor),
         "guard_scopes": lambda: {"scopes": __import__("kevoroom.agent_guard", fromlist=["scopes"]).scopes(room, actor)},
