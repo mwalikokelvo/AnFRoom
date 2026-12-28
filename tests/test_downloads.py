@@ -146,6 +146,27 @@ class DownloadManagerTest(unittest.TestCase):
             self.dir, self.asset["name"] + ".part")))
         self.assertIsNone(mgr.final_path())
 
+    def test_noop_controls_and_double_start_do_not_deadlock(self):
+        # Regression: status() under a plain Lock deadlocked every
+        # no-op control (owner pause/resume/cancel after done hung
+        # the HTTP handler; Windows CI timeout).
+        mgr = DownloadManager(self.dir, opener=opener_for())
+        self.assertEqual(mgr.pause()["status"], "idle")
+        self.assertEqual(mgr.resume()["status"], "idle")
+        self.assertEqual(mgr.cancel()["status"], "idle")
+        gate = threading.Event()
+        mgr = DownloadManager(self.dir,
+                              opener=opener_for(gate=gate))
+        mgr.start(self.asset)
+        time.sleep(0.05)
+        again = mgr.start(self.asset)  # same asset: no-op, no hang
+        self.assertEqual(again["status"], "downloading")
+        gate.set()
+        wait_status(mgr, {"done"})
+        self.assertEqual(mgr.pause()["status"], "done")
+        self.assertEqual(mgr.resume()["status"], "done")
+        self.assertEqual(mgr.cancel()["status"], "done")
+
     def test_hostile_name_and_url_refused(self):
         mgr = DownloadManager(self.dir, opener=opener_for())
         for bad in (dict(self.asset, name="../evil.apk"),

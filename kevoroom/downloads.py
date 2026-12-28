@@ -78,7 +78,10 @@ class DownloadManager:
     def __init__(self, dest_dir, opener=None):
         self.dest = dest_dir
         self.opener = opener or _open
-        self._lock = threading.Lock()
+        # RLock: status() is called while holding the lock on the
+        # no-op paths (pause/resume/cancel idle or done, start
+        # of the same asset while downloading).
+        self._lock = threading.RLock()
         self._thread = None
         self._stop = threading.Event()   # pause or cancel requested
         self._cancel = False
