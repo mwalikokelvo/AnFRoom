@@ -15,8 +15,8 @@ import re
 TERMS = {
     "sidebar": ("ui", "sidebar, 240px, labels beside icons",
                 "the side bit", "width_px and label_icon_gap_px"),
-    "hit area": ("ui", "hit area at least 44x44px", "bigger buttons",
-                 "min_target_px >= 44"),
+    "hit area": ("ui", "hit area at least 48x48px (44 hard floor)", "bigger buttons",
+                 "min_target_px >= 48"),
     "primary action": ("ui", "one primary action per screen",
                        "make it pop", "primary_count == 1"),
     "empty state": ("ui", "empty state with one starter action",
@@ -53,7 +53,7 @@ TERMS = {
 VAGUE = ("clean", "cleaner", "modern", "nice", "nicer", "sleek", "pop",
          "premium", "beautiful", "better", "polished", "fresh", "bold",
          "minimal", "stunning", "professional", "smooth", "smoother")
-HIT_MIN = 44
+HIT_MIN = 48  # thumb target; 44 is the hard floor, never the aim
 
 
 def _num(v, name, lo=0):
@@ -118,9 +118,9 @@ def measured_layout(targets=(), cls=None, tabular_counters=None,
             w, h = _num(t.get("w"), "w"), _num(t.get("h"), "h")
             if w < HIT_MIN or h < HIT_MIN:
                 bad.append(f"{t['name']} {w}x{h}")
-        checks["hit_area_44"] = {"ok": not bad, "bad": bad}
+        checks["hit_area_48"] = {"ok": not bad, "bad": bad}
     else:
-        checks["hit_area_44"] = {"ok": None, "state": "UNVERIFIED"}
+        checks["hit_area_48"] = {"ok": None, "state": "UNVERIFIED"}
     checks["layout_shift"] = {"ok": _num(cls, "cls") < 0.1, "cls": cls} \
         if cls is not None else {"ok": None, "state": "UNVERIFIED"}
     checks["tabular"] = {"ok": tabular_counters is True} \

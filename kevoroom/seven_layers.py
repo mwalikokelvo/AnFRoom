@@ -427,7 +427,7 @@ def finetune_dataset_build(actor, pairs, spec=None):
             "token_estimate": tokens, "epochs": epochs,
             "training_tokens": train_tokens,
             "gpu_hours_estimate": round(gpu_hours, 3),
-            "cost_usd_estimate": _r2(cost),
+            "cost_usd_estimate": round(cost, 6),  # cents-rounding hid small runs as $0
             "assumptions": {"chars_per_token": 4,
                             "train_tokens_per_second":
                                 p["train_tokens_per_second"],

@@ -107,14 +107,17 @@
         d.cost.rework_units_now + " units vs at end " +
         d.cost.rework_units_at_end + " (saved " +
         d.cost.units_saved_by_correcting_now + ")."));
+      var opinionLabel = el("label", "Your opinion ");
       var input = el("input");
-      input.type = "text";
+      input.type = "text"; input.id = "drift-opinion-" + d.n;
+      opinionLabel.htmlFor = input.id;
       input.placeholder = "Your opinion, in your words";
       input.setAttribute("aria-label",
         "Your opinion for decision " + d.n);
       input.style.minHeight = "48px";
       input.style.width = "100%";
-      box.appendChild(input);
+      opinionLabel.appendChild(input);
+      box.appendChild(opinionLabel);
       ["correct_course", "update_intent", "accept_drift"]
         .forEach(function (action) {
           var b = btn(action.replace(/_/g, " "));
