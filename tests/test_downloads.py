@@ -14,9 +14,10 @@ SHA = hashlib.sha256(DATA).hexdigest()
 
 
 class FakeResponse:
-    def __init__(self, data, status=200, gate=None):
+    def __init__(self, data, status=200, gate=None, headers=None):
         self._data, self.status, self._pos = data, status, 0
         self.headers = {"Content-Length": str(len(data))}
+        self.headers.update(headers or {})
         self._gate = gate
 
     def read(self, n=-1):
@@ -44,7 +45,10 @@ def opener_for(data=DATA, seen=None, gate=None, honor_range=True):
         rng = headers.get("Range", "")
         if rng.startswith("bytes=") and honor_range:
             start = int(rng[6:].rstrip("-"))
-            return FakeResponse(data[start:], status=206, gate=gate)
+            return FakeResponse(
+                data[start:], status=206, gate=gate,
+                headers={"Content-Range":
+                         f"bytes {start}-{len(data) - 1}/{len(data)}"})
         return FakeResponse(data, gate=gate)
     return opener
 
@@ -118,10 +122,17 @@ class DownloadManagerTest(unittest.TestCase):
         self.assertIn(st["status"], ("paused", "done"))
         if st["status"] == "paused":
             self.assertGreater(st["downloaded"], 0)
+            partial = st["downloaded"] < len(DATA)
             mgr.resume()
             wait_status(mgr, {"done"})
             ranges = [h.get("Range") for _, h in seen if h.get("Range")]
-            self.assertTrue(ranges, "resume must send a Range header")
+            if partial:
+                self.assertTrue(ranges,
+                                "resume must send a Range header")
+            else:
+                # Paused with a complete .part: resume verifies it
+                # without fetching (no Range, no 416 dead-loop).
+                self.assertEqual(ranges, [])
 
     def test_cancel_removes_partial(self):
         gate = threading.Event()
@@ -161,6 +172,86 @@ class DownloadManagerTest(unittest.TestCase):
         self.assertEqual(again.status()["status"], "paused")
         again.resume()
         wait_status(again, {"done"})
+
+    def _seed_paused(self, directory, count, size, sha, opener):
+        with open(os.path.join(directory, self.asset["name"] + ".part"),
+                  "wb") as f:
+            f.write(DATA[:count])
+        mgr = DownloadManager(directory, opener=opener)
+        mgr.state = {"status": "paused", "name": self.asset["name"],
+                     "url": URL, "size": size, "downloaded": count,
+                     "error": None, "expected_sha256": sha,
+                     "checksums_url": None}
+        mgr._save_meta()
+        return DownloadManager(directory, opener=opener)
+
+    def test_complete_partial_resume_skips_fetch_no_416_loop(self):
+        # Died after the last byte, before hash/rename: resume must
+        # verify the complete .part, never send Range: bytes=<size>-
+        # (a 416 there dead-looped every retry).
+        calls = []
+
+        def opener(url, headers):
+            calls.append((url, dict(headers)))
+            raise AssertionError("complete partial must not fetch")
+
+        mgr = self._seed_paused(self.dir, len(DATA), len(DATA), SHA,
+                                opener)
+        mgr.resume()
+        st = wait_status(mgr, {"done", "failed"})
+        self.assertEqual(st["status"], "done", st)
+        self.assertTrue(st["verified"])
+        self.assertEqual(calls, [])
+        with open(mgr.final_path(), "rb") as f:
+            self.assertEqual(f.read(), DATA)
+
+    def test_wrong_content_range_restarts_not_splices(self):
+        # Unknown size + SHA (source-zip fallback): a 206 starting
+        # anywhere but the partial offset (or with no Content-Range)
+        # must restart from scratch, never splice onto the partial.
+        for label, headers in (
+                ("wrong-start",
+                 {"Content-Range":
+                  f"bytes 0-{len(DATA) - 1}/{len(DATA)}"}),
+                ("missing", {})):
+            with self.subTest(label=label):
+                seen = []
+
+                def opener(url, hdrs, headers=headers, seen=seen):
+                    seen.append(hdrs.get("Range"))
+                    if hdrs.get("Range"):
+                        return FakeResponse(DATA, status=206,
+                                            headers=headers)
+                    return FakeResponse(DATA)
+
+                mgr = self._seed_paused(tempfile.mkdtemp(), 40_000,
+                                        None, None, opener)
+                mgr.resume()
+                st = wait_status(mgr, {"done", "failed"})
+                self.assertEqual(st["status"], "done", st)
+                self.assertIsNone(st["verified"])  # honest, no SHA
+                self.assertEqual(seen, ["bytes=40000-", None])
+                with open(mgr.final_path(), "rb") as f:
+                    self.assertEqual(f.read(), DATA)  # not 145k splice
+
+    def test_wrong_content_range_twice_fails_never_splices(self):
+        def opener(url, headers):
+            start = 40_000 if not headers.get("Range") else 0
+            return FakeResponse(
+                DATA[start:], status=206,
+                headers={"Content-Range":
+                         f"bytes {start}-{len(DATA) - 1}/{len(DATA)}"})
+
+        mgr = self._seed_paused(self.dir, 40_000, None, None, opener)
+        mgr.resume()
+        st = wait_status(mgr, {"done", "failed"})
+        self.assertEqual(st["status"], "failed", st)
+        self.assertIn("wrong offset", st["error"])
+        self.assertIsNone(mgr.final_path())
+        # Partial untouched: nothing was spliced onto it.
+        self.assertEqual(os.path.getsize(
+            os.path.join(self.dir, self.asset["name"] + ".part")),
+            40_000)
 
     def test_parse_checksums(self):
         got = parse_checksums(f"{SHA}  dir/app.apk\njunk line\n"
