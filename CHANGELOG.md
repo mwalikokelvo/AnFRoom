@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Stack Desk: 24 good/better/best platform picks claim-checked
+  Dec 28, 2026, rule-filtered picker, egress/MAU/email/fee cost
+  calculator, ours-map + Cloudflare consolidation plan. Signups,
+  domains, payments, deploys are user taps. Device UNVERIFIED.
+
 - Key Shield: owner-only memory-only secret broker — agents hold
   `{{secret:name}}` placeholders, injection only to the approved
   host/header, TTL expiry with delete receipts, redacted audit,

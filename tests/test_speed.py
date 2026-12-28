@@ -25,7 +25,10 @@ from kevoroom.server import STATIC, _static, make_handler
 # 213,598 / 57,646 before this round); budgets raised to the
 # measured cost plus headroom instead of leaving CI red by default.
 SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
-RAW_BUDGET, GZIP_BUDGET = 230_000, 61_000
+# Dec 28 stack-desk section in index.html: shell measured
+# 61,587 gzipped; gzip budget raised to measured + headroom,
+# panel script itself deferred/accounted below.
+RAW_BUDGET, GZIP_BUDGET = 230_000, 62_000
 # Deferred scripts still cost cold-load bytes (and ride the SW
 # cache), so they are accounted explicitly instead of hiding
 # outside the shell budget. All deferred scripts measured Dec 27
@@ -37,11 +40,13 @@ RAW_BUDGET, GZIP_BUDGET = 230_000, 61_000
 # unchanged, gzip cap raised to 16,400.
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
             "portable.js", "partner-runs.js", "twins.js",
-            "key-shield.js")
+            "key-shield.js", "stack-desk.js")
 # Dec 28 key-shield round: key-shield.js measured ~7.9k raw /
 # ~2.8k gzipped deferred; budgets raised by that measured size
 # so the panel is accounted, not hidden outside the budget.
-DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 56_500, 19_400
+# Dec 28 stack-desk round: stack-desk.js deferred, budgets
+# raised by its measured size so the panel is accounted.
+DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 60_500, 20_800
 # Lazy-on-first-open scripts: not cold load, not precached, still
 # accounted with their own cap instead of hiding outside budgets.
 # toolbox.js measured 4,072 raw / 1,544 gzipped as prepared.
