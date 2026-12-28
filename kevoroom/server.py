@@ -2,6 +2,7 @@
 import gzip, hashlib, json, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from .account_sync import default_store, is_account_path
 from .core import Room
 from .hardening import RateLimiter, WebPolicy, verify_github_signature
 from .imports import loads_bounded
@@ -13,6 +14,7 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/account-sync.js": ("account-sync.js", "text/javascript; charset=utf-8"),
     "/listing-pack.js": ("listing-pack.js", "text/javascript; charset=utf-8"),
     "/portable.js": ("portable.js", "text/javascript; charset=utf-8"),
     "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
@@ -21,7 +23,10 @@ STATIC_FILES = {
     "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
+    "/more.js": ("more.js", "text/javascript; charset=utf-8"),
+    "/code.js": ("code.js", "text/javascript; charset=utf-8"),
     "/seven-layers.js": ("seven-layers.js", "text/javascript; charset=utf-8"),
+    "/stack-desk.js": ("stack-desk.js", "text/javascript; charset=utf-8"),
     "/agent-guard.js": ("agent-guard.js", "text/javascript; charset=utf-8"),
     "/key-shield.js": ("key-shield.js", "text/javascript; charset=utf-8"),
     "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
@@ -30,6 +35,12 @@ STATIC_FILES = {
     "/factory-dispatch.js": ("factory-dispatch.js", "text/javascript; charset=utf-8"),
     "/fresh-probe.js": ("fresh-probe.js", "text/javascript; charset=utf-8"),
     "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
+    "/update.js": ("update.js", "text/javascript; charset=utf-8"),
+    "/fonts/AlwaysForeverSans-Regular.woff2": ("fonts/AlwaysForeverSans-Regular.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverSans-Bold.woff2": ("fonts/AlwaysForeverSans-Bold.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverSans-Display.woff2": ("fonts/AlwaysForeverSans-Display.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverMono-Regular.woff2": ("fonts/AlwaysForeverMono-Regular.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverMono-Bold.woff2": ("fonts/AlwaysForeverMono-Bold.woff2", "font/woff2"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -1061,7 +1072,7 @@ def _optimizer_overnight(room, owner, environ=None):
         return optimizer_tick(room, owner, sources, safe_keys=safe)
 
 def make_handler(room, limiter=None, policy=None, update_checker=None,
-                 download_manager=None):
+                 account_store=None, download_manager=None):
     update_checker = update_checker or UpdateChecker()
     if download_manager is None:
         # In-app update downloads land beside the database (on the
@@ -1072,6 +1083,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
         download_manager = DownloadManager(os.path.join(base, "downloads"))
     limiter = limiter or RateLimiter()
     policy = policy or WebPolicy()  # bad allowlist config fails at startup
+    accounts = account_store or default_store()
     class H(BaseHTTPRequestHandler):
         # HTTP/1.1 keep-alive (every response carries Content-Length):
         # the default HTTP/1.0 paid a fresh connection per asset and
@@ -1125,6 +1137,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 and bool(self.headers.get("Authorization", "")[7:].strip())
             bootstrap = path == "/api/register_agent" and not room.db.execute(
                 "SELECT 1 FROM agents WHERE role='owner'").fetchone()
+            bootstrap = bootstrap or is_account_path(path)
             self._cors_origin = policy.check(
                 method, path, self.headers, has_bearer=bearer,
                 bootstrap_open=bootstrap)
@@ -1142,7 +1155,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     raise PermissionError("origin not allowed")
                 self.send_response(204)
                 self.send_header("Access-Control-Allow-Origin", self._cors_origin)
-                self.send_header("Access-Control-Allow-Methods", "GET, POST")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
                 self.send_header("Access-Control-Allow-Headers",
                                  "Authorization, Content-Type")
                 self.send_header("Access-Control-Max-Age", "600")
@@ -1172,7 +1185,10 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 self._check("GET", path)
             except PermissionError as e:
                 self._send(403, {"error": str(e)}); return
-            if path == "/health": self._send(*health(room))
+            if is_account_path(path):
+                status, obj = accounts.handle("GET", path, self.headers)
+                self._send(status, obj)
+            elif path == "/health": self._send(*health(room))
             elif path in ("/update-download-status",
                           "/update-download-file"):
                 if not self._owner_ok():
@@ -1296,7 +1312,49 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
             # would be parsed as the next request, so close.
             self.close_connection = True
             self._send(405, {"error": "method not allowed"})
-        do_PUT = do_PATCH = do_DELETE = _reject_method
+        do_PATCH = _reject_method
+        def _write_account(self, method):
+            # PUT /api/sync/<ns> and DELETE /api/account only; every
+            # other PUT/DELETE stays refused. Same body guards as POST.
+            path = self.path.split("?", 1)[0]
+            if not is_account_path(path):
+                self._reject_method(); return
+            body_read = False
+            try:
+                self._check(method, path)
+                if self.headers.get("Transfer-Encoding"):
+                    raise ValueError("chunked requests not supported")
+                if len(self.headers.get_all("Content-Length") or []) > 1:
+                    raise ValueError("duplicate Content-Length")
+                try:
+                    n = int(self.headers.get("Content-Length", 0))
+                except ValueError:
+                    raise ValueError("bad Content-Length")
+                if n < 0 or n > 16_000_000: raise ValueError("request too large")
+                raw = self._read_body(n); body_read = True
+                client = self.client_address[0] if self.client_address else "local"
+                limiter.check(client, "body")
+                ctype = (self.headers.get("Content-Type") or "")
+                ctype = ctype.split(";", 1)[0].strip().lower()
+                if ctype and ctype != "application/json":
+                    raise ValueError("request body must be application/json")
+                body = loads_bounded(raw or b"{}")
+                if not isinstance(body, dict): raise ValueError("body must be an object")
+                status, obj = accounts.handle(method, path, self.headers, body)
+                if status == 401:
+                    limiter.check(client, "auth_failure")
+                self._send(status, obj)
+            except PermissionError as e:
+                if not body_read:
+                    self.close_connection = True
+                code = 429 if "rate limit" in str(e) else 403
+                self._send(code, {"error": str(e)})
+            except (ValueError, KeyError, TypeError) as e:
+                if not body_read:
+                    self.close_connection = True
+                self._send(400, {"error": str(e) or "bad request"})
+        def do_PUT(self): self._write_account("PUT")
+        def do_DELETE(self): self._write_account("DELETE")
         def _read_body(self, n):
             end = time.monotonic() + self.body_deadline
             chunks, got = [], 0
@@ -1331,7 +1389,8 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     n = int(self.headers.get("Content-Length", 0))
                 except ValueError:
                     raise ValueError("bad Content-Length")
-                if n < 0 or n > 1_000_000: raise ValueError("request too large")
+                cap = 16_000_000 if is_account_path(self.path) else 1_000_000
+                if n < 0 or n > cap: raise ValueError("request too large")
                 if n and self.path != "/webhooks/github":
                     # JSON only, no uploads: a declared non-JSON type
                     # (multipart, form, octet-stream) is refused. An
@@ -1373,7 +1432,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     limiter.check(client, "intake_body")
                 else:
                     limiter.check(client, "body")
-                    if bearer and not bootstrap:
+                    if bearer and not bootstrap and not is_account_path(self.path):
                         try:
                             room.auth(bearer)
                         except PermissionError as e:
@@ -1383,6 +1442,13 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 body = loads_bounded(raw or b"{}")
                 if not isinstance(body, dict): raise ValueError("body must be an object")
                 token = bearer or body.get("token")
+                account_path = self.path.split("?", 1)[0]
+                if is_account_path(account_path):
+                    status, obj = accounts.handle("POST", account_path,
+                                                  self.headers, body)
+                    if status == 401:
+                        limiter.check(client, "auth_failure")
+                    self._send(status, obj); return
                 if self.path == "/mcp":
                     m, p = body.get("method"), body.get("params") or {}
                     if not isinstance(p, dict): raise ValueError("params must be an object")

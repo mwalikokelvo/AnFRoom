@@ -48,7 +48,10 @@ PRESETS = ("every_stage", "drift_threshold", "danger_only", "off")
 _STRICTNESS = {"off": 0, "danger_only": 1, "drift_threshold": 2,
                "every_stage": 3}
 DEFAULT_PRESET = "drift_threshold"
-DEFAULT_THRESHOLD = 30
+# Gate opens once the band leaves on-track (band_for: drifting
+# starts at 20); 30 let a check missing 1 of 3 intended items
+# (score 23, drifting) pass without an opinion slot.
+DEFAULT_THRESHOLD = 20
 DANGER_FLAGS = {"destructive", "irreversible", "security_weakening",
                 "data_loss_risk", "spending", "release", "public",
                 "secrets", "access"}
@@ -243,6 +246,13 @@ def set_preset(room, actor, preset, threshold=None):
     room.db.commit()
     _ledger(room, None, "preset_set", actor["id"],
             {"from": cur, "to": preset, "threshold": threshold})
+    if agent["role"] != "owner":
+        # Tightening receipt only: status() is owner-only (jobs +
+        # needs-you), and returning it made an allowed tighten
+        # raise PermissionError after the preset already changed.
+        return {"preset": preset, "threshold": threshold,
+                "presets": list(PRESETS), "stages": list(STAGES),
+                "label": "preset tightened; owner status unchanged"}
     return status(room, actor)
 
 

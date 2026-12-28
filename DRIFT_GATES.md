@@ -25,7 +25,7 @@ Opinion injection along the process makes a better product.
   × drift/100), units saved by correcting now. Labelled estimate,
   never measured time.
 - **Gate presets**: `every_stage` / `drift_threshold` (default,
-  threshold 30) / `danger_only` / `off`. Off needs owner
+  threshold 20, the drifting band start) / `danger_only` / `off`. Off needs owner
   permission: an agent may only tighten gates, never loosen or
   disable them (refusal ledgered). Danger flags pause for the
   owner under every preset, off included — labelled in the panel.

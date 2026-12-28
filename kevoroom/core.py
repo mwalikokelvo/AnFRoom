@@ -148,6 +148,14 @@ class Room:
         from .tokens import ensure as _ensure_tokens
         _ensure_tokens(self)
 
+    def close(self):
+        """Release the SQLite handle (Windows cannot delete/move
+        an open db file). Idempotent."""
+        with self.lock:
+            if self.db is not None:
+                self.db.close()
+                self.db = None
+
     # -- helpers ---------------------------------------------------------
     def _audit(self, agent_id, action, detail=""):
         self.db.execute("INSERT INTO audit(agent_id,action,detail,created) VALUES(?,?,?,?)",

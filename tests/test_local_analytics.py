@@ -254,7 +254,7 @@ class LocalAnalyticsTest(unittest.TestCase):
         self.assertIn("Local analytics", index)
         self.assertIn("OFF by default", index)
         self.assertIn("NOT built", index)
-        self.assertIn("/analytics.js", index)
+        self.assertNotIn('src="/analytics.js"', index)  # lazy, not cold load
 
 
 if __name__ == "__main__":

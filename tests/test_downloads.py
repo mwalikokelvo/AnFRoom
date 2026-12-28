@@ -190,15 +190,22 @@ class UpdatePayloadTest(unittest.TestCase):
 
 class NoRerouteGuardTest(unittest.TestCase):
     def test_no_external_download_reroute_in_shell(self):
-        for name in ("app.js", "intake.js", "portable.js", "toolbox.js"):
+        for name in ("app.js", "intake.js", "portable.js", "toolbox.js",
+                     "update.js", "app-shelf.js", "more.js",
+                     "account-sync.js"):
             text = (STATIC / name).read_text(encoding="utf-8")
             self.assertNotIn("window.open", text, name)
             self.assertNotIn("huggingface", text.lower(), name)
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        self.assertIn("Download update in app", app)
-        self.assertIn("/api/update_download", app)
-        self.assertNotIn("on the release page", app)
-        self.assertNotIn("Opened the download", app)
+        # Dialog is lazy update.js (loaded only when an update is
+        # available); app.js keeps the check + loader, never a reroute.
+        self.assertIn('"/update.js"', app)
+        update = (STATIC / "update.js").read_text(encoding="utf-8")
+        self.assertIn("Download update in app", update)
+        self.assertIn("/api/update_download", update)
+        for text in (app, update):
+            self.assertNotIn("on the release page", text)
+            self.assertNotIn("Opened the download", text)
 
 
 if __name__ == "__main__":

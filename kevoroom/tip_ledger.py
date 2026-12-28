@@ -175,14 +175,17 @@ def import_csv(room, actor, text):
         raise ValueError("csv too large (max 200000 chars)")
     _scan(text)
     try:
-        rows = list(csv.DictReader(io.StringIO(text), strict=True))
+        reader = csv.DictReader(io.StringIO(text), strict=True)
+        # fieldnames keeps duplicates; row dicts would collapse them
+        # and a duplicated column could smuggle a second value past.
+        fieldnames = list(reader.fieldnames or [])
+        rows = list(reader)
     except csv.Error as exc:
         raise ValueError(f"csv refused: {exc}")
     if not rows:
         raise ValueError("csv has no data rows")
     if len(rows) > 500:
         raise ValueError("csv has too many rows (max 500)")
-    fieldnames = list(rows[0].keys())
     if len(fieldnames) != len(set(fieldnames)):
         raise ValueError("csv header has duplicate columns")
     header = set(fieldnames)
@@ -193,7 +196,7 @@ def import_csv(room, actor, text):
             f"columns from {sorted(_CSV_COLS)}")
     clean = []
     for i, r in enumerate(rows, start=2):
-        if any(v is None for v in r.values()):
+        if None in r or any(v is None for v in r.values()):  # extra/missing fields
             raise ValueError(f"csv row {i}: wrong number of fields")
         raw_amount = (r.get("amount_cents") or "").strip()
         if not re.fullmatch(r"[0-9]+", raw_amount):

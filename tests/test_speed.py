@@ -19,16 +19,32 @@ from kevoroom.server import STATIC, _static, make_handler
 # room-doctor, retention, reel and ack panels: measured 197,257
 # raw / 53,115 gzipped; raw budget raised to 205,000, gzip
 # budget -- the actual cold-load cost -- still unchanged.
-# Dec 28 one-tap in-app download dialog (progress/pause/resume/
-# cancel/retry/SHA/activate, replacing the external reroute):
-# measured 223,009 raw / 59,979 gzipped (main was already over at
-# 213,598 / 57,646 before this round); budgets raised to the
-# measured cost plus headroom instead of leaving CI red by default.
+# Dec 28 one-tap in-app download dialog + app-shelf/self-improve/
+# agent-guard/key-shield panels: main raised these budgets to
+# 230,000/61,000 (measured 223,009/59,979). The #152 refresh
+# restores 205,000/55,300 instead of keeping the raise: the update
+# dialog moved verbatim to lazy update.js (loaded only when an
+# update is available) and More-group automation/public-stop
+# handlers to lazy more.js. No feature trimmed; measured after:
+# 202,360 raw / 54,996 gzipped.
 SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
-# Dec 28 stack-desk section in index.html: shell measured
-# 61,587 gzipped; gzip budget raised to measured + headroom,
-# panel script itself deferred/accounted below.
-RAW_BUDGET, GZIP_BUDGET = 230_000, 62_000
+# Landing-8 refresh (Dec 28): main then raised shell again to
+# 230,000/62,000 (stack-desk section; shell measured 61,587
+# gzipped) and deferred to 60,500/20,800, with seven-layers/
+# drift-gates/paved-paths/factory-dispatch/fresh-probe deferred
+# but unaccounted and stack-desk.js not even served (404, yet
+# SW-precached). Refresh restores the original 205,000/55,000
+# shell cap -- the branch's interim 55,300 left only 4 bytes of
+# margin against 55,000 -- by externalizing, never trimming or
+# raising: all six new panels lazy on first More open (paved/
+# fresh/factory join More like main's seven/stack/drift instead
+# of sitting unmapped on overview), and the Code-group Lanes +
+# Gate code moved verbatim from app.js to lazy code.js, loaded
+# on first Code open, dashboard reaching its renderers via
+# globalThis. Measured after: 197,786 raw / 54,375 gzipped
+# (margin 7,214/625). SW bumped to v13, past main's v12; lazy
+# panels are not SW-precached.
+RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 # Deferred scripts still cost cold-load bytes (and ride the SW
 # cache), so they are accounted explicitly instead of hiding
 # outside the shell budget. All deferred scripts measured Dec 27
@@ -39,23 +55,55 @@ RAW_BUDGET, GZIP_BUDGET = 230_000, 62_000
 # 16,194 gzipped (main headroom was 36 gzipped bytes); raw cap
 # unchanged, gzip cap raised to 16,400.
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
-            "portable.js", "partner-runs.js", "twins.js",
-            "key-shield.js", "stack-desk.js")
-# Dec 28 key-shield round: key-shield.js measured ~7.9k raw /
-# ~2.8k gzipped deferred; budgets raised by that measured size
-# so the panel is accounted, not hidden outside the budget.
-# Dec 28 stack-desk round: stack-desk.js deferred, budgets
-# raised by its measured size so the panel is accounted.
-DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 60_500, 20_800
-# Lazy-on-first-open scripts: not cold load, not precached, still
-# accounted with their own cap instead of hiding outside budgets.
-# toolbox.js measured 4,072 raw / 1,544 gzipped as prepared.
-# Dec 27 toolbox-36 round: file picker + download + browser
-# voice/screen recording + auto-subtitle capture measured
-# 9,090 raw / 3,075 gzipped; lazy budget raised to match --
-# still not cold load, not precached, still accounted.
-LAZY = ("toolbox.js",)
-LAZY_RAW_BUDGET, LAZY_GZIP_BUDGET = 9_500, 3_300
+            "portable.js", "partner-runs.js", "twins.js")
+# Main raised deferred to 56,500/19,400 for key-shield.js; the
+# refresh makes key-shield (and agent-guard/self-improve/app-shelf,
+# deferred but unaccounted on main) lazy-on-More-open instead, so
+# the 48,000/16,400 cap stands. Measured 47,996/16,272.
+DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_400
+# Lazy-on-first-open / opt-in scripts: not cold load, not precached,
+# still accounted with their own caps instead of hiding outside
+# budgets. Combined tuple cap is the exact sum; per-file caps are
+# asserted separately so no file can eat another's headroom.
+# account-sync: signed-in device or section open (29,152/8,388).
+# toolbox 9,360/3,155. more: More-group panels moved out of the
+# shell Dec 28 (15,367/4,546 after automation/public-stop joined).
+# analytics/tips/security-desk/agent-guard/self-improve/app-shelf/
+# key-shield: lazy on group open (2,725/929, 1,927/798, 2,955/1,271,
+# 6,829/2,345, 4,380/1,668, 6,248/2,225, 8,154/2,892).
+# update: dialog loaded only when an update is available
+# (13,056/4,070); one-tap in-app download, never rerouted.
+# code: Code-group Lanes + Gate verbatim from app.js (11,207/3,431),
+# lazy on first Code open. seven-layers/stack-desk/drift-gates/
+# paved-paths/fresh-probe/factory-dispatch: main's Dec 28 panels,
+# lazy on first More open (5,847/2,172, 4,227/1,622, 6,196/2,213,
+# 17,650/5,649, 19,125/6,329, 16,417/5,949).
+LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
+        "analytics.js", "tips.js", "security-desk.js",
+        "agent-guard.js", "self-improve.js", "app-shelf.js",
+        "key-shield.js", "update.js", "seven-layers.js",
+        "stack-desk.js", "drift-gates.js", "paved-paths.js",
+        "fresh-probe.js", "factory-dispatch.js")
+LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
+             "toolbox.js": (9_500, 3_300),
+             "more.js": (16_000, 4_900),
+             "analytics.js": (3_000, 1_100),
+             "tips.js": (2_200, 950),
+             "security-desk.js": (3_300, 1_500),
+             "agent-guard.js": (7_300, 2_700),
+             "self-improve.js": (4_800, 2_000),
+             "app-shelf.js": (6_700, 2_600),
+             "key-shield.js": (8_600, 3_200),
+             "update.js": (13_700, 4_500),
+             "code.js": (11_800, 3_700),
+             "seven-layers.js": (6_200, 2_400),
+             "stack-desk.js": (4_600, 1_850),
+             "drift-gates.js": (6_600, 2_450),
+             "paved-paths.js": (18_500, 6_100),
+             "fresh-probe.js": (20_000, 6_800),
+             "factory-dispatch.js": (17_300, 6_400)}
+LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
+LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
 
 class SpeedTest(unittest.TestCase):
@@ -134,18 +182,50 @@ class SpeedTest(unittest.TestCase):
         self.assertLessEqual(shell_raw + raw,
                              RAW_BUDGET + DEFERRED_RAW_BUDGET)
 
+    def test_lazy_account_sync_is_accounted_not_hidden(self):
+        raw = (STATIC / "account-sync.js").stat().st_size
+        gz = len(_static("account-sync.js")[1])
+        cap_raw, cap_gz = LAZY_CAPS["account-sync.js"]
+        self.assertLessEqual(raw, cap_raw, f"account-sync {raw} raw")
+        self.assertLessEqual(gz, cap_gz, f"account-sync {gz} gzipped")
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('<script src="/account-sync.js" defer>', index)
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        self.assertNotIn("account-sync.js", sw)
+
     def test_lazy_toolbox_is_accounted_not_hidden(self):
-        raw = sum((STATIC / n).stat().st_size for n in LAZY)
-        gz = sum(len(_static(n)[1]) for n in LAZY)
-        self.assertLessEqual(raw, LAZY_RAW_BUDGET, f"lazy {raw} raw bytes")
-        self.assertLessEqual(gz, LAZY_GZIP_BUDGET, f"lazy {gz} gzipped bytes")
+        raw = (STATIC / "toolbox.js").stat().st_size
+        gz = len(_static("toolbox.js")[1])
+        cap_raw, cap_gz = LAZY_CAPS["toolbox.js"]
+        self.assertLessEqual(raw, cap_raw, f"toolbox {raw} raw bytes")
+        self.assertLessEqual(gz, cap_gz, f"toolbox {gz} gzipped bytes")
         index = (STATIC / "index.html").read_text()
         sw = (STATIC / "sw.js").read_text()
         app = (STATIC / "app.js").read_text()
         self.assertNotIn('src="/toolbox.js"', index)  # not cold load
         self.assertNotIn('"/toolbox.js"', sw)  # not precached
         self.assertIn('"toolbox-h"', app)  # mapped to a rail group
-        self.assertIn('s.src="/toolbox.js"', app)  # lazy loader present
+        self.assertIn('lazy("toolbox.js"', app)  # lazy loader present
+
+    def test_lazy_combined_tuple_within_summed_caps(self):
+        raw = sum((STATIC / n).stat().st_size for n in LAZY)
+        gz = sum(len(_static(n)[1]) for n in LAZY)
+        self.assertLessEqual(raw, LAZY_RAW_BUDGET, f"lazy {raw} raw")
+        self.assertLessEqual(gz, LAZY_GZIP_BUDGET, f"lazy {gz} gzipped")
+
+    def test_every_lazy_file_capped_not_precached_not_deferred(self):
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        app = (STATIC / "app.js").read_text(encoding="utf-8")
+        for name in LAZY:
+            raw = (STATIC / name).stat().st_size
+            gz = len(_static(name)[1])
+            cap_raw, cap_gz = LAZY_CAPS[name]
+            self.assertLessEqual(raw, cap_raw, f"{name} {raw} raw")
+            self.assertLessEqual(gz, cap_gz, f"{name} {gz} gzipped")
+            self.assertNotIn(f'src="/{name}"', index, name)
+            self.assertNotIn(f'"/{name}"', sw, name)
+            self.assertIn(name, app, name)  # a loader names it
 
     def test_static_gzip_etag_and_api_stays_no_store(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.r))

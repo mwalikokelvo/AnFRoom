@@ -293,9 +293,13 @@ class HttpAndUiTest(unittest.TestCase):
             room.db.close()
         app = (STATIC / "app.js").read_text(encoding="utf-8")
         for text in ("/update-check", "kevoroom-update-skip",
-                     "kevoroom-update-snooze", "21600000",
-                     "Download update in app", "Skip this version", "update-dialog"):
+                     "kevoroom-update-snooze", "21600000", '"/update.js"'):
             self.assertIn(text, app)
+        # Dialog moved verbatim to lazy update.js (shell cap intact).
+        update = (STATIC / "update.js").read_text(encoding="utf-8")
+        for text in ("Download update in app", "Skip this version",
+                     "update-dialog"):
+            self.assertIn(text, update)
         self.assertIn('mode: "same-origin"', app)
         self.assertIn('if (!token || !lastDashboard) return;', app)
         self.assertIn('headers: {"Authorization": "Bearer " + token}', app)
@@ -308,7 +312,8 @@ class HttpAndUiTest(unittest.TestCase):
         # Bump with every release tag, or installs prompt forever
         # for the version they already run (v0.1.1 shipped 0.1.0).
         self.assertEqual(__version__, "0.2.0")  # = latest release tag
-        self.assertIn("python -m kevoroom", app)
-        self.assertIn("Rollback is the old folder", app)
-        self.assertIn("pickUpdateAsset", app)
-        self.assertIn('"cancel"', app)  # Esc snoozes like Later
+        self.assertIn("python -m kevoroom", update)
+        self.assertIn("Rollback is the old folder", update)
+        self.assertIn("pickUpdateAsset", update)
+        self.assertIn('"cancel"', update)  # Esc snoozes like Later
+        self.assertNotIn("innerHTML", update)

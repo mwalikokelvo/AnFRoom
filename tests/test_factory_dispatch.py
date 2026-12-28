@@ -144,4 +144,9 @@ class FactoryDispatchTests(unittest.TestCase):
                 assert needle in src, needle
             html = index.read_text(encoding="utf-8")
             assert "factory-dispatch-app" in html
-            assert "/factory-dispatch.js" in html
+            # Lazy on first More open (shell caps restored,
+            # SPEED.md): loader in app.js, no defer tag in index.
+            assert 'src="/factory-dispatch.js"' not in html
+            app = (ROOT / "kevoroom" / "static" / "app.js").read_text(
+                encoding="utf-8")
+            assert 'lazy("factory-dispatch.js"' in app

@@ -204,7 +204,11 @@ class DriftGatesTest(unittest.TestCase):
         self.assertIn("drift_inject_opinion", js)
         index = (static / "index.html").read_text()
         self.assertIn("drift-gates-app", index)
-        self.assertIn("/drift-gates.js", index)
+        # Lazy on first More open (shell caps restored, SPEED.md):
+        # loader in app.js, no cold-load defer tag in index.
+        self.assertNotIn('src="/drift-gates.js"', index)
+        app = (static / "app.js").read_text()
+        self.assertIn('lazy("drift-gates.js"', app)
 
 
 if __name__ == "__main__":

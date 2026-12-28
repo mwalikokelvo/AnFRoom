@@ -367,7 +367,7 @@ public class MainActivity extends Activity {
             web.addJavascriptInterface(new DownloadBridge(),
                     "KevoRoomNative");
         }
-        web.setDownloadListener((url, userAgent, disposition, mime,
+        web.setDownloadListener((downloadUrl, userAgent, disposition, mime,
                                  length) -> {
             String name = "kevoroom-download";
             if (disposition != null) {
@@ -376,11 +376,11 @@ public class MainActivity extends Activity {
                         .matcher(disposition);
                 if (m.find()) name = m.group(1);
             }
-            if (localRoom && url != null && url.startsWith("blob:")) {
+            if (localRoom && downloadUrl != null && downloadUrl.startsWith("blob:")) {
                 String safeName = name.replaceAll(
                         "[^A-Za-z0-9._+ -]", "_");
                 web.evaluateJavascript(
-                    "fetch('" + url + "').then(r=>r.blob()).then(b=>{"
+                    "fetch('" + downloadUrl + "').then(r=>r.blob()).then(b=>{"
                     + "const fr=new FileReader();"
                     + "fr.onload=()=>KevoRoomNative.saveBase64('"
                     + safeName + "',fr.result);"

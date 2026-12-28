@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for process_folder.py — run: python3 -m unittest tools.test_process_folder
 or python3 tools/test_process_folder.py from the spine root."""
-import hashlib, sys, tempfile, unittest, zipfile
+import hashlib, json, sys, tempfile, unittest, zipfile
 from pathlib import Path
 
 from kevoroom import process_folder as pf
@@ -37,7 +37,7 @@ class ProcessFolder(unittest.TestCase):
 
     def test_secret_flagged_without_value(self):
         (self.root / "examples" / "good.md").write_text(
-            "api_key = 'abcd1234efgh5678'\n")
+            "api_key = 'abcd1234efgh5678'\n")  # guard:allow G01
         errors, _, _ = pf.lint(self.root)
         hits = [e for e in errors if "secret" in e]
         self.assertTrue(hits)
@@ -65,6 +65,9 @@ class ProcessFolder(unittest.TestCase):
         out = Path(self.td.name) / "pack.zip"
         info = pf.pack(self.root, out)
         self.assertGreater(info["files"], 5)
+        with zipfile.ZipFile(out) as z:
+            manifest = json.loads(z.read("weekly-review/MANIFEST.json"))
+        self.assertTrue(all("\\" not in k for k in manifest["files"]), manifest["files"])
         errors, vinfo = pf.verify(out)
         self.assertEqual(errors, [])
         # Tamper: rewrite one file inside the zip.
