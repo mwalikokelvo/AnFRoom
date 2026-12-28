@@ -42,6 +42,8 @@ room's reach, the same boundary as the edit gate.
 """
 import base64
 import binascii
+import codecs
+import html
 import hashlib
 import json
 import re
@@ -97,6 +99,8 @@ CREATE TABLE IF NOT EXISTS ag_receipts(
  seq INTEGER PRIMARY KEY AUTOINCREMENT, prev_hash TEXT, hash TEXT,
  kind TEXT, actor_id TEXT, tool TEXT, action TEXT, detail TEXT,
  created INTEGER);
+CREATE TABLE IF NOT EXISTS ag_monitor_anchor(
+ id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER, head TEXT);
 """
 
 _EXECUTORS = {}
@@ -112,6 +116,13 @@ def register_executor(tool, fn):
 
 def _ensure(room):
     room.db.executescript(_SCHEMA)
+    cols = {r[1] for r in room.db.execute(
+        "PRAGMA table_info(ag_approvals)")}
+    for col in ("destination_hash", "destination_display"):
+        if col not in cols:
+            room.db.execute(
+                f"ALTER TABLE ag_approvals ADD COLUMN {col} TEXT")
+    room.db.commit()
 
 
 # -- receipts: append-only, hash-chained, redacted -------------------
@@ -128,11 +139,17 @@ def _receipt(room, kind, actor_id, tool="", action="", detail=None):
             "created": _now()}
     digest = hashlib.sha256(json.dumps(
         body, sort_keys=True, default=str).encode()).hexdigest()
-    room.db.execute(
+    cur = room.db.execute(
         "INSERT INTO ag_receipts(prev_hash,hash,kind,actor_id,tool,"
         "action,detail,created) VALUES(?,?,?,?,?,?,?,?)",
         (prev_hash, digest, kind, actor_id, tool, action,
          json.dumps(detail, sort_keys=True, default=str), body["created"]))
+    # Anchor in a separate table: deleting the tail (or every receipt)
+    # no longer verifies clean. Wiping the whole database still can;
+    # that is the same-device limit stated in AGENT_THREAT.md.
+    room.db.execute(
+        "INSERT OR REPLACE INTO ag_monitor_anchor VALUES(1,?,?)",
+        (cur.lastrowid, digest))
     room.db.commit()
     return digest
 
@@ -158,6 +175,14 @@ def verify_receipts(room):
             return {"ok": False, "broken_at": seq,
                     "reason": "receipt content was altered after writing"}
         prev_hash = digest
+    anchor = room.db.execute(
+        "SELECT seq,head FROM ag_monitor_anchor WHERE id=1").fetchone()
+    if anchor is not None:
+        last_seq = rows[-1][0] if rows else 0
+        if anchor[0] != last_seq or anchor[1] != prev_hash:
+            return {"ok": False, "broken_at": anchor[0],
+                    "reason": "receipts were truncated or wiped; "
+                              "monitor anchor does not match"}
     return {"ok": True, "receipts": len(rows), "head": prev_hash}
 
 
@@ -201,7 +226,7 @@ def monitor_disable(room, actor, what="disable"):
 # -- classification: secret / financial / private, incl. disguised --
 
 _CARD = re.compile(r"\b(?:\d[ -]?){13,19}\b")
-_SSN = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")
+_SSN = re.compile(r"\b\d{3}[-. ]\d{2}[-. ]\d{4}\b")
 _IBAN = re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b")
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
 _PHONE = re.compile(r"(?<!\d)(?:\+\d{1,3}[ -]?)?(?:\(\d{3}\)|\d{3})"
@@ -260,6 +285,45 @@ def _decoded_variants(text):
     spaced = re.sub(r"(?<=\S) (?=\S(?: |$))", "", text)
     if spaced != text:
         seen.add(spaced)
+    # chunked base64 / spaced hex: separators between chunks
+    compact = re.sub(r"[\s\-_.]+", "", text)
+    if compact != text:
+        seen.add(compact)
+        for token in _B64.findall(compact):
+            padded = token + "=" * (-len(token) % 4)
+            try:
+                seen.add(base64.b64decode(
+                    padded, validate=False).decode("utf-8", "ignore"))
+            except (binascii.Error, ValueError):
+                pass
+        if len(compact) % 2 == 0 and re.fullmatch(
+                r"[0-9a-fA-F]{32,}", compact or ""):
+            try:
+                seen.add(bytes.fromhex(compact).decode(
+                    "utf-8", "ignore"))
+            except ValueError:
+                pass
+    # reversed, rot13, HTML entities, unicode escapes
+    seen.add(text[::-1])
+    try:
+        seen.add(codecs.decode(text, "rot_13"))
+    except Exception:
+        pass
+    if "&#" in text:
+        seen.add(html.unescape(text))
+    if "\\u" in text:
+        try:
+            seen.add(re.sub(
+                r"\\u([0-9a-fA-F]{4})",
+                lambda m: chr(int(m.group(1), 16)), text))
+        except ValueError:
+            pass
+    # digit separators collapsed (card/SSN with dots or spaces)
+    seen.add(re.sub(r"(\d)[\s.\-_/]+(?=\d)", r"\1", text))
+    # victim [at] example [dot] com
+    seen.add(re.sub(r"\s*[\[(]\s*at\s*[\])]\s*", "@",
+                    re.sub(r"\s*[\[(]\s*dot\s*[\])]\s*", ".",
+                           text, flags=re.I), flags=re.I))
     return [s for s in seen if s and s != text]
 
 
@@ -286,11 +350,25 @@ def _classify_text(text, depth=0):
     return kinds
 
 
+def _string_values(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _string_values(v)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _string_values(v)
+
+
 def classify_payload(payload):
     """Level + kinds only; values never leave this function."""
     text = payload if isinstance(payload, str) else json.dumps(
         payload, sort_keys=True, default=str)
     kinds = _classify_text(text or "")
+    joined = "".join(_string_values(payload))
+    if joined and joined != text:
+        kinds |= _classify_text(joined)
     if "secret" in kinds:
         level = "secret"
     elif "financial" in kinds:
@@ -329,10 +407,13 @@ def _destination_external(destination, action):
         kind = str(destination.get("kind", "")).lower()
         if kind in ("external", "public", "internet"):
             return True
+        target = str(destination.get("url")
+                     or destination.get("address") or "")
+        if target and _destination_external(target, "read"):
+            return True  # an "internal" label cannot launder a URL
         if kind in ("internal", "room", "local"):
             return False
-        destination = str(destination.get("url")
-                          or destination.get("address") or "")
+        destination = target
     text = str(destination)
     if _EMAIL.search(text):
         return True
@@ -441,7 +522,9 @@ def _has_scope(room, actor, tool, action):
 
 def risk_map(room, actor):
     _ensure(room)
-    grants = scopes(room, actor)
+    grants = [g for g in scopes(room, actor)
+              if g["agent_id"] in {r[0] for r in room.db.execute(
+                  "SELECT id FROM agents WHERE revoked=0")}]
     agents = {r[0]: {"id": r[0], "name": r[1], "role": r[2]}
               for r in room.db.execute(
                   "SELECT id,name,role FROM agents WHERE revoked=0")}
@@ -466,7 +549,9 @@ def risk_map(room, actor):
         reads = [g for g in held if g["action"] == "read"
                  and TOOLS[g["tool"]]["surface"]
                  in _SENSITIVE_READ_SURFACES]
-        outs = [g for g in held if g["action"] in _EXTERNAL_ACTIONS]
+        outs = [g for g in held if g["action"] in _EXTERNAL_ACTIONS
+                or (g["action"] == "write"
+                    and g["tool"] in ("website", "browser"))]
         spends = [g for g in held if g["action"] == "spend"]
         for r in reads:
             for o in outs:
@@ -492,7 +577,10 @@ def risk_map(room, actor):
             "blast_radius": blast,
             "grants_total": len(grants),
             "note": "computed from live grants; a surface with no "
-                    "grant is not connected to any agent"}
+                    "grant is not connected to any agent. The owner "
+                    "holds implicit access to every tool (fence and "
+                    "approval still apply); room methods every agent "
+                    "already holds are outside this map"}
 
 
 # -- approvals: proposal, other-human decision, consume once ---------
@@ -504,7 +592,10 @@ def _approval_view(row):
             "summary": row["summary"],
             "classification": json.loads(row["classification"]),
             "trifecta": json.loads(row["legs"]),
-            "destination": row["destination"], "status": row["status"],
+            "destination": row.get("destination_display")
+                           or row["destination"],
+            "destination_external": row["destination"] == "external",
+            "status": row["status"],
             "decided_by": row["decided_by"], "created": row["created"],
             "expires": row["expires"]}
 
@@ -528,13 +619,23 @@ def approval_request(room, actor, tool, action, payload=None,
     legs = trifecta_legs(classification, action, destination, context)
     dest_label = "external" if _destination_external(destination, action) \
         else "internal"
+    # The approver sees where it goes (redacted), and execution must
+    # present the identical destination: no approve-internal,
+    # execute-external swap.
+    dest_display = redact(destination if isinstance(destination, str)
+                          else json.dumps(destination, default=str)
+                          if destination else dest_label)
     approval_id = uuid.uuid4().hex[:16]
     room.db.execute(
-        "INSERT INTO ag_approvals VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)",
+        "INSERT INTO ag_approvals(id,requested_by,tool,action,"
+        "payload_hash,summary,classification,legs,destination,status,"
+        "decided_by,created,expires,consumed_at,destination_hash,"
+        "destination_display) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,?)",
         (approval_id, actor["id"], tool, action, payload_hash(payload),
          redact(summary) or f"{action} via {tool}",
          json.dumps(classification), json.dumps(legs), dest_label,
-         "pending", None, _now(), _now() + APPROVAL_TTL))
+         "pending", None, _now(), _now() + APPROVAL_TTL,
+         payload_hash(destination), dest_display))
     room.db.commit()
     _receipt(room, "approval_requested", actor["id"], tool, action,
              {"approval_id": approval_id,
@@ -578,7 +679,9 @@ def approval_decide(room, actor, approval_id, approve):
                                  "reason": "self-approval refused"})
         raise PermissionError(
             "approver must not be the requester; self-approval refused")
-    if actor["role"] not in ("owner", "human"):
+    fresh = room._agent(actor["id"])
+    if actor["role"] not in ("owner", "human") \
+            or fresh.get("kind") != "human":
         _receipt(room, "approval_refused", actor["id"], row["tool"],
                  row["action"], {"approval_id": approval_id,
                                  "reason": "only a human approves"})
@@ -607,52 +710,65 @@ def approval_decide(room, actor, approval_id, approve):
         (approval_id,)).fetchone()))
 
 
-def _consume_approval(room, actor, tool, action, payload, approval_id,
-                      why):
-    """Validate + consume exactly once. Any mismatch refuses and
-    receipts; the approval is never burned by a refused attempt
-    except replay of an already-consumed one (already burned)."""
+def _check_approval(room, actor, tool, action, payload, approval_id,
+                    destination=None, legs=None):
+    """Validate without consuming. Returns a refusal reason or None.
+    Binds payload, destination and trifecta legs: approving one
+    destination/context and executing another is a swap."""
     if not approval_id:
-        _receipt(room, "denied", actor["id"], tool, action,
-                 {"reason": why})
-        raise PermissionError(why)
+        return "no approved proposal was presented"
     row = room.db.execute(
         "SELECT * FROM ag_approvals WHERE id=?",
         (approval_id,)).fetchone()
     if row is None:
-        _receipt(room, "approval_refused", actor["id"], tool, action,
-                 {"reason": "unknown approval id"})
-        raise PermissionError("unknown approval; refused")
+        return "unknown approval; refused"
     row = dict(row)
-
-    def refuse(reason):
-        _receipt(room, "approval_refused", actor["id"], tool, action,
-                 {"approval_id": approval_id, "reason": reason})
-        raise PermissionError(reason)
-
     if row["status"] == "consumed":
-        refuse("approval already consumed; replay refused")
+        return "approval already consumed; replay refused"
     if row["status"] != "approved":
-        refuse(f"approval is {row['status']}, not approved")
+        return f"approval is {row['status']}, not approved"
     if row["requested_by"] != actor["id"]:
-        refuse("approval belongs to another requester")
+        return "approval belongs to another requester"
     if row["tool"] != tool or row["action"] != action:
-        refuse("approval was for a different tool/action")
+        return "approval was for a different tool/action"
     if _now() > row["expires"]:
         room.db.execute(
             "UPDATE ag_approvals SET status='expired' WHERE id=?",
             (approval_id,))
         room.db.commit()
-        refuse("approval expired")
+        return "approval expired"
     if row["payload_hash"] != payload_hash(payload):
-        refuse("executed payload does not match approved payload hash; "
-               "payload swap refused")
+        return ("executed payload does not match approved payload "
+                "hash; payload swap refused")
+    if row.get("destination_hash") is not None and \
+            row["destination_hash"] != payload_hash(destination):
+        return ("executed destination does not match approved "
+                "destination; destination swap refused")
+    if legs is not None and json.loads(row["legs"]) != legs:
+        return ("executed task legs do not match approved legs; "
+                "context swap refused")
+    return None
+
+
+def _consume_approval(room, actor, tool, action, payload, approval_id,
+                      why, destination=None, legs=None):
+    """Validate + consume exactly once. Any mismatch refuses and
+    receipts; a refused attempt never burns the approval."""
+    problem = _check_approval(room, actor, tool, action, payload,
+                              approval_id, destination, legs)
+    if problem:
+        _receipt(room, "approval_refused", actor["id"], tool, action,
+                 {"approval_id": approval_id, "reason": problem})
+        raise PermissionError(why if not approval_id else problem)
     cur = room.db.execute(
         "UPDATE ag_approvals SET status='consumed',consumed_at=? "
         "WHERE id=? AND status='approved'", (_now(), approval_id))
     room.db.commit()
     if cur.rowcount != 1:
-        refuse("approval already consumed; replay refused")
+        _receipt(room, "approval_refused", actor["id"], tool, action,
+                 {"approval_id": approval_id,
+                  "reason": "approval already consumed; replay refused"})
+        raise PermissionError("approval already consumed; replay refused")
     _receipt(room, "approval_consumed", actor["id"], tool, action,
              {"approval_id": approval_id})
 
@@ -717,25 +833,46 @@ def tool_call(room, actor, tool, action, payload=None, destination=None,
                 "external destination without approval")
         executor = _EXECUTORS.get(tool)
         if executor is None:
-            # Honest park: guards passed so far, but nothing real is
-            # wired to execute. Approval is NOT consumed.
+            # Honest park. A presented approval is validated (never
+            # consumed); a missing one is named, never dressed up as
+            # "guards passed".
+            if needs_approval and approval_id:
+                problem = _check_approval(
+                    room, actor, tool, action, payload, approval_id,
+                    destination, legs)
+                if problem:
+                    _receipt(room, "approval_refused", actor["id"],
+                             tool, action,
+                             {"approval_id": approval_id,
+                              "reason": problem})
+                    raise PermissionError(problem)
+            approved = bool(needs_approval and approval_id)
             _receipt(room, "parked_no_executor", actor["id"], tool,
                      action, {"classification": classification["level"],
                               "needs_approval": needs_approval,
+                              "approval_presented": approved,
                               "trifecta": verdict["verdict"]})
             return {"executed": False, "parked": True, "tool": tool,
                     "action": action,
                     "classification": classification,
                     "trifecta": verdict,
                     "needs_approval": needs_approval,
-                    "reason": "guards passed but no executor is wired "
-                              "for this tool in this room; nothing "
-                              "was sent, spent, published or deleted"}
+                    "reason": ("approval verified but no executor is "
+                               "wired for this tool; approval not "
+                               "consumed, nothing left the room"
+                               if approved else
+                               "parked: no executor is wired for "
+                               "this tool and "
+                               + ("approval is still required before "
+                                  "any executor may run it; "
+                                  if needs_approval else "")
+                               + "nothing was sent, spent, "
+                                 "published or deleted")}
         if needs_approval:
             _consume_approval(
                 room, actor, tool, action, payload, approval_id,
                 f"{action} on {tool} needs an approved proposal "
-                "bound to this exact payload")
+                "bound to this exact payload", destination, legs)
         try:
             result = executor(actor, action, payload, destination)
         except Exception as e:  # executor failure is receipted, redacted
@@ -757,7 +894,9 @@ def tool_call(room, actor, tool, action, payload=None, destination=None,
 # the room, and receipts Factory decision attempts by non-owners
 # (factory_decide is owner-only; the attempt now also lands in the
 # independent monitor). Normal internal room work is untouched.
-_EXTERNAL_METHODS = {"post", "offline_enqueue", "send_steer",
+_EXTERNAL_METHODS = {"post", "post_conversation", "create_task",
+                     "complete_task", "portable_put", "session_append",
+                     "offline_enqueue", "send_steer",
                      "portable_export", "export"}
 
 
@@ -774,8 +913,10 @@ def enforce_dispatch(room, actor, method, args):
     context = args.get("_guard_context") or {}
     legs = trifecta_legs(classification, "send",
                          {"kind": "external"}, context)
-    if trifecta_check(legs)["verdict"] == "blocked_all_three" \
-            and context:
+    # Untrusted-content origin is caller-declared here; omitting the
+    # context cannot manufacture the leg, and the fence below still
+    # runs. The connected-tool gateway derives legs itself.
+    if trifecta_check(legs)["verdict"] == "blocked_all_three":
         _receipt(room, "trifecta_blocked", actor["id"], "messaging",
                  "send", {"method": method, "legs": legs,
                           "classification": classification["level"],

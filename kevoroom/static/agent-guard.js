@@ -105,7 +105,8 @@
     state.pending_approvals.forEach(function (a) {
       var row = el("p"); row.className = "meta";
       row.appendChild(el("span",
-        a.action + " via " + a.tool + " · " + a.summary +
+        a.action + " via " + a.tool + " · to " + a.destination +
+        " · " + a.summary +
         " · payload " + a.payload_hash + " · " +
         a.classification.level + " · trifecta legs: " +
         Object.keys(a.trifecta).filter(function (k) { return a.trifecta[k]; })

@@ -26,7 +26,10 @@ panel show:
 4. **Independent monitoring.** Grants, denials, approval decisions,
    fence/trifecta blocks and executions land in an append-only,
    hash-chained receipt log; verification detects tampering at the
-   first broken receipt. The monitor cannot be disabled or cleared
+   first broken receipt, and a separate anchor row makes tail
+   truncation or wiping the receipts table fail verification.
+   Wiping the whole database on the same device still can; that is
+   the same-device limit below. The monitor cannot be disabled or cleared
    from inside the room — by an agent or the owner; the attempt is
    refused and receipted.
 
@@ -43,8 +46,12 @@ Plus:
 - **Lethal-trifecta checker.** Private data + untrusted content +
   external communication in one task forces approval (or strip a
   leg); any pair alone is allowed per scope. Enforced in the
-  connected-tool gateway and, when a guard context is supplied, in
-  main dispatch.
+  connected-tool gateway (legs derived there). In main room
+  dispatch the untrusted-content leg is caller-declared, so the
+  fence is the mechanical part there; omitting context cannot
+  manufacture a leg. Legs are per call: splitting private read,
+  untrusted read and external send across separate calls or agents
+  is not tracked as one task — a named limit, not a solved case.
 
 ## Honest boundary
 
@@ -54,7 +61,11 @@ must pass through; an executor wired in-process
 (`agent_guard.register_executor`) runs only after scope + fence +
 trifecta + approval all pass. With no executor wired the call parks
 with a receipt and nothing leaves the room — it never fakes
-success, and an approval is not consumed by a parked call. An
+success, an approval is not consumed by a parked call, and a
+parked call that still needs approval says so instead of claiming
+the guards passed. The owner is exempt from the room-dispatch
+fence (the human acting); Factory decisions stay owner-only and
+non-owner attempts are receipted. An
 adapter that bypasses this gateway is outside the room's reach,
 the same boundary as the edit gate. Live connected-tool behaviour
 is UNVERIFIED until a real adapter is wired and exercised.
