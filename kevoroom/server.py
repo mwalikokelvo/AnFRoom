@@ -218,7 +218,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "key_shield_forget", "key_shield_audit",
          "seven_layers_plan", "seven_layers_cost_model",
          "dataset_clean_local", "finetune_dataset_build",
-         "injection_guard_test"]
+         "injection_guard_test",
+         "stack_catalog", "stack_pick", "stack_cost", "stack_plan"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -365,6 +366,10 @@ def _dispatch(room, token, method, args):
         "dataset_clean_local": lambda: __import__("kevoroom.seven_layers", fromlist=["dataset_clean_local"]).dataset_clean_local(actor, args.get("chats")),
         "finetune_dataset_build": lambda: __import__("kevoroom.seven_layers", fromlist=["finetune_dataset_build"]).finetune_dataset_build(actor, args.get("pairs"), args.get("spec") or {}),
         "injection_guard_test": lambda: __import__("kevoroom.seven_layers", fromlist=["injection_guard_test"]).injection_guard_test(args.get("extra")),
+        "stack_catalog": lambda: __import__("kevoroom.stack_desk", fromlist=["catalog"]).owner_call(actor, "catalog", args.get("spec") or {}),
+        "stack_pick": lambda: __import__("kevoroom.stack_desk", fromlist=["pick"]).owner_call(actor, "pick", args.get("spec") or {}),
+        "stack_cost": lambda: __import__("kevoroom.stack_desk", fromlist=["cost"]).owner_call(actor, "cost", args.get("spec") or {}),
+        "stack_plan": lambda: __import__("kevoroom.stack_desk", fromlist=["plan"]).owner_call(actor, "plan", args.get("spec") or {}),
         "guard_state": lambda: __import__("kevoroom.agent_guard", fromlist=["state"]).state(room, actor),
         "guard_risk_map": lambda: __import__("kevoroom.agent_guard", fromlist=["risk_map"]).risk_map(room, actor),
         "guard_scopes": lambda: {"scopes": __import__("kevoroom.agent_guard", fromlist=["scopes"]).scopes(room, actor)},
