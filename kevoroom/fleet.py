@@ -74,6 +74,8 @@ def _require_time(value, name):
 
 
 def _require_private_address(address):
+    if not isinstance(address, str):
+        raise ValueError(f"address must be a string: {address!r}")
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
@@ -112,12 +114,28 @@ class Machine:
         _require_id(self.id, "machine")
         for name in ("apple_silicon", "always_on", "awake"):
             _require_bool(getattr(self, name), name)
+        if not isinstance(self.address, str):
+            raise ValueError("address must be a string")
         if self.address:
             _require_private_address(self.address)
-        if self.role not in ROLES:
+        if not isinstance(self.os, str) or self.os not in {
+                "linux", "macos", "windows"}:
+            raise ValueError(f"unknown os: {self.os!r}")
+        if not isinstance(self.arch, str) or self.arch not in {
+                "x86_64", "arm64"}:
+            raise ValueError(f"unknown arch: {self.arch!r}")
+        if self.apple_silicon and (self.os != "macos"
+                                   or self.arch != "arm64"):
+            raise ValueError(
+                "apple_silicon requires macos on arm64 hardware")
+        if not isinstance(self.role, str) or self.role not in ROLES:
             raise ValueError(f"unknown role: {self.role}")
-        if self.kind not in {"real", "virtual"}:
+        if not isinstance(self.kind, str) or self.kind not in {
+                "real", "virtual"}:
             raise ValueError(f"unknown kind: {self.kind}")
+        if isinstance(self.capabilities, str) or not all(
+                isinstance(c, str) for c in self.capabilities):
+            raise ValueError("capabilities must be a list of strings")
         unknown = set(self.capabilities) - KNOWN_KINDS
         if unknown:
             raise ValueError(f"unknown capabilities: {sorted(unknown)}")
@@ -182,6 +200,13 @@ def route(job: Job, machines: list[Machine]) -> Decision:
         return Decision(job.id, None,
                         reasons=[f"no awake machine can run {job.kind} — job queued"],
                         rejected=rejected)
+    if job.needs_controller_data and not any(
+            m.role == "controller" for m in machines):
+        return Decision(
+            job.id, None,
+            reasons=["needs controller data but no controller is "
+                     "declared in the fleet — job queued"],
+            rejected=rejected)
 
     def rank(m: Machine):
         # Workers before the controller (its lid closes), always-on before

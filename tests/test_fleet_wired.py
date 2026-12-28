@@ -111,3 +111,62 @@ class FleetWired(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FleetHoldRegressions(unittest.TestCase):
+    """Typed machine fields and controller-data authority: junk that
+    used to route (then crash the board) is refused up front."""
+
+    def setUp(self):
+        self.room = Room(":memory:")
+        self.owner = self.room.register_agent("Owner", "owner")
+
+    def route(self, machines, jobs, tool="fleet_route"):
+        return dispatch(self.room, self.owner["token"], tool,
+                        {"machines": machines, "jobs": jobs})
+
+    def test_typed_os_arch_address_refused_route_and_board(self):
+        job = [{"id": "j1", "kind": "ci"}]
+        for machine in (
+                {"id": "w", "os": [], "capabilities": ["ci"]},
+                {"id": "w", "arch": 64, "capabilities": ["ci"]},
+                {"id": "w", "address": 1681915905,
+                 "capabilities": ["ci"]},
+                {"id": "w", "os": "plan9", "capabilities": ["ci"]},
+                {"id": "w", "arch": "riscv", "capabilities": ["ci"]}):
+            for tool in ("fleet_route", "fleet_board"):
+                with self.assertRaises(ValueError, msg=(machine, tool)):
+                    self.route([machine], job, tool)
+
+    def test_apple_hardware_consistency(self):
+        job = [{"id": "j1", "kind": "ios-build"}]
+        for machine in (
+                {"id": "w", "os": "linux", "arch": "x86_64",
+                 "apple_silicon": True, "capabilities": ["ios-build"]},
+                {"id": "w", "os": "macos", "arch": "x86_64",
+                 "apple_silicon": True, "capabilities": ["ios-build"]},
+                ):
+            with self.assertRaises(ValueError, msg=machine):
+                self.route([machine], job)
+        # Declaring the capability without the hardware routes nowhere.
+        out = self.route(
+            [{"id": "w", "os": "macos", "arch": "arm64",
+              "capabilities": ["ios-build"]}], job)
+        self.assertIsNone(out["decisions"][0]["machine_id"])
+        out = self.route(
+            [{"id": "mini", "os": "macos", "arch": "arm64",
+              "apple_silicon": True, "capabilities": ["ios-build"]}],
+            job)
+        self.assertEqual(out["decisions"][0]["machine_id"], "mini")
+
+    def test_controller_data_without_controller_queues(self):
+        out = self.route(
+            [{"id": "linux-box", "always_on": True,
+              "capabilities": ["ci"]}],
+            [{"id": "ci-1", "kind": "ci",
+              "needs_controller_data": True}])
+        decision = out["decisions"][0]
+        self.assertIsNone(decision["machine_id"])
+        self.assertFalse(decision["approval_required"])
+        self.assertIn("no controller", decision["reasons"][0])
+        self.assertEqual(out["queued"], 1)
