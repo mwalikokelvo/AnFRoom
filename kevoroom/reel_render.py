@@ -217,6 +217,9 @@ def render_project(project, output_path, width=1080, height=1920, fps=30,
     if os.path.islink(out_abs):
         receipt["problems"].append("output must not be a symlink")
         return receipt
+    # Resolve symlinked parents so output==input cannot hide behind one.
+    out_abs = os.path.join(os.path.realpath(os.path.dirname(out_abs)),
+                           os.path.basename(out_abs))
     if os.path.exists(out_abs) and not overwrite:
         receipt["problems"].append(
             "output already exists; pass overwrite=True to replace it")
@@ -293,8 +296,11 @@ def render_project(project, output_path, width=1080, height=1920, fps=30,
         graph.append(
             f"[{v_idx}:v]scale={width}:{height}"
             ":force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},fps={fps},setsar=1,format=yuv420p"
-            f"[v{i}]")
+            f"crop={width}:{height},fps={fps},setsar=1,format=yuv420p,"
+            # A video shorter than its scene holds its last frame
+            # instead of stalling concat; trim caps every source.
+            f"tpad=stop_mode=clone:stop_duration={d},trim=0:{d},"
+            f"setpts=PTS-STARTPTS[v{i}]")
         vol = ",volume=-18dB" if s["sound_kind"] == "tone" else ""
         graph.append(
             f"[{a_idx}:a]aresample=48000{vol},apad,atrim=0:{d},"
@@ -383,6 +389,8 @@ def render_project(project, output_path, width=1080, height=1920, fps=30,
             "synthetic_scenes": sum(1 for s in scenes if s["synthetic"]),
             "scenes": len(scenes),
             "format": project.get("format"),
+            "renderer": "system ffmpeg subprocess, libx264 (GPL; "
+                        "see REEL_PIPELINE.md licence note)",
             "tracks_note": "EN+ES are caller-declared gate metadata; "
                            "this render writes one audio stream",
             "gate_receipt": gate["receipt"],

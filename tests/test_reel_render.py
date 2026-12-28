@@ -70,6 +70,20 @@ class ReelRenderExecutes(unittest.TestCase):
         self.assertTrue(r["executed"], r["problems"])
         self.assertEqual(r["synthetic_scenes"], 0)
 
+    def test_short_video_scene_holds_frame_to_duration(self):
+        vid = os.path.join(self.td.name, "clip.mp4")
+        subprocess.run([FFMPEG, "-nostdin", "-y", "-v", "error", "-f",
+                        "lavfi", "-i", "color=c=blue:s=320x240:r=30:d=0.4",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", vid],
+                       check=True)
+        p = synthetic_project()
+        p["scenes"] = [{"visual": "clip", "duration_s": 1.2,
+                        "sound": "ambient", "mouth_closed": True,
+                        "video": vid, "tone_hz": 440}]
+        r = self.render(p)
+        self.assertTrue(r["executed"], r["problems"])
+        self.assertAlmostEqual(r["duration_s"], 1.2, delta=0.6)
+
     def test_hostile_caption_text_cannot_inject_cues(self):
         p = synthetic_project()
         p["scenes"][0]["caption"] = (
