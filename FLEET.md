@@ -92,3 +92,15 @@ own always-on machines (`idle_nodes`).
 
 Actually dispatching to the chosen machine and live heartbeat senders
 (runner layer), and any account/subscription pooling (above).
+
+## Wired into the room (Dec 27)
+
+`fleet_route` / `fleet_board` are owner-only room tools (same dispatch
+as every other tool): declare machines + jobs, get placements with
+reasons/rejections, summary, access matrix, idle always-on workers and
+placed/queued counts, or the board HTML. Guests are refused; malformed
+records, duplicate ids/addresses, a second controller and oversized
+batches are refused. Placement only — no work is dispatched to a
+machine, no tunnel is opened, and a flagged controller read still
+needs its approval receipt before any runner acts. Live dispatch and
+device judgement remain UNVERIFIED.
