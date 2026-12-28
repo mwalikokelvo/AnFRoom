@@ -11,6 +11,16 @@ import ast, base64, binascii, colorsys, difflib, hashlib, html, json
 import math, operator, re, secrets, string, struct, unicodedata, uuid
 import wave, io
 from datetime import datetime, timedelta, timezone
+from .toolbox_engines import (  # the 36 media/PDF/QR tools, real engines
+    audio_atlas, audio_extractor, audio_normaliser, audio_trimmer,
+    auto_subtitle, artwork_enhancer, background_remover, frame_extractor,
+    graph_calculator, image_clipper, image_compressor, image_converter,
+    image_de_skewer, image_splitter, image_stitcher, image_tracer,
+    images_to_pdf, palette_extractor, pdf_compressor, pdf_organiser,
+    pdf_page_numbers, pdf_preflight, pdf_rotate_crop, pixel_picker,
+    print_imposer, qr_generator, screen_recorder, seamless_scroll_generator,
+    substrata, video_atlas, video_muter, video_to_gif, video_trimmer,
+    voice_recorder, watermarker, zine_imposer)
 
 MAX_TEXT = 200_000
 MAX_BYTES = 2_000_000
@@ -658,8 +668,9 @@ def matte_generator(a):
            % (w, h, bg, pad, pad, w-2*pad, h-2*pad))
     return {"svg": svg, "inner": [w-2*pad, h-2*pad]}
 
+_CENSUS_SLUGS = {_slug(n) for n, _c in _CENSUS}
 _FUNCTIONS = {name: fn for name, fn in list(globals().items())
-              if callable(fn) and not name.startswith("_")}
+              if callable(fn) and name in _CENSUS_SLUGS}
 
 _PARTIAL = {
  "Subtitle Studio": "functioning for convert/shift/inspect; auto-caption not included",
@@ -669,6 +680,42 @@ _PARTIAL = {
  "Braille Converter": "functioning grade-1 only",
  "Colour Blindness Simulator": "functioning approximation matrix, not medical",
  "JWT Decoder": "functioning decode only; signature NOT verified",
+ "Audio Atlas": "functioning on WAV (stats + spectrum bands)",
+ "Audio Extractor": "functioning: AVI PCM/MP3 audio track out; WAV re-written",
+ "Audio Normaliser": "functioning on WAV (peak/RMS, clip-capped)",
+ "Audio Trimmer": "functioning on WAV",
+ "Auto Subtitle": "functioning: browser speech recogniser + timed SRT/VTT built here; no server speech model",
+ "Frame Extractor": "functioning: GIF or uncompressed AVI frame to PNG",
+ "Screen Recorder": "functioning in browser (getDisplayMedia); server validates the recording",
+ "Video Atlas": "functioning: GIF/AVI analysis, MP4 container metadata",
+ "Video Muter": "functioning: removes AVI audio stream",
+ "Video to GIF": "functioning: image frames or uncompressed AVI to animated GIF",
+ "Video Trimmer": "functioning: GIF or AVI trim",
+ "Voice Recorder": "functioning in browser (microphone); server validates the recording",
+ "Graph Calculator": "functioning: sampled plot as SVG + points",
+ "Palette Extractor": "functioning on PNG/BMP/PPM/GIF pixels",
+ "Pixel Picker": "functioning on PNG/BMP/PPM/GIF pixels",
+ "Artwork Enhancer": "functioning classic autocontrast/contrast/unsharp; no AI model",
+ "Background Remover": "functioning border flood-fill for solid backgrounds; no segmentation model",
+ "Image Clipper": "functioning crop to PNG (PNG/BMP/PPM/GIF in)",
+ "Image Compressor": "functioning PNG re-encode + optional scale/colour reduction",
+ "Image Converter": "functioning PNG/BMP/PPM/GIF conversion; JPEG pixels not decoded",
+ "Image De-skewer": "functioning rotate; auto estimate via projection profile",
+ "Image Splitter": "functioning grid tiles as PNGs",
+ "Image Stitcher": "functioning horizontal/vertical join to PNG",
+ "Image Tracer": "functioning exact run-length SVG trace, not curve fitting",
+ "Substrata": "functioning alpha layer compositor (base + overlays)",
+ "QR Generator": "functioning byte-mode QR v1-10 L/M/Q/H as SVG",
+ "Images to PDF": "functioning JPEG/PNG/BMP/PPM/GIF pages into PDF",
+ "PDF Compressor": "functioning Flate recompression + orphan/metadata removal; images not re-encoded",
+ "PDF Organiser": "functioning reorder/duplicate/drop pages",
+ "PDF Page Numbers": "functioning stamped page numbers",
+ "PDF Preflight": "functioning structural report; not a PDF/X validator",
+ "PDF Rotate & Crop": "functioning rotate + crop box",
+ "Print Imposer": "functioning saddle-stitch booklet 2-up imposition",
+ "Zine Imposer": "functioning 8-page mini-zine sheet imposition",
+ "Seamless Scroll Generator": "functioning edge-crossfade tileable PNG + CSS",
+ "Watermarker": "functioning text watermark burned into PNG",
 }
 # Honest status for every non-functioning tool.
 _MANUAL = {
@@ -680,27 +727,7 @@ _MANUAL = {
  "Font File Explorer": "manual only — font parsing not shipped",
  "Paste Image": "manual only — browser clipboard step, nothing stored",
 }
-_NOT_BUILT = {
- "Audio Atlas":"needs audio analysis engine","Audio Extractor":"needs media decoder",
- "Audio Normaliser":"needs media encoder","Audio Trimmer":"needs media encoder",
- "Auto Subtitle":"needs local speech model","Frame Extractor":"needs video decoder",
- "Screen Recorder":"desktop capture, not a room tool","Video Atlas":"needs video decoder",
- "Video Muter":"needs media encoder","Video to GIF":"needs media encoder",
- "Video Trimmer":"needs media encoder","Voice Recorder":"device microphone step",
- "Graph Calculator":"plotting surface not shipped",
- "Palette Extractor":"needs image decoding","Pixel Picker":"needs image decoding",
- "Artwork Enhancer":"needs image model","Background Remover":"needs segmentation model",
- "Image Clipper":"needs image decoding","Image Compressor":"needs image encoder",
- "Image Converter":"needs image codecs","Image De-skewer":"needs image decoding",
- "Image Splitter":"needs image decoding","Image Stitcher":"needs image decoding",
- "Image Tracer":"needs tracing engine","Substrata":"full image editor, out of slice",
- "QR Generator":"QR encoder not shipped yet — barcode (Code 39) works",
- "Images to PDF":"PDF writer not shipped","PDF Compressor":"PDF engine not shipped",
- "PDF Organiser":"PDF engine not shipped","PDF Page Numbers":"PDF engine not shipped",
- "PDF Preflight":"PDF engine not shipped","PDF Rotate & Crop":"PDF engine not shipped",
- "Print Imposer":"print imposition not shipped","Zine Imposer":"print imposition not shipped",
- "Seamless Scroll Generator":"needs image decoding","Watermarker":"needs image encoder",
-}
+_NOT_BUILT = {}
 
 def catalog():
     tools = []
@@ -715,7 +742,7 @@ def catalog():
             status, note = "not_built", _NOT_BUILT.get(name, "not built")
         tools.append({"name": name, "slug": slug, "category": cat,
                       "status": status, "note": note})
-    counts = {}
+    counts = {"functioning": 0, "manual": 0, "not_built": 0}
     for t in tools: counts[t["status"]] = counts.get(t["status"], 0) + 1
     return {"total": len(tools), "counts": counts, "tools": tools,
             "honesty": "functioning = does the job; manual = planner/reference "

@@ -33,8 +33,12 @@ DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
 # Lazy-on-first-open scripts: not cold load, not precached, still
 # accounted with their own cap instead of hiding outside budgets.
 # toolbox.js measured 4,072 raw / 1,544 gzipped as prepared.
+# Dec 27 toolbox-36 round: file picker + download + browser
+# voice/screen recording + auto-subtitle capture measured
+# 9,090 raw / 3,075 gzipped; lazy budget raised to match --
+# still not cold load, not precached, still accounted.
 LAZY = ("toolbox.js",)
-LAZY_RAW_BUDGET, LAZY_GZIP_BUDGET = 4_500, 1_800
+LAZY_RAW_BUDGET, LAZY_GZIP_BUDGET = 9_500, 3_300
 
 
 class SpeedTest(unittest.TestCase):
