@@ -81,7 +81,9 @@ const renderViews=()=>{},setStatus=x=>status.push(x),el=(_,x)=>x,api=()=>new Pro
 const reset=eval('('+clear.trim()+')');eval(handler);
 const data={totals:{eligible:2,protected:3,in_notice_window:0,overdue:2},domains:{tasks:{eligible:2,protected:3}}};
 let run=$('retention-run');let p=run.click();resolve(data);await p;a.equal($('retention-out').children.length,2);
+$('replay-picker').append({textContent:'fixture placeholder'});
 reset();a.equal($('retention-out').children.length,0);
+a.equal($('replay-picker').children.length,0);
 a.equal($('lp-intent').value,'showcase');a.equal($('lp-metric-source').value,'self_reported');a.equal($('lp-name').value,'');a.equal($('lp-markdown').value,'');
 p=run.click();reset();resolve(data);await p;a.equal($('retention-out').children.length,0);
 p=run.click();reset();reject(Error('fixture'));await p;a.equal(status.length,0);

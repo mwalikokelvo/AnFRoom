@@ -84,7 +84,7 @@ function fill(id, items, empty, total) {
 function clearDashboard() {
   generation += 1;
   $("update-dialog")?.remove();
-  "needs flight blocked done presence recipes catalogue moderation activity partner-table counts work-view routines notifications git-repos lanes board seats integrations gate assists optimizer replay-lanes replay-latest replay-notes offline-presence offline-queue key-backup bots desk-first-run desk-what-leaves ack-counts commit-detail replay-meta replay-blueprint-out ack-briefs ack-routines ack-lessons ack-completions ack-scholar ack-intake ack-builder ack-hr ack-room ack-prefect".split(" ").forEach((id) => $(id).replaceChildren());
+  "needs flight blocked done presence recipes catalogue moderation activity partner-table counts work-view routines notifications git-repos lanes board seats integrations gate assists optimizer replay-lanes replay-latest replay-notes offline-presence offline-queue key-backup bots desk-first-run desk-what-leaves ack-counts commit-detail replay-meta replay-blueprint-out replay-picker ack-briefs ack-routines ack-lessons ack-completions ack-scholar ack-intake ack-builder ack-hr ack-room ack-prefect".split(" ").forEach((id) => $(id).replaceChildren());
   $("retention-out").replaceChildren();
   document.querySelectorAll("[id^=lp-]").forEach((n) => { n.value = n.id === "lp-intent" ? "showcase" : n.id === "lp-metric-source" ? "self_reported" : ""; });
   replayId = replayView = null; activeRepo = ""; botTemplates = []; botsKilled = false;
@@ -98,7 +98,6 @@ function clearDashboard() {
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
   $("pause-state").textContent = "Pause state unknown until loaded.";
-  replayId = replayView = null;
   globalThis.clearPartnerRuns?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
   $("stop").textContent = "Pause all agents";
