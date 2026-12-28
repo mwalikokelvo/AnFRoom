@@ -114,7 +114,9 @@
         card.appendChild(qrBox);
       });
       var instLabel = el("label", "Installed version on this device (optional)");
+      instLabel.htmlFor = "shelf-installed-" + app.id;
       var inst = el("input"); inst.type = "text";
+      inst.id = "shelf-installed-" + app.id;
       inst.placeholder = "e.g. 0.1.1";
       inst.value = (JSON.parse(localStorage.getItem("shelf-installed") || "{}")[app.id] || "");
       inst.addEventListener("change", function () {
