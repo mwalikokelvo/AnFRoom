@@ -74,6 +74,8 @@ def _require_time(value, name):
 
 
 def _require_private_address(address):
+    if not isinstance(address, str):
+        raise ValueError(f"address must be a string: {address!r}")
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
@@ -112,12 +114,28 @@ class Machine:
         _require_id(self.id, "machine")
         for name in ("apple_silicon", "always_on", "awake"):
             _require_bool(getattr(self, name), name)
+        if not isinstance(self.address, str):
+            raise ValueError("address must be a string")
         if self.address:
             _require_private_address(self.address)
-        if self.role not in ROLES:
+        if not isinstance(self.os, str) or self.os not in {
+                "linux", "macos", "windows"}:
+            raise ValueError(f"unknown os: {self.os!r}")
+        if not isinstance(self.arch, str) or self.arch not in {
+                "x86_64", "arm64"}:
+            raise ValueError(f"unknown arch: {self.arch!r}")
+        if self.apple_silicon and (self.os != "macos"
+                                   or self.arch != "arm64"):
+            raise ValueError(
+                "apple_silicon requires macos on arm64 hardware")
+        if not isinstance(self.role, str) or self.role not in ROLES:
             raise ValueError(f"unknown role: {self.role}")
-        if self.kind not in {"real", "virtual"}:
+        if not isinstance(self.kind, str) or self.kind not in {
+                "real", "virtual"}:
             raise ValueError(f"unknown kind: {self.kind}")
+        if isinstance(self.capabilities, str) or not all(
+                isinstance(c, str) for c in self.capabilities):
+            raise ValueError("capabilities must be a list of strings")
         unknown = set(self.capabilities) - KNOWN_KINDS
         if unknown:
             raise ValueError(f"unknown capabilities: {sorted(unknown)}")
@@ -182,6 +200,13 @@ def route(job: Job, machines: list[Machine]) -> Decision:
         return Decision(job.id, None,
                         reasons=[f"no awake machine can run {job.kind} — job queued"],
                         rejected=rejected)
+    if job.needs_controller_data and not any(
+            m.role == "controller" for m in machines):
+        return Decision(
+            job.id, None,
+            reasons=["needs controller data but no controller is "
+                     "declared in the fleet — job queued"],
+            rejected=rejected)
 
     def rank(m: Machine):
         # Workers before the controller (its lid closes), always-on before
@@ -524,3 +549,106 @@ class NodeRegistry:
     def load(cls, path: str) -> "NodeRegistry":
         with open(path, encoding="utf-8") as fh:
             return cls.from_dict(json.load(fh))
+
+
+# --- Room API surface ---------------------------------------------------
+# The routing core above was unreachable from the running room: no tool,
+# no endpoint, only imports in tests. These two handlers are the wired
+# core journey — owner declares the fleet and jobs, gets placements with
+# reasons (or the board HTML) back through the same dispatch as every
+# other room tool. Placement only: nothing here dispatches work to a
+# machine, opens a tunnel, or grants the flagged controller read.
+
+_MACHINE_KEYS = {"id", "role", "kind", "os", "arch", "apple_silicon",
+                 "always_on", "awake", "capabilities", "load", "address"}
+_JOB_KEYS = {"id", "kind", "needs_controller_data", "prefer_always_on"}
+
+
+def _parse_fleet_args(args):
+    if not isinstance(args, dict):
+        raise ValueError("fleet args must be an object")
+    machines_in, jobs_in = args.get("machines"), args.get("jobs", [])
+    if not isinstance(machines_in, list) or not machines_in:
+        raise ValueError("machines must be a nonempty list")
+    if len(machines_in) > 64:
+        raise ValueError("at most 64 machines per fleet")
+    if not isinstance(jobs_in, list) or len(jobs_in) > 256:
+        raise ValueError("jobs must be a list of at most 256")
+    machines = []
+    for rec in machines_in:
+        if not isinstance(rec, dict) or set(rec) - _MACHINE_KEYS:
+            raise ValueError(f"bad machine record: {sorted(rec) if isinstance(rec, dict) else rec!r}")
+        caps = rec.get("capabilities", [])
+        if not isinstance(caps, list) or not all(isinstance(c, str) for c in caps):
+            raise ValueError("capabilities must be a list of strings")
+        machines.append(Machine(
+            id=rec.get("id"), role=rec.get("role", "worker"),
+            kind=rec.get("kind", "real"), os=rec.get("os", "linux"),
+            arch=rec.get("arch", "x86_64"),
+            apple_silicon=rec.get("apple_silicon", False),
+            always_on=rec.get("always_on", False),
+            awake=rec.get("awake", True),
+            capabilities=frozenset(caps), load=rec.get("load", 0),
+            address=rec.get("address", "")))
+    _validate_fleet(machines)
+    if sum(1 for m in machines if m.role == "controller") > 1:
+        raise ValueError("a fleet has at most one controller")
+    addrs = [m.address for m in machines if m.address]
+    if len(addrs) != len(set(addrs)):
+        raise ValueError("duplicate machine address")
+    jobs, seen = [], set()
+    for rec in jobs_in:
+        if not isinstance(rec, dict) or set(rec) - _JOB_KEYS:
+            raise ValueError(f"bad job record: {sorted(rec) if isinstance(rec, dict) else rec!r}")
+        job = Job(id=rec.get("id"), kind=rec.get("kind"),
+                  needs_controller_data=rec.get("needs_controller_data", False),
+                  prefer_always_on=rec.get("prefer_always_on", True))
+        if job.id in seen:
+            raise ValueError(f"duplicate job id: {job.id}")
+        seen.add(job.id)
+        jobs.append(job)
+    return machines, jobs
+
+
+def _require_owner(actor):
+    if not isinstance(actor, dict) or actor.get("role") != "owner":
+        raise PermissionError("fleet routing is owner only")
+
+
+def api_route(actor, args) -> dict:
+    """Owner-only placement for a declared fleet + job batch.
+
+    Returns decisions with reasons/rejections, summary counts, the
+    access matrix, idle always-on workers (spare capacity that may take
+    overflow — our own machines only), and honest placed/queued counts.
+    No cost or usage is invented: counts are this batch only.
+    """
+    _require_owner(actor)
+    machines, jobs = _parse_fleet_args(args)
+    decisions = route_all(jobs, machines)
+    placed = {}
+    for d in decisions:
+        if d.machine_id:
+            placed[d.machine_id] = placed.get(d.machine_id, 0) + 1
+    return {
+        "decisions": [{"job_id": d.job_id, "machine_id": d.machine_id,
+                       "approval_required": d.approval_required,
+                       "reasons": d.reasons, "rejected": d.rejected}
+                      for d in decisions],
+        "summary": fleet_summary(machines),
+        "access": access_matrix(machines),
+        "idle_workers": [m.id for m in machines
+                         if m.role == "worker" and m.always_on and m.awake
+                         and m.load == 0],
+        "placed": placed,
+        "queued": sum(1 for d in decisions if not d.machine_id),
+        "note": "placement only — no work dispatched, no tunnel opened, "
+                "flagged controller reads still need approval",
+    }
+
+
+def api_board(actor, args) -> dict:
+    """Owner-only fleet board HTML for the same declared fleet + jobs."""
+    _require_owner(actor)
+    machines, jobs = _parse_fleet_args(args)
+    return {"html": render_board(machines, route_all(jobs, machines))}
