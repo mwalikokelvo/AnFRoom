@@ -37,7 +37,7 @@ class ProcessFolder(unittest.TestCase):
 
     def test_secret_flagged_without_value(self):
         (self.root / "examples" / "good.md").write_text(
-            "api_key = 'abcd1234efgh5678'\n")
+            "api_key = 'abcd1234efgh5678'\n")  # guard:allow G01
         errors, _, _ = pf.lint(self.root)
         hits = [e for e in errors if "secret" in e]
         self.assertTrue(hits)
