@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS room_key_wraps(room_id TEXT, key_version INTEGER,
 
 class Room:
     def __init__(self, db_path="kevoroom.db"):
+        self.db_path = db_path
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row; self.lock = threading.RLock()
         self.db.executescript(SCHEMA)

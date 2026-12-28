@@ -5,6 +5,7 @@ from pathlib import Path
 from .core import Room
 from .hardening import RateLimiter, WebPolicy, verify_github_signature
 from .imports import loads_bounded
+from .downloads import DownloadManager
 from .update_check import UpdateChecker
 
 STATIC = Path(__file__).parent / "static"
@@ -978,8 +979,16 @@ def _optimizer_overnight(room, owner, environ=None):
     with room.lock:
         return optimizer_tick(room, owner, sources, safe_keys=safe)
 
-def make_handler(room, limiter=None, policy=None, update_checker=None):
+def make_handler(room, limiter=None, policy=None, update_checker=None,
+                 download_manager=None):
     update_checker = update_checker or UpdateChecker()
+    if download_manager is None:
+        # In-app update downloads land beside the database (on the
+        # phone that is the app's private files folder), never in a
+        # browser download folder the user must go hunting through.
+        base = os.path.dirname(os.path.abspath(
+            getattr(room, "db_path", "kevoroom.db")))
+        download_manager = DownloadManager(os.path.join(base, "downloads"))
     limiter = limiter or RateLimiter()
     policy = policy or WebPolicy()  # bad allowlist config fails at startup
     class H(BaseHTTPRequestHandler):
@@ -1063,6 +1072,18 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 self.end_headers()
             except PermissionError as e:
                 self._send(403, {"error": str(e)})
+        def _owner_ok(self):
+            headers = self.headers.get_all("Authorization") or []
+            token = headers[0][7:].strip() if len(headers) == 1 and \
+                headers[0].startswith("Bearer ") else ""
+            if not token:
+                return False
+            try:
+                with room.lock:
+                    room._require_owner(room.auth(token))
+                return True
+            except PermissionError:
+                return False
         def do_GET(self):
             self._close_if_unread_body()
             path = self.path.split("?", 1)[0]
@@ -1071,6 +1092,26 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
             except PermissionError as e:
                 self._send(403, {"error": str(e)}); return
             if path == "/health": self._send(*health(room))
+            elif path in ("/update-download-status",
+                          "/update-download-file"):
+                if not self._owner_ok():
+                    self._send(403, {"error": "not authorized"}); return
+                if path == "/update-download-status":
+                    self._send(200, download_manager.status()); return
+                final = download_manager.final_path()
+                if not final:
+                    self._send(404, {"error": "no finished download"})
+                    return
+                size = os.path.getsize(final)
+                self._headers(200, "application/octet-stream", size,
+                              extra=(("Content-Disposition",
+                                      'attachment; filename="'
+                                      + os.path.basename(final) + '"'),))
+                with open(final, "rb") as f:
+                    while True:
+                        chunk = f.read(262_144)
+                        if not chunk: break
+                        self.wfile.write(chunk)
             elif path == "/update-check":
                 # The notice belongs to the owner-only room dashboard,
                 # not to public room visitors or unauthenticated clients.
@@ -1086,7 +1127,8 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                     self._send(403, {"error": "not authorized"}); return
                 # Release metadata is cached for 6h, but access is checked
                 # on every request before reaching the checker.
-                self._send(200, update_checker.check())
+                self._send(200, update_checker.check(
+                    force="force=1" in self.path))
             elif path == "/shelf/download":
                 # One click, download starts here: stream our own
                 # release asset through the shelf. Only assets in the
@@ -1271,6 +1313,33 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                                           limiter=limiter, client_key=client)
                     else: raise ValueError(f"unknown mcp method {m}")
                     self._send(200, {"jsonrpc": "2.0", "id": body.get("id"), "result": result})
+                elif self.path.startswith("/api/update_download"):
+                    # One-tap in-app update download. The client names
+                    # an asset from the server's own release metadata;
+                    # it never supplies a URL (no SSRF, no reroute).
+                    with room.lock:
+                        room._require_owner(room.auth(token))
+                    action = self.path[len("/api/update_download"):]
+                    args = body.get("args", body)
+                    if action == "":
+                        info = update_checker.check()
+                        asset = next((a for a in info.get("assets", [])
+                                      if a.get("name")
+                                      == args.get("name")), None)
+                        if not info.get("available") or asset is None:
+                            raise ValueError(
+                                "that update file is not on offer; "
+                                "check for updates again")
+                        self._send(200, download_manager.start(
+                            asset, info.get("checksums_url")))
+                    elif action == "_pause":
+                        self._send(200, download_manager.pause())
+                    elif action in ("_resume", "_retry"):
+                        self._send(200, download_manager.resume())
+                    elif action == "_cancel":
+                        self._send(200, download_manager.cancel())
+                    else:
+                        self._send(404, {"error": "not found"})
                 elif self.path.startswith("/api/"):
                     self._send(200, dispatch(room, token, self.path[5:],
                                              body.get("args", body),
