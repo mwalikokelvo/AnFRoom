@@ -8,7 +8,10 @@ let lastDashboard = null;
 let checkedUpdateGeneration = -1;
 let activeView = "all";
 let askQuery = "";
-let loading = false;
+let loading = null;
+let pendingOwner = null;
+let activeRepo = "";
+let replayId = null, replayView = null;
 let activeAsk = "";
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 function scrollToId(id) {
@@ -73,8 +76,8 @@ document.querySelectorAll("[data-dob]").forEach((input) => {
       : "Age " + age + ".";
   });
 });
-async function api(method, args = {}) {
-  const token = localStorage.getItem(tokenKey) || "";
+async function api(method, args = {}, ownerCandidate) {
+  const token = ownerCandidate === undefined ? localStorage.getItem(tokenKey) || "" : ownerCandidate;
   if (!token) throw new Error("Enter your owner token first.");
   const r = await fetch("/api/" + method, {
     method: "POST",
@@ -138,14 +141,20 @@ function clearDashboard() {
   generation += 1;
   globalThis.clearSignalReceipt?.();
   $("update-dialog")?.remove();
-  ["needs", "flight", "blocked", "done", "presence", "recipes", "catalogue", "moderation", "activity", "partner-table", "counts", "work-view", "routines", "notifications", "git-repos", "lanes", "board", "seats", "integrations", "gate", "assists", "optimizer", "replay-lanes", "replay-latest", "replay-notes", "offline-presence", "offline-queue", "key-backup", "retention-out", "ack-briefs", "ack-routines", "ack-lessons", "ack-completions", "ack-scholar", "ack-intake", "ack-builder", "ack-hr", "ack-room", "ack-prefect"].forEach((id) => $(id).replaceChildren());
+  "needs flight blocked done presence recipes catalogue moderation activity partner-table counts work-view routines notifications git-repos lanes board seats integrations gate assists optimizer replay-lanes replay-latest replay-notes offline-presence offline-queue key-backup bots desk-first-run desk-what-leaves ack-counts commit-detail replay-meta replay-blueprint-out replay-picker ack-briefs ack-routines ack-lessons ack-completions ack-scholar ack-intake ack-builder ack-hr ack-room ack-prefect".split(" ").forEach((id) => $(id).replaceChildren());
+  $("retention-out").replaceChildren();
   document.querySelectorAll("[id^=lp-]").forEach((n) => { n.value = n.id === "lp-intent" ? "showcase" : n.id === "lp-metric-source" ? "self_reported" : ""; });
+  replayId = replayView = null; activeRepo = ""; botTemplates = []; botsKilled = false;
+  $("bots-kill-state").textContent = "Unknown until sign-in."; $("bots-kill").textContent = "Stop all bots";
+  $("replay-note-text").value = ""; $("replay-cursor-label").textContent = "";
+  $("replay-blueprint-out").hidden = true;
+  pillGen += 1; clearTimeout(pillTimer); pillTimer = null; pillTalkPending = false;
+  $("pill-input").value = ""; renderPill({state:"idle", label:"Idle", pill:"", lanes:[]});
   $("lp-result")?.replaceChildren(); if ($("lp-copy")) $("lp-copy").disabled = true;
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
   $("pause-state").textContent = "Pause state unknown until loaded.";
-  replayId = replayView = null;
   globalThis.clearPartnerRuns?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
   $("stop").textContent = "Pause all agents";
@@ -534,21 +543,18 @@ async function askRoom(raw, announce = true, scroll = true) {
   } catch (e) { setStatus(e.message); }
 }
 async function load(quiet = false) {
-  if (loading) return;
-  loading = true;
+  const gen = generation;
+  if (pendingOwner || loading === gen) return;
+  loading = gen;
   try {
     if (!quiet) setStatus("Loading\u2026");
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
-    const gen = generation;
     const d = await api("dashboard", {day_start: Math.floor(midnight.getTime() / 1000)});
-    if (gen !== generation) return;  // forgotten/cleared while loading
-    const focused = document.activeElement;
-    const focusKey = focused && focused.id ? "#" + focused.id
-      : focused && focused.dataset && focused.dataset.view ? "view:" + focused.dataset.view : "";
+    if (gen !== generation) return;
     lastDashboard = d;
     if (checkedUpdateGeneration !== gen) {
       checkedUpdateGeneration = gen;
-      void checkForUpdate();
+      checkForUpdate();
     }
     $("summary").textContent = d.summary;
     renderCounts(d); renderTableSeats(d.presence); renderViews(d); renderActivity(d.activity || []);
@@ -580,29 +586,23 @@ async function load(quiet = false) {
       try {
         const out = await api("ask", {query: activeAsk});
         if (gen === generation) renderActivity(out.items);
-      } catch (e) { activeAsk = ""; }
+      } catch (e) { if (gen === generation) activeAsk = ""; }
+      if (gen !== generation) return;
     }
     applySearch();
-    await loadOffline(gen);
-    await globalThis.loadRecipes?.(gen);
-    await loadBots(gen);
-    await globalThis.loadOptimizer?.(gen);
-    await globalThis.loadDesk?.(gen);
-    await loadTracker(gen);
-    await globalThis.loadTwins?.();
-    await globalThis.loadAnalytics?.();
-    await globalThis.loadTips?.();
-    await loadPill(gen);
-    await loadReplay(gen);
-    await globalThis.loadCatalogue?.(gen);
+    for (const next of [loadOffline,globalThis.loadRecipes,loadBots,globalThis.loadOptimizer,globalThis.loadDesk,loadTracker,globalThis.loadTwins,globalThis.loadAnalytics,globalThis.loadTips,loadPill,loadReplay,globalThis.loadCatalogue]) {
+      await next?.(gen);
+      if (gen !== generation) return;
+    }
     if (!quiet) setStatus("Loaded " + new Date(d.generated_at * 1000).toLocaleTimeString() + ".");
     $("live-state").textContent = "Live \u00b7 updated " +
       new Date(d.generated_at * 1000).toLocaleTimeString() + " \u00b7 refreshes every 15s";
   } catch (e) {
+    if (gen !== generation) return;
     if (quiet && lastDashboard) setStatus("Live refresh failed; showing last good state.");
     else { clearDashboard(); setStatus(e.message); }
   }
-  finally { loading = false; }
+  finally { if (loading === gen) loading = null; }
 }
 $("ask-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -660,19 +660,28 @@ $("save").addEventListener("click", async () => {
   const token = $("token").value.trim();
   if (!token) { fieldError($("token"), "Paste your owner token first."); return; }
   globalThis.clearSignalReceipt?.();
-  const previous = localStorage.getItem(tokenKey);
-  localStorage.setItem(tokenKey, token);
+  const previous = pendingOwner ? pendingOwner.previous : localStorage.getItem(tokenKey);
+  localStorage.removeItem(tokenKey);
+  clearDashboard();
+  const attempt = pendingOwner = {previous, gen: generation};
+  setStatus("Checking owner sign-in\u2026");
   try {
-    const me = await api("whoami");
+    const me = await api("whoami", {}, token);
+    if (pendingOwner !== attempt || attempt.gen !== generation) return;
     if (me.role !== "owner") throw new Error("That token is not the owner token.");
+    localStorage.setItem(tokenKey, token);
+    pendingOwner = null;
     $("token").value = ""; document.dispatchEvent(new Event("kevoroom-signed-in")); await load();
   } catch (e) {
+    if (pendingOwner !== attempt || attempt.gen !== generation) return;
+    pendingOwner = null;
     if (previous) localStorage.setItem(tokenKey, previous);
-    else localStorage.removeItem(tokenKey);
     clearDashboard(); fieldError($("token"), e.message);
+    if (previous) void load(true);
   }
 });
 $("forget").addEventListener("click", () => {
+  pendingOwner = null;
   localStorage.removeItem(tokenKey); $("token").value = ""; clearDashboard();
   document.dispatchEvent(new Event("kevoroom-signed-out"));
   setStatus("Owner token forgotten on this device.");
@@ -759,8 +768,11 @@ function renderReplay(v) {
   fill("replay-notes", notes, "No reviewer notes yet.");
 }
 async function loadReplay(gen, at, incident) {
+  const direct = gen == null;
+  if (direct) gen = generation;
   try {
     const list = await api("replay_list", {});
+    if (gen !== generation) return;
     const picker = $("replay-picker");
     picker.replaceChildren(...list.map((r) => Object.assign(
       el("option", r.title + " · " + r.events),
@@ -780,17 +792,19 @@ async function loadReplay(gen, at, incident) {
       : await api("replay_view", {recording_id: replayId,
           timeline: $("replay-timeline").value,
           at: at == null ? null : Number(at)});
-    if (gen != null && gen !== generation) return;
+    if (gen !== generation) return;
     renderReplay(v);
-  } catch (e) { if (gen == null) setStatus(e.message); }
+  } catch (e) { if (direct && gen === generation) setStatus(e.message); }
 }
 $("replay-capture").addEventListener("click", async () => {
+  const gen = generation;
   try {
     const out = await api("replay_capture", {title: "Room snapshot"});
+    if (gen !== generation) return;
     replayId = out.recording_id; replayView = null;
     setStatus("Captured local-only recording: " + out.events + " events.");
     await loadReplay(null);
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 });
 $("replay-incident").addEventListener("click", () =>
   replayId ? loadReplay(null, null, true) : setStatus("No recording yet."));
@@ -809,6 +823,7 @@ $("replay-apply-blueprint").addEventListener("click", async () => {
 $("replay-timeline").addEventListener("change", () => { replayView = null; loadReplay(null); });
 $("replay-cursor").addEventListener("change", (e) => loadReplay(null, e.target.value));
 $("replay-note-add").addEventListener("click", async () => {
+  const gen = generation;
   const text = $("replay-note-text").value.trim();
   if (!text) { fieldError($("replay-note-text"), "Write a reviewer note first."); return; }
   if (!replayId) { setStatus("Capture or pick a recording first."); return; }
@@ -820,20 +835,23 @@ $("replay-note-add").addEventListener("click", async () => {
     if (!seq) { setStatus("No event at cursor."); return; }
     await api("replay_note", {recording_id: replayId, seq,
       verdict: $("replay-note-verdict").value, text});
+    if (gen !== generation) return;
     $("replay-note-text").value = "";
     await loadReplay(null);
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 });
 $("replay-blueprint").addEventListener("click", async () => {
+  const gen = generation;
   if (!replayId) return setStatus("No recording yet.");
   try {
     const bp = await api("replay_blueprint", {recording_id: replayId,
       timeline: $("replay-timeline").value});
+    if (gen !== generation) return;
     const out = $("replay-blueprint-out");
     out.hidden = false;
     out.textContent = "Shareable blueprint (layout only, no ids or labels):\n" +
       JSON.stringify(bp, null, 2);
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 });
 let botTemplates = [];
 let botsKilled = false;
@@ -914,7 +932,10 @@ async function loadBots(gen) {
     ? "Kill switch on: no bot runs." : "Kill switch off. Drafts still never run.";
   $("bots-kill").textContent = botsKilled ? "Allow bots again" : "Stop all bots";
   fill("bots", out.bots.map(botCard), "No bots yet. Make a draft below \u2014 it starts off.");
-  if (!botTemplates.length) botTemplates = (await api("bots_templates")).templates;
+  if (!botTemplates.length) {
+    const templates = (await api("bots_templates")).templates;
+    if (gen === undefined || gen === generation) botTemplates = templates;
+  }
 }
 function modButton(label, method, args, confirmText, secondary) {
   const b = el("button", label, secondary ? "secondary" : "");
@@ -1422,7 +1443,7 @@ async function loadTracker(gen) {
     if (gen !== generation) return;
     renderTracker(out);
   } catch (e) {
-    if (localStorage.getItem(tokenKey))
+    if (gen === generation && localStorage.getItem(tokenKey))
       $("ack-counts").textContent = "Tracker failed to load: " + e.message;
   }
 }
@@ -1844,7 +1865,8 @@ $("backup-create").addEventListener("click", async () => {
     document.body.append(s);}
   function show(group){
     // Lazy panels load on first opening their group, never cold load.
-    if(group==="more"){lazy("toolbox.js","toolbox-app","Toolbox");
+    if(group==="more"){lazy("listing-pack.js","lp-form","Project pack");
+      lazy("toolbox.js","toolbox-app","Toolbox");
       lazy("security-desk.js","security-desk-app","Security desk");
       lazy("agent-guard.js","agent-guard-app","Agent guards");
       lazy("self-improve.js","self-improve-app","Self-improvement");
@@ -1903,7 +1925,8 @@ function renderPill(snap) {
   const prevPillState = pillState;
   pillState = snap.state;
   if (snap.state !== "listening" && pillRecognition) {
-    const rec = pillRecognition; pillRecognition = null; rec.stop();
+    const rec = pillRecognition; pillRecognition = null;
+    try { rec.stop(); } catch {}
   }
   $("pill").dataset.state = snap.state;
   $("pill-label").textContent = snap.label;
@@ -1940,9 +1963,9 @@ async function pillCall(method, args) {
   const gen = pillGen;
   try {
     const snap = await api(method, args);
-    if (gen !== pillGen) return null;  // stale response after kill/stop
+    if (gen !== pillGen) return null;
     renderPill(snap); return snap;
-  } catch (e) { setStatus(e.message); return null; }
+  } catch (e) { if (gen === pillGen) setStatus(e.message); return null; }
 }
 async function loadPill(gen) {
   try {
@@ -1954,15 +1977,15 @@ async function pillSubmit(title) {
   if (!title.trim()) return false;
   const gen = pillGen;
   try {
-    renderPill(await api("pill_submit", {title}));
-    // Safety-check is a named visible state, not a spinner. Timer is
-    // generation-bound: kill/resubmit can never check the wrong lane.
+    const snap = await api("pill_submit", {title});
+    if (gen !== pillGen) return false;
+    renderPill(snap);
     clearTimeout(pillTimer);
     pillTimer = setTimeout(() => {
       if (gen === pillGen) pillCall("pill_safety_check");
     }, 650);
     return true;
-  } catch (e) { setStatus(e.message); return false; }
+  } catch (e) { if (gen === pillGen) setStatus(e.message); return false; }
 }
 $("pill-go").addEventListener("click", async () => {
   const title = $("pill-input").value;
@@ -1988,8 +2011,10 @@ $("pill-talk").addEventListener("click", async () => {
   }
   if (pillRecognition || pillTalkPending) return;
   pillTalkPending = true;
+  const ownerGen = generation;
   const gen = pillGen;
   const snap = await pillCall("pill_listen", {mode: "push_to_talk"});
+  if (ownerGen !== generation) return;
   pillTalkPending = false;
   if (!snap || snap.state !== "listening" || gen !== pillGen) {
     if (gen !== pillGen) pillCall("pill_stop_listening");
@@ -2009,6 +2034,7 @@ $("pill-talk").addEventListener("click", async () => {
       pillSubmit(e.results[0][0].transcript);
   };
   rec.onerror = () => {
+    if (gen !== pillGen) return;
     setStatus("Mic stopped \u2014 type instead.");
     if (gen === pillGen && pillState === "listening")
       pillCall("pill_stop_listening");

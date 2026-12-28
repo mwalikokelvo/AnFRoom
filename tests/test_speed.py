@@ -54,12 +54,16 @@ RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 # Dec 27 partner-runs round: deferred measured 47,700 raw /
 # 16,194 gzipped (main headroom was 36 gzipped bytes); raw cap
 # unchanged, gzip cap raised to 16,400.
-DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
+DEFERRED = ("intake.js", "workflow-files.js",
             "portable.js", "partner-runs.js", "twins.js")
 # Main raised deferred to 56,500/19,400 for key-shield.js; the
 # refresh makes key-shield (and agent-guard/self-improve/app-shelf,
 # deferred but unaccounted on main) lazy-on-More-open instead, so
-# the 48,000/16,400 cap stands. Measured 47,996/16,272.
+# the 48,000/16,400 cap stands. Measured 47,996/16,272. #169 owner
+# fence: listing-pack (+73 raw) would bust the 4-byte deferred raw
+# margin, so it moves deferred -> lazy-on-first-More-open (its
+# section is in More); deferred cap unchanged, measured after
+# 41,708/13,931, listing-pack 6,533/2,419 under its lazy cap.
 DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_400
 # Lazy-on-first-open / opt-in scripts: not cold load, not precached,
 # still accounted with their own caps instead of hiding outside
@@ -83,7 +87,8 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "agent-guard.js", "self-improve.js", "app-shelf.js",
         "key-shield.js", "update.js", "seven-layers.js",
         "stack-desk.js", "drift-gates.js", "paved-paths.js",
-        "fresh-probe.js", "factory-dispatch.js", "signal.js")
+        "fresh-probe.js", "factory-dispatch.js", "signal.js",
+        "listing-pack.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -102,7 +107,8 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "paved-paths.js": (18_500, 6_100),
              "fresh-probe.js": (20_000, 6_800),
              "factory-dispatch.js": (17_300, 6_400),
-             "signal.js": (5_000, 2_000)}
+             "signal.js": (5_000, 2_000),
+             "listing-pack.js": (7_000, 2_600)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
@@ -224,6 +230,20 @@ class SpeedTest(unittest.TestCase):
         self.assertNotIn('<script src="/signal.js" defer>', index)
         sw = (STATIC / "sw.js").read_text(encoding="utf-8")
         self.assertNotIn("signal.js", sw)
+
+    def test_lazy_listing_pack_is_accounted_not_hidden(self):
+        raw = (STATIC / "listing-pack.js").stat().st_size
+        gz = len(_static("listing-pack.js")[1])
+        cap_raw, cap_gz = LAZY_CAPS["listing-pack.js"]
+        self.assertLessEqual(raw, cap_raw, f"listing-pack {raw} raw")
+        self.assertLessEqual(gz, cap_gz, f"listing-pack {gz} gzipped")
+        self.assertNotIn("listing-pack.js", DEFERRED)
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('src="/listing-pack.js"', index)
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        self.assertNotIn("listing-pack.js", sw)
+        app = (STATIC / "app.js").read_text(encoding="utf-8")
+        self.assertIn('lazy("listing-pack.js","lp-form"', app)
 
     def test_every_lazy_file_capped_not_precached_not_deferred(self):
         index = (STATIC / "index.html").read_text(encoding="utf-8")

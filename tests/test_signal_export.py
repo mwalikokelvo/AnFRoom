@@ -132,6 +132,8 @@ class SignalProofTests(unittest.TestCase):
 (async()=>{
 const assert=require("node:assert/strict"), nodes=new Map(), events={}, pending=[], blobs=[], clicks=[], revoked=[];
 let generation=0, signalRequest=0, signalSession=null, paused, publicPaused, lastDashboard, activeView, askQuery, activeAsk;
+let pendingOwner=null, replayId=null, replayView=null, activeRepo="", botTemplates=[], botsKilled=false;
+let pillGen=0, pillTimer=null, pillTalkPending=false;
 let token="test-only-owner", failRead=false, onCreate=null;
 const tokenKey="fixture-key";
 const localStorage={getItem:()=>{if(failRead)throw Error("read unavailable");return token},setItem:(_,v)=>token=v,removeItem:()=>token=null};
@@ -139,7 +141,7 @@ const $=id=>{if(!nodes.has(id))nodes.set(id,{textContent:"",value:"",disabled:fa
 const document={body:{append(){}},querySelectorAll:()=>[],dispatchEvent(){return true},createElement(){return {click(){clicks.push(this.download)},remove(){}}}};
 const window={addEventListener:(k,f)=>events[k]=f};
 const URL={createObjectURL(blob){blobs.push(blob);if(onCreate)onCreate();return "blob:fixture"},revokeObjectURL:u=>revoked.push(u)};
-const setTimeout=f=>f(), renderViews=()=>{}, setStatus=()=>{}, load=async()=>{};
+const setTimeout=f=>f(), renderViews=()=>{}, setStatus=()=>{}, load=async()=>{}, renderPill=()=>{}, fieldError=()=>{};
 const api=(method,args)=>new Promise((resolve,reject)=>pending.push({method,args,resolve,reject}));
 globalThis.clearSignalReceipt=eval("(function(){"+proof+";return clearSignalReceipt;})()");
 const functions=eval("(function(){"+proof+clear+signin+";return {runSignalReceipt,clearDashboard};})()");

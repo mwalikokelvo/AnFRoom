@@ -12,7 +12,6 @@
    lazy load; before that the Code sections are hidden anyway. */
 
 // -- git read-only side: Lanes, Board pin/snooze, Seats, Integrations --
-let activeRepo = "";
 function renderGitRepos(repos) {
   const box = $("git-repos"); box.replaceChildren();
   (repos || []).forEach((r) => {
@@ -26,9 +25,11 @@ function renderGitRepos(repos) {
   else if (!activeRepo) loadLanes(repos[0].name);
 }
 async function loadLanes(name) {
+  const gen = generation;
   activeRepo = name;
   try {
     const ov = await api("git_overview", {name});
+    if (gen !== generation) return;
     renderGitRepos(lastDashboard ? lastDashboard.git_repos : []);
     const box = $("lanes"); box.replaceChildren();
     box.append(el("p", ov.repo + " \u00b7 branch " + (ov.branch || "(detached)") +
@@ -75,11 +76,13 @@ async function loadLanes(name) {
     ov.stashes.forEach((st) => box.append(el("p", st.subject, "meta")));
     if (ov.tags.length)
       box.append(el("p", "Tags: " + ov.tags.join(", "), "meta"));
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 }
 async function loadCommit(repo, sha) {
+  const gen = generation;
   try {
     const c = await api("git_commit", {name: repo, sha});
+    if (gen !== generation) return;
     const box = $("commit-detail"); box.replaceChildren();
     box.append(el("h3", c.subject));
     box.append(el("p", c.sha + " \u00b7 " + c.author + " \u00b7 " +
@@ -91,7 +94,7 @@ async function loadCommit(repo, sha) {
     box.append(pre);
     if (c.diff_truncated) box.append(el("p", "Diff truncated.", "meta"));
     scrollToId("commit-detail");
-  } catch (e) { setStatus(e.message); }
+  } catch (e) { if (gen === generation) setStatus(e.message); }
 }
 $("repo-register").addEventListener("click", async () => {
   try {
