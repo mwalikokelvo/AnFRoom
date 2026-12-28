@@ -2,6 +2,10 @@
 @font-face{font-family:"Always Forever Sans";src:url("fonts/AlwaysForeverSans-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"Always Forever Sans";src:url("fonts/AlwaysForeverSans-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
 @font-face{font-family:"Always Forever Sans Display";src:url("fonts/AlwaysForeverSans-Display.woff2") format("woff2");font-weight:800;font-style:normal;font-display:swap}
+/* Always Forever Mono — original house type (OFL 1.1, fonts/OFL.txt). Self-hosted; no external font requests. */
+@font-face{font-family:"Always Forever Mono";src:url("fonts/AlwaysForeverMono-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Always Forever Mono";src:url("fonts/AlwaysForeverMono-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+code,kbd,samp,pre,.lane-dots,.diff-view{font-family:"Always Forever Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 :root{
   color-scheme:dark;
   --bg:#020807;--bg2:#04110f;--card:rgba(8,28,25,.72);--card2:rgba(13,43,38,.82);
