@@ -25,10 +25,10 @@ RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 # cache), so they are accounted explicitly instead of hiding
 # outside the shell budget. All deferred scripts measured Dec 27
 # (functioning-honesty round): intake + workflow-files +
-# listing-pack + portable + partner-runs = 46,565 raw / 15,460
+# listing-pack + portable + partner-runs + twins (Dec 27 open-twins)
 # gzipped. The shell budget above was NOT raised for them.
 DEFERRED = ("intake.js", "workflow-files.js", "listing-pack.js",
-            "portable.js", "partner-runs.js")
+            "portable.js", "partner-runs.js", "twins.js")
 DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_000
 # Lazy-on-first-open scripts: not cold load, not precached, still
 # accounted with their own cap instead of hiding outside budgets.

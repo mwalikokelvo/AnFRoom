@@ -1484,6 +1484,57 @@ class Room:
     def ack_routine_delete(self, actor, routine_id):
         from .ack_tracker import routine_delete
         with self.lock: return routine_delete(self, actor, routine_id)
+
+    # -- open-twins slices (open_twins.py) --------------------------------
+    def twin_snapshot(self, actor):
+        from .open_twins import snapshot
+        with self.lock: return snapshot(self, actor)
+    def twin_counts(self, actor):
+        from .open_twins import counts
+        with self.lock: return counts(self, actor)
+    def twin_receipt(self, actor):
+        from .open_twins import receipt
+        with self.lock: return receipt(self, actor)
+    def twin_contact_add(self, actor, name, email="", company=""):
+        from .open_twins import contact_add
+        with self.lock: return contact_add(self, actor, name, email, company)
+    def twin_deal_add(self, actor, contact_id, title, amount_cents=0, probability=0):
+        from .open_twins import deal_add
+        with self.lock: return deal_add(self, actor, contact_id, title, amount_cents, probability)
+    def twin_deal_move(self, actor, deal_id, stage):
+        from .open_twins import deal_move
+        with self.lock: return deal_move(self, actor, deal_id, stage)
+    def twin_account_add(self, actor, name, kind="asset"):
+        from .open_twins import account_add
+        with self.lock: return account_add(self, actor, name, kind)
+    def twin_entry_post(self, actor, memo, lines):
+        from .open_twins import entry_post
+        with self.lock: return entry_post(self, actor, memo, lines)
+    def twin_issue_add(self, actor, title, cycle="", priority=0):
+        from .open_twins import issue_add
+        with self.lock: return issue_add(self, actor, title, cycle, priority)
+    def twin_issue_move(self, actor, issue_id, state):
+        from .open_twins import issue_move
+        with self.lock: return issue_move(self, actor, issue_id, state)
+    def twin_flow_add(self, actor, name, trigger, steps):
+        from .open_twins import flow_add
+        with self.lock: return flow_add(self, actor, name, trigger, steps)
+    def twin_flow_run(self, actor, flow_id):
+        from .open_twins import flow_run
+        with self.lock: return flow_run(self, actor, flow_id)
+    def twin_dictation_insert(self, actor, target, raw, source="device"):
+        from .open_twins import dictation_insert
+        with self.lock: return dictation_insert(self, actor, target, raw, source)
+    def twin_block_add(self, actor, page, type, text, props=None):
+        from .open_twins import block_add
+        with self.lock: return block_add(self, actor, page, type, text, props)
+    def twin_block_toggle(self, actor, block_id):
+        from .open_twins import block_toggle
+        with self.lock: return block_toggle(self, actor, block_id)
+    def twin_database_view(self, actor, page, filter_prop="", filter_value="", sort_prop="", group_prop=""):
+        from .open_twins import database_view
+        with self.lock: return database_view(self, actor, page, filter_prop, filter_value, sort_prop, group_prop)
+
     def lesson_check_add(self, actor, bot, lesson, source="none",
                          retrieval_drill=False, yesterday_recall=False,
                          note="", now=None):
@@ -1881,6 +1932,7 @@ class Room:
         from .gate import _ensure as _ensure_gate; _ensure_gate(self)
         from .registry import _ensure as _ensure_registry; _ensure_registry(self)
         from .ack_tracker import _ensure as _ensure_ack; _ensure_ack(self)
+        from .open_twins import _ensure as _ensure_twins; _ensure_twins(self)
         out = {}
         for table in ("rooms", "members", "messages", "tasks", "decisions", "audit", "adapters",
                       "devices", "room_key_wraps",
@@ -1897,7 +1949,10 @@ class Room:
                       "intake_checks", "builder_checks", "hr_checks",
                       "room_service_checks", "prefect_checks",
                       "git_repos", "board_marks", "git_proposals", "assist_requests",
-                      "capabilities", "correction_rules"):
+                      "capabilities", "correction_rules",
+                      "twin_contacts", "twin_deals", "twin_accounts",
+                      "twin_entries", "twin_issues", "twin_flows",
+                      "twin_flow_runs", "twin_dictation", "twin_blocks"):
             out[table] = [dict(r) for r in self.db.execute(f"SELECT * FROM {table}")]
         out["agents"] = [dict(r) for r in self.db.execute(
             "SELECT id,name,role,kind,capabilities,paused,revoked,last_heartbeat,created FROM agents")]

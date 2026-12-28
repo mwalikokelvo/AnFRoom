@@ -534,6 +534,7 @@ async function load(quiet = false) {
     await loadOptimizer(gen);
     await loadDesk(gen);
     await loadTracker(gen);
+    await globalThis.loadTwins?.();
     await loadPill(gen);
     await loadReplay(gen);
     await loadCatalogue(gen);
@@ -1533,6 +1534,7 @@ function renderTracker(d) {
       vCell(p.verdict, "prefect-healthy", p.reasons.join(", "))]),
     "No Prefect checks yet."));
 }
+
 async function loadTracker(gen) {
   try {
     const out = await api("tracker_snapshot");
@@ -2230,7 +2232,7 @@ $("hw-dispatch").addEventListener("click", async () => {
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
-    work:["partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","notifications-h","retention-h"],
+    work:["partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
     more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","stop-h","harness-h","toolbox-h"]};
