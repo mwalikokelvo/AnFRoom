@@ -26,6 +26,7 @@ STATIC_FILES = {
     "/key-shield.js": ("key-shield.js", "text/javascript; charset=utf-8"),
     "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
     "/drift-gates.js": ("drift-gates.js", "text/javascript; charset=utf-8"),
+    "/paved-paths.js": ("paved-paths.js", "text/javascript; charset=utf-8"),
     "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
