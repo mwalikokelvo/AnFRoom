@@ -28,7 +28,23 @@ from kevoroom.server import STATIC, _static, make_handler
 # handlers to lazy more.js. No feature trimmed; measured after:
 # 202,360 raw / 54,996 gzipped.
 SHELL = ("index.html", "app.js", "styles.css", "motion.js", "motion.css")
-RAW_BUDGET, GZIP_BUDGET = 205_000, 55_300
+# Landing-8 refresh (Dec 28): main then raised shell again to
+# 230,000/62,000 (stack-desk section; shell measured 61,587
+# gzipped) and deferred to 60,500/20,800, with seven-layers/
+# drift-gates/paved-paths/factory-dispatch/fresh-probe deferred
+# but unaccounted and stack-desk.js not even served (404, yet
+# SW-precached). Refresh restores the original 205,000/55,000
+# shell cap -- the branch's interim 55,300 left only 4 bytes of
+# margin against 55,000 -- by externalizing, never trimming or
+# raising: all six new panels lazy on first More open (paved/
+# fresh/factory join More like main's seven/stack/drift instead
+# of sitting unmapped on overview), and the Code-group Lanes +
+# Gate code moved verbatim from app.js to lazy code.js, loaded
+# on first Code open, dashboard reaching its renderers via
+# globalThis. Measured after: 197,786 raw / 54,375 gzipped
+# (margin 7,214/625). SW bumped to v13, past main's v12; lazy
+# panels are not SW-precached.
+RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 # Deferred scripts still cost cold-load bytes (and ride the SW
 # cache), so they are accounted explicitly instead of hiding
 # outside the shell budget. All deferred scripts measured Dec 27
@@ -57,10 +73,17 @@ DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_400
 # 6,829/2,345, 4,380/1,668, 6,248/2,225, 8,154/2,892).
 # update: dialog loaded only when an update is available
 # (13,056/4,070); one-tap in-app download, never rerouted.
-LAZY = ("account-sync.js", "toolbox.js", "more.js",
+# code: Code-group Lanes + Gate verbatim from app.js (11,207/3,431),
+# lazy on first Code open. seven-layers/stack-desk/drift-gates/
+# paved-paths/fresh-probe/factory-dispatch: main's Dec 28 panels,
+# lazy on first More open (5,847/2,172, 4,227/1,622, 6,196/2,213,
+# 17,650/5,649, 19,125/6,329, 16,417/5,949).
+LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "analytics.js", "tips.js", "security-desk.js",
         "agent-guard.js", "self-improve.js", "app-shelf.js",
-        "key-shield.js", "update.js")
+        "key-shield.js", "update.js", "seven-layers.js",
+        "stack-desk.js", "drift-gates.js", "paved-paths.js",
+        "fresh-probe.js", "factory-dispatch.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -71,7 +94,14 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "self-improve.js": (4_800, 2_000),
              "app-shelf.js": (6_700, 2_600),
              "key-shield.js": (8_600, 3_200),
-             "update.js": (13_700, 4_500)}
+             "update.js": (13_700, 4_500),
+             "code.js": (11_800, 3_700),
+             "seven-layers.js": (6_200, 2_400),
+             "stack-desk.js": (4_600, 1_850),
+             "drift-gates.js": (6_600, 2_450),
+             "paved-paths.js": (18_500, 6_100),
+             "fresh-probe.js": (20_000, 6_800),
+             "factory-dispatch.js": (17_300, 6_400)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 

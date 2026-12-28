@@ -143,3 +143,24 @@ agent-guard/self-improve/app-shelf/key-shield lazy on More open,
 automation recipes/create/tick + public-stop handlers verbatim to
 `more.js` (15,367/4,546). Shell after: 202,360/54,996; deferred
 47,996/16,272. Every lazy file per-file capped in `LAZY_CAPS`.
+
+## Landing-8 refresh (Dec 28, 2026)
+
+Main then raised shell to 230,000/62,000 and deferred to
+60,500/20,800, landing seven-layers/stack-desk/drift-gates/
+paved-paths/fresh-probe/factory-dispatch deferred (five of them
+unaccounted; stack-desk.js was not served at all, a 404 that was
+also SW-precached). Refreshing #152 onto that main restores the
+original 205,000/55,000 shell and 48,000/16,400 deferred caps,
+no feature trimmed, no cap raised: all six panels lazy on first
+More open (paved-paths/fresh-probe/factory-dispatch join the
+More rail group like main's seven/stack/drift instead of sitting
+unmapped on overview; Paved Paths tap-recording therefore starts
+on first More open each session and then persists), stack-desk.js
+now served, and the Code-group Lanes + Gate code moved verbatim
+from `app.js` to lazy `code.js` (11,207/3,431), loaded on first
+Code open with the dashboard reaching its renderers via
+`globalThis`. Shell after: 197,786/54,375 (margin 7,214/625);
+deferred 47,996/16,272. SW `kevo-room-shell-v13`, past main's
+v12; lazy panels not precached. Every lazy file per-file capped
+in `LAZY_CAPS`, combined cap the exact sum.

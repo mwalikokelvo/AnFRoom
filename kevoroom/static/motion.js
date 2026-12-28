@@ -10,7 +10,7 @@
     morph_expand_ms: 320, roll_ms: 350, roll_min_ms: 250, roll_max_ms: 500,
     beat_ms: 400, hero_ms: 400, hero_back_ms: 300, stagger_ms: 40,
     stagger_max_items: 8, stagger_total_ms: 600, morph_after_ms: 600,
-    cancel_after_ms: 3000, readable_within_ms: 400, rise_px: 6, min_hit_px: 44,
+    cancel_after_ms: 3000, readable_within_ms: 400, rise_px: 6, min_hit_px: 48,
     press_scale: 0.97, exit_scale: 0.97, spring_stiffness: 400, spring_zeta: 0.7,
     spring_zeta_serious: 1.0, spring_zeta_small: 0.85};
   const NEVER_ROLL = ["clock", "playback", "streaming", "live_metric",

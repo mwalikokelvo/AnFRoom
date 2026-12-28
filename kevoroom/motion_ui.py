@@ -35,7 +35,7 @@ TOKENS = {
     "hero_ms": 400, "hero_back_ms": 300, "stagger_ms": 40,
     "stagger_max_items": 8, "stagger_total_ms": 600,
     "morph_after_ms": 600, "cancel_after_ms": 3000,
-    "readable_within_ms": 400, "rise_px": 6, "min_hit_px": 44,
+    "readable_within_ms": 400, "rise_px": 6, "min_hit_px": 48,
     "press_scale": 0.97, "exit_scale": 0.97,
     "spring_stiffness": 400, "spring_zeta": 0.7,
     "spring_zeta_serious": 1.0, "spring_zeta_small": 0.85,
@@ -56,7 +56,7 @@ REJECTED = {
     "timer_checkmark": "success on a timer, not verification (#88 rule)",
     "fake_sequencing": "choreography delaying data the user already owns",
     "artificial_latency": "spinner/check-hold theatre after the work is done",
-    "shrinking_sole_control": "sole control under 44px, label lost mid-op",
+    "shrinking_sole_control": "sole control under 48px, label lost mid-op",
     "colour_only_state": "colour flip as the only signal, or under AA",
     "silent_clip_oldest": "oldest row clipped with no see-all affordance",
     "blur_to_sharp": "filter blur on lists; GPU cost, text unreadable longer",
@@ -203,7 +203,7 @@ class AsyncButton:
     """idle/pressed/busy/success/error/timeout/cancelled/disabled.
 
     The label stays readable in every state (a morph moves the spinner,
-    never eats the words), the hit area never drops under 44px,
+    never eats the words), the hit area never drops under 48px,
     duplicate submits are blocked in code, a cancel appears past 3s
     where the op can really cancel, morph polish only starts once an
     op has proven itself long (>600ms), and success exists only on a
@@ -217,8 +217,8 @@ class AsyncButton:
             raise ValueError("label states verb + object, not a bare verb")
         if variant not in ("text", "morph"):
             raise ValueError("variant is text or morph")
-        if _ms(width_px, "width_px") < 44 or _ms(height_px, "height_px") < 44:
-            raise ValueError("control under 44px before it even moves")
+        if _ms(width_px, "width_px") < 48 or _ms(height_px, "height_px") < 48:
+            raise ValueError("control under 48px before it even moves")
         self.width, self.height = float(width_px), float(height_px)
         self.variant, self.cancellable, self.reduced = variant, cancellable, reduced
         self.state = "disabled" if disabled_reason else "idle"
@@ -293,7 +293,7 @@ class AsyncButton:
             "state": self.state, "label": self.label, "label_visible": True,
             "aria_busy": self.state == "busy",
             "aria_label": self.label + (" - working" if self.state == "busy" else ""),
-            "hit_px": min(self.height, self.width) if not morphed else 44,
+            "hit_px": min(self.height, self.width) if not morphed else 48,
             "height_px": self.height, "centre_fixed": True,
             "press_scale": TOKENS["press_scale"] if self.state == "pressed"
                            and not self.reduced else 1.0,

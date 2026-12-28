@@ -169,8 +169,8 @@ def check_brief(brief):
         if ratio < need:
             p.append(f"contrast {fg} on {bg} = {ratio:.2f} < {need} (WCAG AA)")
     target = brief.get("min_target_px")
-    if not _num(target) or target < 44:
-        p.append("touch targets under 44px (or undeclared)")
+    if not _num(target) or target < 48:
+        p.append("touch targets under 48px (or undeclared)")
     if brief.get("long_text_tested") is not True:
         p.append("not tested with long/other-language strings (clean mockups lie)")
     motion = brief.get("motion_ms", 0)
@@ -306,7 +306,7 @@ def ship_check(brief, css=""):
 # This module stays importable without motion_ui (which imports
 # contrast from here), so the numbers are stated, then pinned by test.
 MOTION_BUDGETS = {"stagger_total_ms": 600, "readable_within_ms": 400,
-                  "min_hit_px": 44, "routine_ms": 500, "check_hold_ms": 300}
+                  "min_hit_px": 48, "routine_ms": 500, "check_hold_ms": 300}
 _MOTION_OK = {"transform", "opacity"}
 
 
@@ -380,7 +380,7 @@ def check_motion_proof(proof):
         p.append("action shown fewer than twice: once can be luck")
     hit = proof.get("hit_area_during_px")
     if not _num(hit) or hit < MOTION_BUDGETS["min_hit_px"]:
-        p.append("hit area during animation under 44px (or unmeasured); a "
+        p.append("hit area during animation under 48px (or unmeasured); a "
                  "morph may not shrink the only control")
     total = proof.get("stagger_total_ms")
     if not _num(total) or total < 0:
