@@ -260,6 +260,11 @@ def _self_improve_state(room):
                       "self-improvement PAUSED by the owner")}
 
 
+def _drift_summary(room, job):
+    from .drift_gates import summary
+    return summary(room, job["task_id"])
+
+
 def _summary(room, job):
     required = json.loads(job["required_lenses"])
     current = _verdicts(room, job["task_id"], job["round"]) \
@@ -314,6 +319,7 @@ def _summary(room, job):
         "take_it_far": _take_it_far(room, job),
         "video_agent": _video_agent(room, job["task_id"]),
         "self_improve": _self_improve_state(room),
+        "drift_gates": _drift_summary(room, job),
         "builder_identity": builder_identity,
         "sensitivity": sensitivity, "pr_ref": job.get("pr_ref"),
         "diversity": council.diversity(builder_identity, seats),
@@ -434,6 +440,17 @@ def factory_submit(room, actor, task_id, head_sha, checks,
         raise PermissionError("only the builder submits a round")
     if job["state"] not in ("building", "rework"):
         raise ValueError(f"cannot submit from state {job['state']}")
+    # Drift gates: submit is the plan/build forward step; a gate
+    # waiting for owner opinion holds it. Other jobs/stages move.
+    from .drift_gates import can_advance as _drift_can
+    for _stage in ("plan", "build"):
+        _gate = _drift_can(room, task_id, _stage)
+        if not _gate["can_advance"]:
+            raise PermissionError(
+                f"drift gate: stage {_stage} is waiting for owner "
+                f"opinion (check {_gate['waiting_check_ids'][0]}); "
+                "only this stage waits -- safe parallel work "
+                "continues")
     head_sha = str(head_sha or "").strip().lower()
     if not _SHA.match(head_sha):
         raise ValueError("head_sha must be a commit SHA (7-64 hex)")
@@ -1018,6 +1035,8 @@ def factory_export(room, actor, task_id):
                       f"{v['proof']['receipt']}"
                       if v["proof"] else
                       "none recorded; passed is blocked")]
+    from .drift_gates import export_lines as _drift_lines
+    lines += _drift_lines(room, task_id)
     lines += ["", s["merge_note"]]
     if s["ui_note"]:
         lines.append(s["ui_note"])

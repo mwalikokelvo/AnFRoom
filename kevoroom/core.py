@@ -2449,6 +2449,35 @@ class Room:
                                        command, result, receipt,
                                        head_sha)
 
+    # -- drift gates: opinion along the process (drift_gates.py) ---------
+    def _drift(self, name, *a, **kw):
+        from . import drift_gates
+        with self.lock:
+            return getattr(drift_gates, name)(self, *a, **kw)
+    def drift_status(self, actor):
+        return self._drift("status", actor)
+    def drift_set_preset(self, actor, preset, threshold=None):
+        return self._drift("set_preset", actor, preset, threshold)
+    def drift_declare(self, actor, task_id, intent):
+        return self._drift("declare", actor, task_id, intent)
+    def drift_check(self, actor, task_id, stage, actual,
+                    findings=None, danger_flags=None):
+        return self._drift("check", actor, task_id, stage, actual,
+                           findings, danger_flags)
+    def drift_advance(self, actor, task_id, stage):
+        return self._drift("advance", actor, task_id, stage)
+    def drift_needs_you(self, actor):
+        return self._drift("needs_you", actor)
+    def drift_inject_opinion(self, actor, check_id, action, opinion,
+                             new_intent=None):
+        return self._drift("inject_opinion", actor, check_id, action,
+                           opinion, new_intent)
+    def drift_summary(self, actor, task_id):
+        self._require_owner(actor)
+        return self._drift("summary", task_id)
+    def drift_synthetic_proof(self, actor):
+        return self._drift("synthetic_proof", actor)
+
     # -- self-improvement loop, default ON (self_improve.py) --------------
     def _si(self, name, *a, **kw):
         from . import self_improve
