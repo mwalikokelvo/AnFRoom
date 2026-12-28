@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Process folders: partners share one folder per process instead of an agent per process — `python -m kevoroom.process_folder` init/lint/packet/pack/verify/index, format v1 shared with AnF/Books/Spanish/spine; verify is the room gate for shared packs (zip-slip rejected, hash manifest when present, lint-only receipt for app-made zips, secrets withheld, nothing auto-executed). Folder does not run itself. Tests `tests/test_process_folder.py`. Device UNVERIFIED.
+
 - Stack Desk: 24 good/better/best platform picks claim-checked
   Dec 28, 2026, rule-filtered picker, egress/MAU/email/fee cost
   calculator, ours-map + Cloudflare consolidation plan. Signups,
