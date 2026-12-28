@@ -1,18 +1,12 @@
-/* Lazy update dialog: loaded by checkForUpdate() in app.js
-   only after the dashboard renders, so its bytes stay out
-   of the cold-load shell budget (tests/test_speed.py).
-   Shares app.js globals: el, tokenKey, generation,
-   lastDashboard. Not precached by the service worker. */
-/* Auto-update popup: the server checks GitHub (cached 6h); this
-   device only asks the room. Silent offline / no release. Later
-   snoozes 24h, Skip hides that version only -- a newer one pops.
-   One tap downloads the update inside the app with progress,
+/* Auto-update dialog, lazy: app.js loads this only when an
+   update is actually available, so cold load never pays for it
+   (SPEED.md). One tap downloads inside the app with progress,
    pause/resume, cancel, retry and SHA-256 verification; the user
    is never rerouted to a release page or browser (Dec 28 rule).
    Activating is an honest, labelled OS step; nothing installs or
-   restarts itself silently. */
-const updateSkipKey = "kevoroom-update-skip";
-const updateSnoozeKey = "kevoroom-update-snooze";
+   restarts itself silently. Globals el/tokenKey/updateSkipKey/
+   updateSnoozeKey are app.js global-lexical, shared by classic
+   scripts. */
 let updateShownFor = "";
 function updateSize(bytes) {
   if (!bytes && bytes !== 0) return "";
@@ -293,22 +287,4 @@ function showUpdate(info) {
   pollStatus();
   now.focus();
 }
-async function runUpdateCheck() {
-  try {
-    const token = localStorage.getItem(tokenKey);
-    if (!token || !lastDashboard) return;
-    const gen = generation;
-    const r = await fetch("/update-check", {
-      cache: "no-store", mode: "same-origin",
-      headers: {"Authorization": "Bearer " + token}
-    });
-    if (!r.ok) return;
-    const info = await r.json();
-    if (gen !== generation || token !== localStorage.getItem(tokenKey)) return;
-    if (!info || !info.available || !info.latest) return;
-    if (localStorage.getItem(updateSkipKey) === info.latest) return;
-    if (Number(localStorage.getItem(updateSnoozeKey) || 0) > Date.now()) return;
-    showUpdate(info);
-  } catch (e) { /* offline: silent, room unaffected */ }
-}
-setInterval(runUpdateCheck, 21600000);  // every 6 hours
+globalThis.showUpdate = showUpdate;

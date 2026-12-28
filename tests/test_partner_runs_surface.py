@@ -16,7 +16,10 @@ STATIC = Path(__file__).resolve().parent.parent / "kevoroom" / "static"
 CSS = (STATIC / "styles.css").read_text()
 JS = (STATIC / "partner-runs.js").read_text()
 HTML = (STATIC / "index.html").read_text()
-PANEL = CSS[CSS.index("/* Partner runs:"):]
+_panel_start = CSS.index("/* Partner runs:")
+# Panel block only: later form-UX CSS (parchment save bar) is not
+# partner-runs ground and must not pollute this guard.
+PANEL = CSS[_panel_start:CSS.index("/* Mobile form UX", _panel_start)]
 
 
 class T(unittest.TestCase):

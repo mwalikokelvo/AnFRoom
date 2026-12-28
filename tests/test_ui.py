@@ -71,6 +71,9 @@ class UiGateTests(unittest.TestCase):
         script = 'const clear=' + json.dumps(clear) + ';const handler=' + json.dumps(handler) + ';\n' + r'''
 (async()=>{
 const a=require('node:assert/strict');let generation=0,paused,publicPaused,lastDashboard,activeView,askQuery,activeAsk;
+let replayId=null,replayView=null,activeRepo='',botTemplates=[],botsKilled=false;
+let pillGen=0,pillTimer=null,pillTalkPending=false;
+const renderPill=()=>{};
 const nodes=new Map(),status=[];let resolve,reject;
 const $=id=>{if(!nodes.has(id))nodes.set(id,{id,textContent:'',children:[],value:'90',append(x){this.children.push(x)},replaceChildren(){this.children=[];this.textContent=''},remove(){},addEventListener(_,f){this.click=f}});return nodes.get(id)};
 const document={querySelectorAll:sel=>{a.equal(sel,'[id^=lp-]');return['lp-intent','lp-metric-source','lp-name','lp-markdown'].map($)}};
@@ -78,7 +81,9 @@ const renderViews=()=>{},setStatus=x=>status.push(x),el=(_,x)=>x,api=()=>new Pro
 const reset=eval('('+clear.trim()+')');eval(handler);
 const data={totals:{eligible:2,protected:3,in_notice_window:0,overdue:2},domains:{tasks:{eligible:2,protected:3}}};
 let run=$('retention-run');let p=run.click();resolve(data);await p;a.equal($('retention-out').children.length,2);
+$('replay-picker').append({textContent:'fixture placeholder'});
 reset();a.equal($('retention-out').children.length,0);
+a.equal($('replay-picker').children.length,0);
 a.equal($('lp-intent').value,'showcase');a.equal($('lp-metric-source').value,'self_reported');a.equal($('lp-name').value,'');a.equal($('lp-markdown').value,'');
 p=run.click();reset();resolve(data);await p;a.equal($('retention-out').children.length,0);
 p=run.click();reset();reject(Error('fixture'));await p;a.equal(status.length,0);
@@ -99,13 +104,13 @@ p=run.click();reject(Error('normal'));await p;a.deepEqual(status,['normal']);
             self.skipTest('Node unavailable; source guard checked')
         script = 'const source=' + json.dumps(source) + ';\n' + r'''
 async function check(forget, fail) {
-  let generation=0, loading=false, checkedUpdateGeneration=0, lastDashboard=null, paused=false, activeAsk='';
+  let generation=0, loading=null, pendingOwner=null, checkedUpdateGeneration=0, lastDashboard=null, paused=false, activeAsk='';
   const fills=[]; let rejectAttention,resolveAttention,beginAttention;
   const started=new Promise(r=>beginAttention=r), pending=new Promise((res,rej)=>{resolveAttention=res;rejectAttention=rej;});
   const d={summary:'fixture', decisions:[{title:'SYNTH_PRIVATE'}], needs_tasks:[], in_flight:[],blocked:[],done_today:[],presence:[],counts:{decisions:1,needs_tasks:0},generated_at:1};
   const api=async method=>{if(method==='dashboard')return d;if(method==='needs_you'){beginAttention();return pending;}throw Error(method);};
   const fill=(name,cards)=>fills.push([name,cards]); const document={activeElement:null}, $=()=>({textContent:''}), noop=()=>{};
-  const setStatus=noop,checkForUpdate=noop,renderCounts=noop,renderTableSeats=noop,renderViews=noop,renderActivity=noop,renderWork=noop,renderRoutines=noop,renderNotifications=noop,renderGitRepos=noop,renderBoard=noop,renderSeats=noop,renderIntegrations=noop,renderGate=noop,renderAssists=noop,maybeNotify=noop,renderModeration=noop,applySearch=noop,loadOffline=noop,loadRecipes=noop,loadBots=noop,loadOptimizer=noop,loadDesk=noop,loadPill=noop,loadReplay=noop,loadCatalogue=noop;
+  const setStatus=noop,checkForUpdate=noop,renderCounts=noop,renderTableSeats=noop,renderViews=noop,renderActivity=noop,renderWork=noop,renderRoutines=noop,renderNotifications=noop,renderGitRepos=noop,renderBoard=noop,renderSeats=noop,renderIntegrations=noop,renderGate=noop,renderAssists=noop,maybeNotify=noop,renderModeration=noop,applySearch=noop,loadOffline=noop,loadRecipes=noop,loadBots=noop,loadOptimizer=noop,loadDesk=noop,loadTracker=noop,loadPill=noop,loadReplay=noop,loadCatalogue=noop;
   const clearDashboard=()=>{generation++;fills.length=0;lastDashboard=null;}; const attentionCard=x=>x,decisionCard=x=>x,taskCard=x=>x,presenceCard=x=>x;
   const load=eval('('+source.trim()+')'), task=load(true); await started;
   if(forget)clearDashboard(); if(fail)rejectAttention(Error('fixture'));else resolveAttention({items:[{title:'SYNTH_PRIVATE'}],total:1});
@@ -119,8 +124,6 @@ async function check(forget, fail) {
 
 if __name__ == "__main__":
     unittest.main()
-
-
 class HouseMonoTests(unittest.TestCase):
     def test_mono_bundled_self_hosted_for_code_surfaces(self):
         css = (STATIC / "styles.css").read_text(encoding="utf-8")

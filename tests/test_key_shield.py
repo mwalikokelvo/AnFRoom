@@ -224,7 +224,7 @@ class VaultTest(unittest.TestCase):
             ks.factory_guard("evidence token " + planted)
         self.assertNotIn(planted, str(ctx.exception))
         with self.assertRaises(ValueError):
-            ks.factory_guard('api_key = "value-1234567890abcdef"')
+            ks.factory_guard('api_key = "value-1234567890abcdef"')  # guard:allow G01
 
 
 class RedirectTest(unittest.TestCase):
@@ -286,28 +286,31 @@ class WiringTest(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             room = Room(str(Path(tmp) / "room.db"))
-            owner = room.register_agent("owner", role="owner")
-            agent = room.register_agent("agent")
-            for tool in ("key_shield_register", "key_shield_list",
-                         "key_shield_send", "key_shield_forget",
-                         "key_shield_audit"):
-                self.assertIn(tool, TOOLS)
-            out = dispatch(room, owner["token"],
-                           "key_shield_register",
-                           {"name": "demo_api",
-                            "host": "api.example.com",
-                            "header": "Authorization",
-                            "secret": FAKE})
-            self.assertNotIn(FAKE, json.dumps(out))
-            with self.assertRaises(PermissionError):
-                dispatch(room, agent["token"], "key_shield_list", {})
-            audit = dispatch(room, owner["token"],
-                             "key_shield_audit", {})
-            self.assertNotIn(FAKE, json.dumps(audit))
-            # never persisted: the secret is not in the database file
-            room.db.commit()
-            self.assertNotIn(FAKE.encode(),
-                             Path(tmp, "room.db").read_bytes())
+            try:
+                owner = room.register_agent("owner", role="owner")
+                agent = room.register_agent("agent")
+                for tool in ("key_shield_register", "key_shield_list",
+                             "key_shield_send", "key_shield_forget",
+                             "key_shield_audit"):
+                    self.assertIn(tool, TOOLS)
+                out = dispatch(room, owner["token"],
+                               "key_shield_register",
+                               {"name": "demo_api",
+                                "host": "api.example.com",
+                                "header": "Authorization",
+                                "secret": FAKE})
+                self.assertNotIn(FAKE, json.dumps(out))
+                with self.assertRaises(PermissionError):
+                    dispatch(room, agent["token"], "key_shield_list", {})
+                audit = dispatch(room, owner["token"],
+                                 "key_shield_audit", {})
+                self.assertNotIn(FAKE, json.dumps(audit))
+                # never persisted: the secret is not in the database file
+                room.db.commit()
+                self.assertNotIn(FAKE.encode(),
+                                 Path(tmp, "room.db").read_bytes())
+            finally:
+                room.close()
 
 
 
@@ -341,12 +344,12 @@ class HostileFixTest(unittest.TestCase):
 
     def test_factory_guard_smuggling_and_encodings(self):
         import base64 as b64
-        ks.factory_guard('api_key = "{{secret:demo_api}}"')
+        ks.factory_guard('api_key = "{{secret:demo_api}}"')  # guard:allow G01
         for bad in ("{{secret:abcdefgh12345678abcdefgh12345678}}",
                     b64.b64encode(
-                        b"sk-proj-abcdefghijklmnopqrstuvwx"
+                        b"sk-proj-abcdefghijklmnopqrstuvwx"  # guard:allow G01
                     ).decode(),
-                    ("sk-proj-abcdefghijklmnopqrstuvwx"
+                    ("sk-proj-abcdefghijklmnopqrstuvwx"  # guard:allow G01
                      .encode().hex()),
                     "sk - proj - abcdefghijklmnopqrstuvwx",
                     "rk_live_abcdefghijklmnopqrst",

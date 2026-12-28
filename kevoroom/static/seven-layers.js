@@ -11,7 +11,7 @@
     return e;
   }
   function field(label, id, value) {
-    var wrap = el("label", label + " ");
+    var wrap = el("label", label + " "); wrap.htmlFor = id;
     var input = el("input"); input.id = id; input.value = value;
     wrap.appendChild(input); root.appendChild(wrap);
     return input;
@@ -32,6 +32,7 @@
   var duty = field("Duty cycle 0-1", "sl-duty", "0.25");
   var chatsLabel = el("label", "Chats or instruction pairs as " +
     "JSON list (cleaning/building runs on this server only)");
+  chatsLabel.htmlFor = "sl-chats";
   var chats = el("textarea"); chats.id = "sl-chats"; chats.rows = 5;
   chats.placeholder = '[{"role":"user","content":"mail me at a@b.co"}]';
   root.appendChild(chatsLabel); root.appendChild(chats);

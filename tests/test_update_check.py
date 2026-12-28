@@ -293,18 +293,24 @@ class HttpAndUiTest(unittest.TestCase):
             worker.join()
             room.db.close()
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        # Dialog is lazy (shell budget): app.js only loads /update.js.
-        self.assertIn('"/update.js"', app)
-        dialog = (STATIC / "update.js").read_text(encoding="utf-8")
         for text in ("/update-check", "kevoroom-update-skip",
-                     "kevoroom-update-snooze", "21600000",
-                     "Download update in app", "Skip this version", "update-dialog"):
-            self.assertIn(text, dialog)
-        self.assertIn('mode: "same-origin"', dialog)
-        self.assertIn('if (!token || !lastDashboard) return;', dialog)
-        self.assertIn('headers: {"Authorization": "Bearer " + token}', dialog)
+                     "kevoroom-update-snooze", "21600000", '"/update.js"'):
+            self.assertIn(text, app)
+        # Dialog moved verbatim to lazy update.js (shell cap intact).
+        update = (STATIC / "update.js").read_text(encoding="utf-8")
+        for text in ("Download update in app", "Skip this version",
+                     "update-dialog"):
+            self.assertIn(text, update)
+        self.assertIn('mode: "same-origin"', app)
+        self.assertIn('if (!token || !lastDashboard) return;', app)
+        # Owner-switch fence: a check started for the old owner
+        # must not pop the dialog for the new one.
+        self.assertIn("gen !== generation", app)
+        self.assertIn('"/update-download"', update)
+        self.assertNotIn("/api/update_download", update)
+        self.assertNotIn("release_url", update)
+        self.assertIn('headers: {"Authorization": "Bearer " + token}', app)
         self.assertNotIn("innerHTML", app)
-        self.assertNotIn("innerHTML", dialog)
         css = (STATIC / "styles.css").read_text(encoding="utf-8")
         self.assertIn(".update-dialog", css)
         self.assertIn("backdrop-filter", css)
@@ -313,7 +319,8 @@ class HttpAndUiTest(unittest.TestCase):
         # Bump with every release tag, or installs prompt forever
         # for the version they already run (v0.1.1 shipped 0.1.0).
         self.assertEqual(__version__, "0.2.0")  # = latest release tag
-        self.assertIn("python -m kevoroom", dialog)
-        self.assertIn("Rollback is the old folder", dialog)
-        self.assertIn("pickUpdateAsset", dialog)
-        self.assertIn('"cancel"', dialog)  # Esc snoozes like Later
+        self.assertIn("python -m kevoroom", update)
+        self.assertIn("Rollback is the old folder", update)
+        self.assertIn("pickUpdateAsset", update)
+        self.assertIn('"cancel"', update)  # Esc snoozes like Later
+        self.assertNotIn("innerHTML", update)

@@ -2,6 +2,7 @@
 import gzip, hashlib, json, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from .account_sync import default_store, is_account_path
 from .core import Room
 from .hardening import RateLimiter, WebPolicy, verify_github_signature
 from .imports import loads_bounded
@@ -13,6 +14,7 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/account-sync.js": ("account-sync.js", "text/javascript; charset=utf-8"),
     "/listing-pack.js": ("listing-pack.js", "text/javascript; charset=utf-8"),
     "/portable.js": ("portable.js", "text/javascript; charset=utf-8"),
     "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
@@ -20,13 +22,27 @@ STATIC_FILES = {
     "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
     "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
-    "/update.js": ("update.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
+    "/more.js": ("more.js", "text/javascript; charset=utf-8"),
+    "/code.js": ("code.js", "text/javascript; charset=utf-8"),
     "/seven-layers.js": ("seven-layers.js", "text/javascript; charset=utf-8"),
+    "/stack-desk.js": ("stack-desk.js", "text/javascript; charset=utf-8"),
     "/agent-guard.js": ("agent-guard.js", "text/javascript; charset=utf-8"),
     "/key-shield.js": ("key-shield.js", "text/javascript; charset=utf-8"),
     "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
+    "/drift-gates.js": ("drift-gates.js", "text/javascript; charset=utf-8"),
+    "/paved-paths.js": ("paved-paths.js", "text/javascript; charset=utf-8"),
+    "/factory-dispatch.js": ("factory-dispatch.js", "text/javascript; charset=utf-8"),
+    "/fresh-probe.js": ("fresh-probe.js", "text/javascript; charset=utf-8"),
     "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
+    "/update.js": ("update.js", "text/javascript; charset=utf-8"),
+    "/fonts/AlwaysForeverSans-Regular.woff2": ("fonts/AlwaysForeverSans-Regular.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverSans-Bold.woff2": ("fonts/AlwaysForeverSans-Bold.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverSans-Display.woff2": ("fonts/AlwaysForeverSans-Display.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverMono-Regular.woff2": ("fonts/AlwaysForeverMono-Regular.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverMono-Bold.woff2": ("fonts/AlwaysForeverMono-Bold.woff2", "font/woff2"),
+    "/signal.js": ("signal.js", "text/javascript; charset=utf-8"),
+    "/decisions.js": ("decisions.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -172,6 +188,10 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "self_improve_apply", "self_improve_rollback",
          "self_improve_attempt", "self_improve_ledger",
          "self_improve_export", "self_improve_synthetic_proof",
+         "drift_status", "drift_set_preset", "drift_declare",
+         "drift_check", "drift_advance", "drift_needs_you",
+         "drift_inject_opinion", "drift_summary",
+         "drift_synthetic_proof",
          "council_opinion", "council_challenge", "council_rebut",
          "council_adjudicate", "council_packet", "council_plan",
          "council_escape", "council_escape_close",
@@ -191,7 +211,9 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "session_get", "session_append", "session_compact",
          "session_queue", "session_run_faux", "session_receipt",
          "portable_put", "portable_import", "portable_export",
-         "portable_list", "decision_ask", "decision_answer",
+         "portable_list", "decision_board", "launchpad_create",
+         "launchpad_list", "launchpad_pickup", "launchpad_release",
+         "launchpad_proof", "decision_ask", "decision_answer",
          "decision_withdraw", "decision_asks", "review_record",
          "review_status", "review_resolve_escalation",
          "fleet_route", "fleet_board",
@@ -214,7 +236,11 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "key_shield_forget", "key_shield_audit",
          "seven_layers_plan", "seven_layers_cost_model",
          "dataset_clean_local", "finetune_dataset_build",
-         "injection_guard_test"]
+         "injection_guard_test",
+         "stack_catalog", "stack_pick", "stack_cost", "stack_plan",
+         "factory_skill_plan", "factory_story_shorts",
+         "factory_claim_check",
+         "probe_plan", "probe_report"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -235,8 +261,8 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
     # Dispatch-level locking for E2EE reads, portable operations and bootstrap
     # registration, so revoke/rotation/pause cannot interleave with auth and use.
     try:
-        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS or
-                method == "register_agent"):
+        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS
+                or method in ("register_agent", "signal_receipt")):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
@@ -268,6 +294,14 @@ def _dispatch(room, token, method, args):
     # agent guard; blocks exfiltration/override content from
     # non-owner actors on content-bearing methods.
     __import__("kevoroom.seven_layers", fromlist=["enforce_injection_guard"]).enforce_injection_guard(actor, method, args)
+    if method == "signal_receipt":
+        from .signal_export import receipt
+        # Dispatch holds the room lock across auth, owner recheck and probe.
+        room._require_owner(actor)
+        if args:
+            raise ValueError("signal_receipt takes no arguments")
+        code, _ = health(room)
+        return receipt(code == 200)
     fn = {
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},
@@ -327,6 +361,12 @@ def _dispatch(room, token, method, args):
         "portable_import": lambda: __import__("kevoroom.portable_store", fromlist=["import_bundle"]).import_bundle(room, actor, args["room"], args.get("bundle", "")),
         "portable_export": lambda: __import__("kevoroom.portable_store", fromlist=["export_bundle"]).export_bundle(room, actor, args["room"]),
         "portable_list": lambda: __import__("kevoroom.portable_store", fromlist=["list_records"]).list_records(room, actor, args["room"]),
+        "decision_board": lambda: __import__("kevoroom.human_gate", fromlist=["board"]).board(room, actor, args["room"]),
+        "launchpad_create": lambda: __import__("kevoroom.launchpad", fromlist=["create"]).create(room, actor, args["room"], args["title"], args["check_kind"], args["check_expect"], args.get("gate")),
+        "launchpad_list": lambda: __import__("kevoroom.launchpad", fromlist=["list_cards"]).list_cards(room, actor, args["room"], args.get("state")),
+        "launchpad_pickup": lambda: __import__("kevoroom.launchpad", fromlist=["pickup"]).pickup(room, actor, args["card_id"]),
+        "launchpad_release": lambda: __import__("kevoroom.launchpad", fromlist=["release"]).release(room, actor, args["card_id"]),
+        "launchpad_proof": lambda: __import__("kevoroom.launchpad", fromlist=["submit_proof"]).submit_proof(room, actor, args["card_id"], args["proof"]),
         "decision_ask": lambda: __import__("kevoroom.human_gate", fromlist=["ask"]).ask(room, actor, args["room"], args["workstream"], args["question"], args.get("recommendation", ""), args.get("options")),
         "decision_answer": lambda: __import__("kevoroom.human_gate", fromlist=["answer"]).answer(room, actor, args["ask_id"], args["answer"]),
         "decision_withdraw": lambda: __import__("kevoroom.human_gate", fromlist=["withdraw"]).withdraw(room, actor, args["ask_id"]),
@@ -361,6 +401,15 @@ def _dispatch(room, token, method, args):
         "dataset_clean_local": lambda: __import__("kevoroom.seven_layers", fromlist=["dataset_clean_local"]).dataset_clean_local(actor, args.get("chats")),
         "finetune_dataset_build": lambda: __import__("kevoroom.seven_layers", fromlist=["finetune_dataset_build"]).finetune_dataset_build(actor, args.get("pairs"), args.get("spec") or {}),
         "injection_guard_test": lambda: __import__("kevoroom.seven_layers", fromlist=["injection_guard_test"]).injection_guard_test(args.get("extra")),
+        "stack_catalog": lambda: __import__("kevoroom.stack_desk", fromlist=["catalog"]).owner_call(actor, "catalog", args.get("spec") or {}),
+        "stack_pick": lambda: __import__("kevoroom.stack_desk", fromlist=["pick"]).owner_call(actor, "pick", args.get("spec") or {}),
+        "stack_cost": lambda: __import__("kevoroom.stack_desk", fromlist=["cost"]).owner_call(actor, "cost", args.get("spec") or {}),
+        "stack_plan": lambda: __import__("kevoroom.stack_desk", fromlist=["plan"]).owner_call(actor, "plan", args.get("spec") or {}),
+        "factory_skill_plan": lambda: __import__("kevoroom.factory_dispatch", fromlist=["skill_mastery_plan"]).skill_mastery_plan(args.get("spec") or {}),
+        "factory_story_shorts": lambda: __import__("kevoroom.factory_dispatch", fromlist=["story_shorts_pack"]).story_shorts_pack(args.get("spec") or {}),
+        "factory_claim_check": lambda: __import__("kevoroom.factory_dispatch", fromlist=["claim_check"]).claim_check(),
+        "probe_plan": lambda: __import__("kevoroom.fresh_probe", fromlist=["plan"]).plan(args.get("spec") or {}),
+        "probe_report": lambda: __import__("kevoroom.fresh_probe", fromlist=["report"]).report(args.get("spec") or {}),
         "guard_state": lambda: __import__("kevoroom.agent_guard", fromlist=["state"]).state(room, actor),
         "guard_risk_map": lambda: __import__("kevoroom.agent_guard", fromlist=["risk_map"]).risk_map(room, actor),
         "guard_scopes": lambda: {"scopes": __import__("kevoroom.agent_guard", fromlist=["scopes"]).scopes(room, actor)},
@@ -422,6 +471,15 @@ def _dispatch(room, token, method, args):
         "self_improve_ledger": lambda: room.self_improve_ledger(actor, args.get("limit", 200)),
         "self_improve_export": lambda: room.self_improve_export(actor),
         "self_improve_synthetic_proof": lambda: room.self_improve_synthetic_proof(actor),
+        "drift_status": lambda: room.drift_status(actor),
+        "drift_set_preset": lambda: room.drift_set_preset(actor, args.get("preset"), args.get("threshold")),
+        "drift_declare": lambda: room.drift_declare(actor, args["task_id"], args.get("intent")),
+        "drift_check": lambda: room.drift_check(actor, args["task_id"], args.get("stage"), args.get("actual"), args.get("findings"), args.get("danger_flags")),
+        "drift_advance": lambda: room.drift_advance(actor, args["task_id"], args.get("stage")),
+        "drift_needs_you": lambda: room.drift_needs_you(actor),
+        "drift_inject_opinion": lambda: room.drift_inject_opinion(actor, args["check_id"], args.get("action"), args.get("opinion", ""), args.get("new_intent")),
+        "drift_summary": lambda: room.drift_summary(actor, args["task_id"]),
+        "drift_synthetic_proof": lambda: room.drift_synthetic_proof(actor),
         "set_pause": lambda: room.set_pause(actor, args["scope"], args.get("target_id"), args.get("paused", True)),
         "revoke_agent": lambda: room.revoke_agent(actor, args["agent_id"]),
         "token_issue": lambda: room.token_issue(
@@ -1032,7 +1090,7 @@ def _optimizer_overnight(room, owner, environ=None):
         return optimizer_tick(room, owner, sources, safe_keys=safe)
 
 def make_handler(room, limiter=None, policy=None, update_checker=None,
-                 download_manager=None):
+                 account_store=None, download_manager=None):
     update_checker = update_checker or UpdateChecker()
     if download_manager is None:
         # In-app update downloads land beside the database (on the
@@ -1043,6 +1101,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
         download_manager = DownloadManager(os.path.join(base, "downloads"))
     limiter = limiter or RateLimiter()
     policy = policy or WebPolicy()  # bad allowlist config fails at startup
+    accounts = account_store or default_store()
     class H(BaseHTTPRequestHandler):
         # HTTP/1.1 keep-alive (every response carries Content-Length):
         # the default HTTP/1.0 paid a fresh connection per asset and
@@ -1096,6 +1155,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 and bool(self.headers.get("Authorization", "")[7:].strip())
             bootstrap = path == "/api/register_agent" and not room.db.execute(
                 "SELECT 1 FROM agents WHERE role='owner'").fetchone()
+            bootstrap = bootstrap or is_account_path(path)
             self._cors_origin = policy.check(
                 method, path, self.headers, has_bearer=bearer,
                 bootstrap_open=bootstrap)
@@ -1113,7 +1173,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     raise PermissionError("origin not allowed")
                 self.send_response(204)
                 self.send_header("Access-Control-Allow-Origin", self._cors_origin)
-                self.send_header("Access-Control-Allow-Methods", "GET, POST")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
                 self.send_header("Access-Control-Allow-Headers",
                                  "Authorization, Content-Type")
                 self.send_header("Access-Control-Max-Age", "600")
@@ -1143,7 +1203,10 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 self._check("GET", path)
             except PermissionError as e:
                 self._send(403, {"error": str(e)}); return
-            if path == "/health": self._send(*health(room))
+            if is_account_path(path):
+                status, obj = accounts.handle("GET", path, self.headers)
+                self._send(status, obj)
+            elif path == "/health": self._send(*health(room))
             elif path in ("/update-download-status",
                           "/update-download-file"):
                 if not self._owner_ok():
@@ -1267,7 +1330,49 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
             # would be parsed as the next request, so close.
             self.close_connection = True
             self._send(405, {"error": "method not allowed"})
-        do_PUT = do_PATCH = do_DELETE = _reject_method
+        do_PATCH = _reject_method
+        def _write_account(self, method):
+            # PUT /api/sync/<ns> and DELETE /api/account only; every
+            # other PUT/DELETE stays refused. Same body guards as POST.
+            path = self.path.split("?", 1)[0]
+            if not is_account_path(path):
+                self._reject_method(); return
+            body_read = False
+            try:
+                self._check(method, path)
+                if self.headers.get("Transfer-Encoding"):
+                    raise ValueError("chunked requests not supported")
+                if len(self.headers.get_all("Content-Length") or []) > 1:
+                    raise ValueError("duplicate Content-Length")
+                try:
+                    n = int(self.headers.get("Content-Length", 0))
+                except ValueError:
+                    raise ValueError("bad Content-Length")
+                if n < 0 or n > 16_000_000: raise ValueError("request too large")
+                raw = self._read_body(n); body_read = True
+                client = self.client_address[0] if self.client_address else "local"
+                limiter.check(client, "body")
+                ctype = (self.headers.get("Content-Type") or "")
+                ctype = ctype.split(";", 1)[0].strip().lower()
+                if ctype and ctype != "application/json":
+                    raise ValueError("request body must be application/json")
+                body = loads_bounded(raw or b"{}")
+                if not isinstance(body, dict): raise ValueError("body must be an object")
+                status, obj = accounts.handle(method, path, self.headers, body)
+                if status == 401:
+                    limiter.check(client, "auth_failure")
+                self._send(status, obj)
+            except PermissionError as e:
+                if not body_read:
+                    self.close_connection = True
+                code = 429 if "rate limit" in str(e) else 403
+                self._send(code, {"error": str(e)})
+            except (ValueError, KeyError, TypeError) as e:
+                if not body_read:
+                    self.close_connection = True
+                self._send(400, {"error": str(e) or "bad request"})
+        def do_PUT(self): self._write_account("PUT")
+        def do_DELETE(self): self._write_account("DELETE")
         def _read_body(self, n):
             end = time.monotonic() + self.body_deadline
             chunks, got = [], 0
@@ -1302,7 +1407,8 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     n = int(self.headers.get("Content-Length", 0))
                 except ValueError:
                     raise ValueError("bad Content-Length")
-                if n < 0 or n > 1_000_000: raise ValueError("request too large")
+                cap = 16_000_000 if is_account_path(self.path) else 1_000_000
+                if n < 0 or n > cap: raise ValueError("request too large")
                 if n and self.path != "/webhooks/github":
                     # JSON only, no uploads: a declared non-JSON type
                     # (multipart, form, octet-stream) is refused. An
@@ -1346,7 +1452,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                     limiter.check(client, "intake_body")
                 else:
                     limiter.check(client, "body")
-                    if bearer and not bootstrap:
+                    if bearer and not bootstrap and not is_account_path(self.path):
                         try:
                             room.auth(bearer)
                         except PermissionError as e:
@@ -1356,6 +1462,13 @@ def make_handler(room, limiter=None, policy=None, update_checker=None,
                 body = loads_bounded(raw or b"{}")
                 if not isinstance(body, dict): raise ValueError("body must be an object")
                 token = bearer or body.get("token")
+                account_path = self.path.split("?", 1)[0]
+                if is_account_path(account_path):
+                    status, obj = accounts.handle("POST", account_path,
+                                                  self.headers, body)
+                    if status == 401:
+                        limiter.check(client, "auth_failure")
+                    self._send(status, obj); return
                 if self.path == "/mcp":
                     m, p = body.get("method"), body.get("params") or {}
                     if not isinstance(p, dict): raise ValueError("params must be an object")

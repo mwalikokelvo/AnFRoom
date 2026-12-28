@@ -283,7 +283,8 @@ class UpdatePayloadTest(unittest.TestCase):
 class NoRerouteGuardTest(unittest.TestCase):
     def test_no_external_download_reroute_in_shell(self):
         for name in ("app.js", "intake.js", "portable.js", "toolbox.js",
-                     "update.js"):
+                     "update.js", "app-shelf.js", "more.js",
+                     "account-sync.js"):
             text = (STATIC / name).read_text(encoding="utf-8")
             self.assertNotIn("window.open", text, name)
             self.assertNotIn("huggingface", text.lower(), name)
@@ -294,10 +295,12 @@ class NoRerouteGuardTest(unittest.TestCase):
         self.assertIn("Download update in app", dialog)
         self.assertIn('"/update-download"', dialog)
         self.assertIn("/update-download-status", dialog)
+        self.assertNotIn("/api/update_download", dialog)
         self.assertNotIn("release_url", dialog)
         self.assertNotIn("releases/tag", dialog)
-        self.assertNotIn("on the release page", dialog)
-        self.assertNotIn("Opened the download", dialog)
+        for text in (app, dialog):
+            self.assertNotIn("on the release page", text)
+            self.assertNotIn("Opened the download", text)
 
 
 if __name__ == "__main__":
@@ -440,11 +443,18 @@ class HttpDownloadTest(unittest.TestCase):
                 self.assertEqual(code, 403)
                 code, _ = call("/update-download-file", token)
                 self.assertEqual(code, 403)
-            # A client-supplied URL/name not on offer is refused.
-            code, _ = call("/update-download", owner["token"],
-                           {"name": "evil.apk",
-                            "url": "https://evil.example/evil.apk"})
-            self.assertEqual(code, 400)
+            # A client-supplied URL/name not on offer is refused,
+            # on the new route and on the older alias alike.
+            for path in ("/update-download", "/api/update_download"):
+                code, _ = call(path, owner["token"],
+                               {"name": "evil.apk",
+                                "url": "https://evil.example/evil.apk"})
+                self.assertEqual(code, 400, path)
+            # Pause/resume/cancel subpaths are owner-only too.
+            for sub_path in ("pause", "resume", "retry", "cancel"):
+                code, _ = call("/update-download/" + sub_path,
+                               partner["token"], {})
+                self.assertEqual(code, 403, sub_path)
             # Owner one-tap: starts, finishes verified, file served
             # same-origin from the room (no external reroute).
             code, _ = call("/update-download", owner["token"],
@@ -453,6 +463,11 @@ class HttpDownloadTest(unittest.TestCase):
             wait_status(mgr, {"done"})
             code, body = call("/update-download-status", owner["token"])
             self.assertTrue(json.loads(body)["verified"])
+            # Owner subpaths route (no-ops once done, never 404).
+            for sub_path in ("pause", "resume", "cancel"):
+                code, _ = call("/update-download/" + sub_path,
+                               owner["token"], {})
+                self.assertEqual(code, 200, sub_path)
             code, body = call("/update-download-file", owner["token"])
             self.assertEqual((code, body), (200, DATA))
         finally:

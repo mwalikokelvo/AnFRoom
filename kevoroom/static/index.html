@@ -94,6 +94,13 @@
     </div>
   </section>
 
+
+  <section id="account-sync" aria-labelledby="as-h">
+    <h2 id="as-h">Account sync</h2>
+    <div id="as-form"><button id="as-open" type="button" class="secondary">Open account sync</button></div>
+    <noscript><p>Account sync needs JavaScript (encryption happens on this device).</p></noscript>
+  </section>
+
   <p id="status" role="status" aria-live="polite"></p>
 
   <section aria-labelledby="workflow-h" class="work-panel">
@@ -119,6 +126,8 @@
     </div>
     <div id="portable-app"></div>
   </section>
+
+  <section aria-labelledby="decisions-h" class="work-panel"><h2 id="decisions-h">Decision board</h2><div id="decisions-app"></div><div id="launchpad-app"></div></section>
 
   <section aria-labelledby="work-h" class="work-panel">
     <div class="section-head">
@@ -678,6 +687,15 @@
     deletes, hides, or edits; every fix is reviewed and reversible.</p>
     <div class="row"><button id="doctor-run" type="button">Run Room Doctor</button></div>
     <div id="doctor"></div>
+    <h3>Local signal proof</h3>
+    <p class="meta">Owner only. Self-test: owner access and host database probe.
+      Live partners, soak, journeys and crashes stay UNVERIFIED. No room contents, names or logs.</p>
+    <div class="row form-actions">
+      <button id="signal-prepare" type="button">Prepare signal proof</button>
+      <button id="signal-save" type="button" class="secondary" disabled>Save proof (JSON)</button>
+    </div>
+    <p id="signal-status" role="status" aria-live="polite"></p>
+    <pre id="signal-preview" class="update-notes"></pre>
   </section>
 
   <section aria-labelledby="desk-h">
@@ -751,12 +769,47 @@
     </div>
     <div id="self-improve-app"></div>
   </section>
+  <section aria-labelledby="drift-gates-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Slow down to go faster</p><h2 id="drift-gates-h">Drift gates — your opinion along the process</h2></div>
+      <p class="meta">Every factory stage (plan → build → review → fix → proof → land) is measured intended vs actual: drift score and band, early-correction vs restart cost estimate in the receipt. A gate that opens joins ONE numbered needs-you list; only that stage waits, safe parallel work continues. Presets: every stage / drift threshold / danger only / off — off needs your permission, an agent can only tighten gates, and danger still pauses. Drift measures declared intent vs actual; it does not inspect code or call external AI. Device UNVERIFIED.</p>
+    </div>
+    <div id="drift-gates-app"></div>
+  </section>
   <section aria-labelledby="seven-layers-h" class="work-panel">
     <div class="section-head">
       <div><p class="eyebrow">Seven-Layers Desk</p><h2 id="seven-layers-h">Company AI in seven layers — plan, clean, guard</h2></div>
       <p class="meta">Server/partner/factory side: residency, right-sized fine-tuned model, batching + KV cache, quantization, idle/serverless economics, local dataset cleaning, injection guard. Math, cleaning, dataset build and guard run here (owner-only for data); legal sign-off, GPU rental, training run and serving deployment are manual and labelled. Raw chats are never sent out to be cleaned.</p>
     </div>
     <div id="seven-layers-app"></div>
+  </section>
+  <section aria-labelledby="stack-desk-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Stack Desk</p><h2 id="stack-desk-h">Good / better / best stack — under house rules</h2></div>
+      <p class="meta">24 platform picks checked against official pricing Dec 28, 2026, filtered by no-spend, tracker-free, local-first, no-card, no-pause; egress/MAU/email/event/fee cost math; ours-map and Cloudflare consolidation plan. Signups, domains, payments and deploys are your taps — the desk creates no accounts.</p>
+    </div>
+    <div id="stack-desk-app"></div>
+  </section>
+  <section aria-labelledby="paved-paths-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Watch people, then pave</p><h2 id="paved-paths-h">Paved Paths — shortcuts learned from use</h2></div>
+      <p class="meta">On-device counts of named places you open only — no content, no network, no trackers. After 3 visits in 14 days a dirt path appears; pave it for a one-tap jump, or dismiss it until use doubles. Manual paths are labelled Manual. Destructive, sending and paying actions are never recorded or paved. Device UNVERIFIED.</p>
+    </div>
+    <div id="paved-paths-app"></div>
+  </section>
+  <section aria-labelledby="fresh-probe-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Fresh-Context Probe</p><h2 id="fresh-probe-h">Plain vs told-test vs persona — before you trust one reply</h2></div>
+      <p class="meta">Isolated one-question prompts, repeated fresh with no history; paste 1-7 answers back (Manual — no model is called), distribution, shift vs plain and effect size computed here. Persona answers are caricatures, not people. Tracker-free, on this device. Device UNVERIFIED.</p>
+    </div>
+    <div id="fresh-probe-app"></div>
+  </section>
+  <section aria-labelledby="factory-dispatch-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Factory Dispatch</p><h2 id="factory-dispatch-h">Skill plans + story Shorts — honestly</h2></div>
+      <p class="meta">30-day practice plan (no mastery/income guarantee) and a story-Shorts pack from your own or licensed footage only — unlicensed pulled footage refused, sound always, word-cued captions. Uploading is your manual tap. Device UNVERIFIED.</p>
+    </div>
+    <div id="factory-dispatch-app"></div>
   </section>
 </main>
 <div id="pill" data-state="idle" role="region" aria-label="Kevo listening pill">
@@ -793,17 +846,8 @@
 <script src="/app.js" defer></script>
 <script src="/workflow-files.js" defer></script>
 <script src="/intake.js" defer></script>
-<script src="/listing-pack.js" defer></script>
 <script src="/portable.js" defer></script>
 <script src="/partner-runs.js" defer></script>
 <script src="/twins.js" defer></script>
-<script src="/analytics.js" defer></script>
-<script src="/security-desk.js" defer></script>
-<script src="/seven-layers.js" defer></script>
-<script src="/agent-guard.js" defer></script>
-<script src="/self-improve.js" defer></script>
-<script src="/tips.js" defer></script>
-<script src="/key-shield.js" defer></script>
-<script src="/app-shelf.js" defer></script>
 </body>
 </html>
