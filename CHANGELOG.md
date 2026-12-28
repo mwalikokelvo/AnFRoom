@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fresh-Context Probe: partner/model plain vs told-test vs persona vs reverse-coded prompts, probe_plan/probe_report dispatch, manual answers labelled, shift/effect-size, one-click JSON/CSV. Device UNVERIFIED.
+
 - Process folders: partners share one folder per process instead of an agent per process — `python -m kevoroom.process_folder` init/lint/packet/pack/verify/index, format v1 shared with AnF/Books/Spanish/spine; verify is the room gate for shared packs (zip-slip rejected, hash manifest when present, lint-only receipt for app-made zips, secrets withheld, nothing auto-executed). Folder does not run itself. Tests `tests/test_process_folder.py`. Device UNVERIFIED.
 
 - Stack Desk: 24 good/better/best platform picks claim-checked
