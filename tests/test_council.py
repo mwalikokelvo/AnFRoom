@@ -8,6 +8,9 @@ from kevoroom.server import TOOLS, dispatch
 
 PASS = {"command": "python -m unittest", "result": "pass",
         "guard": "pass"}
+PACK = {"checks_run": ["python -m unittest: all passed"],
+        "skipped": [], "unverified": ["real device"],
+        "artifacts": ["unittest output, exit 0"]}
 SHA, SHA2, SHA3 = "a" * 40, "b" * 40, "c" * 40
 CRITERIA = ["plays the audio", "no data loss"]
 ALPHA = {"provider": "host-one", "model": "alpha-1",
@@ -58,6 +61,8 @@ class CouncilTest(unittest.TestCase):
     def verdict(self, tid, lens="code", who=0, sha=SHA, **kw):
         kw.setdefault("evidence", "read the diff, ran the tests")
         kw.setdefault("criteria_met", CRITERIA)
+        if kw.get("verdict", "PASS") == "PASS":
+            kw.setdefault("proof_pack", PACK)
         return self.r.factory_verdict(self.rev[who], tid, lens,
                                       kw.pop("verdict", "PASS"), sha,
                                       **kw)
@@ -86,7 +91,8 @@ class CouncilTest(unittest.TestCase):
             self.verdict(tid, identity={"tier": "human"})
         out = self.r.factory_verdict(
             self.owner, tid, "code", "PASS", SHA,
-            criteria_met=CRITERIA, evidence="looked on the device")
+            criteria_met=CRITERIA, evidence="looked on the device",
+            proof_pack=PACK)
         self.assertEqual(out["diversity"]["label"], "human-reviewed")
 
     def test_diversity_labels(self):

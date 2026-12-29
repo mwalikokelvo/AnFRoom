@@ -56,6 +56,22 @@ overwritten).
   stays refused; no `passed` without a completed review round.
   `factory_job`/`factory_export` carry the receipt: iterations,
   reviews, severe findings, fixes with proof, open severe.
+- **Correction -> check + proof pack (user, Dec 29 2026).**
+  A correction claimed fixed at `factory_submit`/`factory_verdict`
+  (`corrections[]`, or a finding marked `status: fixed`) must name
+  the lint/type/test that catches it now (`check`); missing is
+  refused -- prose is not a check. `passed` requires a proof pack
+  `{checks_run, skipped, unverified, artifacts}` with `checks_run`
+  and `artifacts` non-empty, supplied at submit, verdict, or
+  `factory_decide` approve of a complete round (owner included);
+  a refused final PASS leaves the lens pending and the job open.
+  A new submit resets the pack, so last round's proof never passes
+  a new head. The pack and corrections ride `factory_job` /
+  `factory_export`. Ban list, checker and CI wiring landed in
+  PR #216 (`tools/c2c_bans.json`, `tools/correction_to_check.py`,
+  `.github/CODEOWNERS`); changing them needs independent review,
+  never the same PR that trips them. Live-partner proof is
+  UNVERIFIED until a real job runs through it.
 - **Wait-all.** Verdicts land in any order; the round closes only
   when every required lens is in. Missing is `pending`, named in
   every read, never pass. The builder reacts to one consolidated

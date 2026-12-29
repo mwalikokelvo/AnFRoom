@@ -2353,20 +2353,24 @@ class Room:
                                  assumptions, acceptance_criteria, risk,
                                  harness, identity, sensitivity, budget)
     def factory_submit(self, actor, task_id, head_sha, checks,
-                       pr_ref=None, not_tested=None):
+                       pr_ref=None, not_tested=None,
+                       corrections=None, proof_pack=None):
         from .factory import factory_submit
         with self.lock:
             return factory_submit(self, actor, task_id, head_sha,
-                                  checks, pr_ref, not_tested)
+                                  checks, pr_ref, not_tested,
+                                  corrections, proof_pack)
     def factory_verdict(self, actor, task_id, lens, verdict, head_sha,
                         findings=None, criteria_met=None,
                         criteria_unmet=None, evidence="",
-                        identity=None):
+                        identity=None, corrections=None,
+                        proof_pack=None):
         from .factory import factory_verdict
         with self.lock:
             return factory_verdict(self, actor, task_id, lens, verdict,
                                    head_sha, findings, criteria_met,
-                                   criteria_unmet, evidence, identity)
+                                   criteria_unmet, evidence, identity,
+                                   corrections, proof_pack)
     def _council(self, name, *a, **kw):
         from . import council
         with self.lock:
@@ -2411,10 +2415,12 @@ class Room:
     def factory_escalate(self, actor, task_id, questions):
         from .factory import factory_escalate
         with self.lock: return factory_escalate(self, actor, task_id, questions)
-    def factory_decide(self, actor, task_id, action, note=""):
+    def factory_decide(self, actor, task_id, action, note="",
+                       proof_pack=None):
         from .factory import factory_decide
         with self.lock:
-            return factory_decide(self, actor, task_id, action, note)
+            return factory_decide(self, actor, task_id, action,
+                                  note, proof_pack)
     def factory_job(self, actor, task_id):
         from .factory import factory_job
         with self.lock: return factory_job(self, actor, task_id)
