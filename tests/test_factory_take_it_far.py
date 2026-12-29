@@ -207,6 +207,67 @@ class TakeItFarFactoryTest(unittest.TestCase):
         self.assertEqual(out["proof_pack"]["checks_run"],
                          PACK["checks_run"])
 
+    def test_fixed_finding_check_rides_summary_and_export(self):
+        # Acceptance direction of the correction->check gate: a
+        # finding marked fixed WITH its linked check is accepted,
+        # and status+check survive summary and export receipt
+        # (review on #217: both used to drop them).
+        self.r.factory_submit(self.builder, self.tid, SHA, PASS)
+        out = self.r.factory_verdict(
+            self.reviewer, self.tid, "code", "CHANGES", SHA,
+            findings=[
+                {"severity": 2, "title": "row drop on retry",
+                 "evidence": "repro: retry loses row 7",
+                 "status": "fixed",
+                 "check": "tests.test_retry_preserves_row"},
+                {"severity": 1, "title": "naming nit",
+                 "evidence": "read it"}],
+            evidence="re-ran repro, row kept")
+        by_title = {f["finding"]: f for f in out["findings"]}
+        fixed = by_title["row drop on retry"]
+        self.assertEqual((fixed["status"], fixed["check"]),
+                         ("fixed",
+                          "tests.test_retry_preserves_row"))
+        nit = by_title["naming nit"]
+        self.assertEqual((nit["status"], nit["check"]),
+                         ("open", None))
+        md = self.r.factory_export(self.owner, self.tid)["markdown"]
+        self.assertIn("row drop on retry (fixed -> "
+                      "tests.test_retry_preserves_row)", md)
+        self.assertIn("naming nit (open)", md)
+
+    def test_pack_reset_and_unfinished_approve_needs_no_pack(self):
+        # Approving an unfinished (escalated) round only resumes
+        # it -- not passed, so no proof pack is demanded.
+        out = self.r.factory_escalate(self.builder, self.tid,
+                                      ["which surface first?"])
+        self.assertEqual(out["state"], "needs_human")
+        out = self.r.factory_decide(self.owner, self.tid,
+                                    "approve")
+        self.assertEqual(out["state"], "building")
+        # Pack at submit, then a CHANGES round: the next submit
+        # without a pack resets it, so last round's proof never
+        # passes the new head.
+        self.r.factory_submit(self.builder, self.tid, SHA, PASS,
+                              proof_pack=PACK)
+        self.r.factory_verdict(
+            self.reviewer, self.tid, "code", "CHANGES", SHA,
+            findings=[{"severity": 2, "title": "minor",
+                       "evidence": "e"}],
+            evidence="read it")
+        out = self.r.factory_submit(self.builder, self.tid,
+                                    SHA2, PASS)
+        self.assertIsNone(out["proof_pack"])
+        with self.assertRaisesRegex(ValueError, "proof pack"):
+            self.r.factory_verdict(
+                self.reviewer, self.tid, "code", "PASS", SHA2,
+                criteria_met=CRITERIA, evidence="read it")
+        out = self.r.factory_verdict(
+            self.reviewer, self.tid, "code", "PASS", SHA2,
+            criteria_met=CRITERIA, evidence="ran the suite",
+            proof_pack=PACK)
+        self.assertEqual(out["state"], "passed")
+
     def test_dispatch_tool_wired(self):
         self.assertIn("factory_fix", TOOLS)
         self.assertTrue(callable(dispatch))

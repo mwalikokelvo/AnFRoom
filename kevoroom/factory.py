@@ -427,7 +427,11 @@ def _summary(room, job):
         "criteria_met": met, "criteria_unmet": unmet,
         "findings": sorted(
             [{"lens": v["lens"], "finding": f["title"], "id": f["id"],
-              "severity": f["severity"], "evidence": f["evidence"]}
+              "severity": f["severity"], "evidence": f["evidence"],
+              # Correction->check receipt: a fixed finding keeps
+              # its status + linked check in every summary.
+              "status": f.get("status") or "open",
+              "check": f.get("check")}
              for v in current for f in _finding_dicts(v)],
             key=lambda x: -x["severity"]),
         "take_it_far": _take_it_far(room, job),
@@ -1123,10 +1127,18 @@ def factory_export(room, actor, task_id):
                   f"{v['verdict']}", "",
                   f"- Reviewer {v['reviewer_id']} · head "
                   f"{v['head_sha']} · evidence: {v['evidence']}"]
-        lines += [f"- Finding {f['id']} sev{f['severity']}: "
-                  f"{f['title']}" + (f" -- {f['evidence']}"
-                  if f["evidence"] else "")
-                  for f in _finding_dicts(v)]
+        for f in _finding_dicts(v):
+            # Status + linked check ride the export receipt: a
+            # fixed finding without its check here would lose
+            # exactly the correction->check evidence.
+            status = f.get("status") or "open"
+            line = (f"- Finding {f['id']} sev{f['severity']}: "
+                    f"{f['title']} ({status}"
+                    + (f" -> {f['check']}" if f.get("check")
+                       else "") + ")")
+            if f["evidence"]:
+                line += f" -- {f['evidence']}"
+            lines.append(line)
         lines += [f"- Criterion met: {c}"
                   for c in v["criteria"].get("met", [])]
         lines += [f"- Criterion unmet: {c}"

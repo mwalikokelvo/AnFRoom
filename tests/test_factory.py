@@ -191,7 +191,8 @@ class FactoryTest(unittest.TestCase):
                          [{"lens": "security",
                            "finding": "leaks on error",
                            "id": "r1-security-1", "severity": 4,
-                           "evidence": "legacy finding, severity unlabelled"}])
+                           "evidence": "legacy finding, severity unlabelled",
+                           "status": "open", "check": None}])
 
     def test_builder_ask_approve_resumes_no_lens_bypass(self):
         tid = self.job(("auth",))
