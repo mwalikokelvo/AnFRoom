@@ -57,3 +57,17 @@ Every PR fills the Prompt Pyramid checklist in the PR template.
   licence, and an honest OS activate label. Shared core:
   `kevoroom/downloads.py`; audit in `DOWNLOAD_UX.md`. Manual/OS
   steps are labelled manual in the UI, never dressed as in-app.
+
+## Correction -> check (User, Dec 29, 2026, permanent)
+Every correction becomes a lint rule, type, or test instead of another
+prose line. Banned patterns live in `tools/c2c_bans.json` (id, pattern,
+why, replacement, source) and are enforced by
+`tools/correction_to_check.py` in CI and `tests/test_correction_to_check.py`.
+A ban always names its replacement. Escape: same-line
+`c2c-allow: <ID> <reason>` plus reviewer sign-off in the PR; bare
+escapes fail. Changing the ban list, the checker, or CI needs
+independent review (`.github/CODEOWNERS`; convention-only until branch
+protection requires code-owner review — never relax protection to
+force a merge). Review reads the proof pack (PR template: core-journey
+command + result, desktop + mobile screenshots for UI), not only the
+diff. Cheap lint first, proof pack on the core journey only.

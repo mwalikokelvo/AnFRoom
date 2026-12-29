@@ -21,3 +21,15 @@
 - [ ] Tests green locally / CI
 - [ ] Independent review requested
 - [ ] No secrets, no spending, nothing public
+
+## Proof pack (review the proof, not only the diff)
+<!-- Token-lean: core journey only. Paste command + result; attach
+     screenshots for UI (desktop + mobile), video only if motion is
+     the claim. Anything unproven stays labelled UNVERIFIED. -->
+- [ ] Core-journey command + result pasted below
+- [ ] UI change: desktop + mobile screenshots attached (or N/A)
+- [ ] Correction in this PR became a lint/type/test, not prose
+      (rule id in tools/c2c_bans.json, or N/A with reason)
+- [ ] Ban-config/checker/CI change: independent review (CODEOWNERS)
+
+**Proof pack:**
