@@ -71,3 +71,6 @@ protection requires code-owner review — never relax protection to
 force a merge). Review reads the proof pack (PR template: core-journey
 command + result, desktop + mobile screenshots for UI), not only the
 diff. Cheap lint first, proof pack on the core journey only.
+Factory gate: a correction claimed fixed at submit/verdict must
+link its lint/type/test, and `passed` requires a proof pack
+(`kevoroom/factory.py`); refusing is the point, not a bug.
