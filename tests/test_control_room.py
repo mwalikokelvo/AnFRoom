@@ -449,7 +449,7 @@ class ControlRoomRound2Test(unittest.TestCase):
         from unittest import mock
         import kevoroom.control_room as cr
         proc = mock.Mock(); proc.poll.return_value = 0; proc.pid = 424242
-        with mock.patch.object(cr.os, "killpg") as killpg, \
+        with mock.patch.object(cr.os, "killpg", create=True) as killpg, \
              mock.patch.object(cr.subprocess, "run") as run:
             cr._kill_tree(proc)
         self.assertTrue(killpg.called or run.called,
