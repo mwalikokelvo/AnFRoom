@@ -24,6 +24,7 @@ STATIC_FILES = {
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
     "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
     "/more.js": ("more.js", "text/javascript; charset=utf-8"),
+    "/bridge.js": ("bridge.js", "text/javascript; charset=utf-8"),
     "/code.js": ("code.js", "text/javascript; charset=utf-8"),
     "/seven-layers.js": ("seven-layers.js", "text/javascript; charset=utf-8"),
     "/stack-desk.js": ("stack-desk.js", "text/javascript; charset=utf-8"),

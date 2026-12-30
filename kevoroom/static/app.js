@@ -1866,6 +1866,7 @@ $("backup-create").addEventListener("click", async () => {
   function show(group){
     // Lazy panels load on first opening their group, never cold load.
     if(group==="more"){lazy("listing-pack.js","lp-form","Project pack");
+      lazy("bridge.js","br-app","Bridge");
       lazy("toolbox.js","toolbox-app","Toolbox");
       lazy("security-desk.js","security-desk-app","Security desk");
       lazy("agent-guard.js","agent-guard-app","Agent guards");
@@ -2112,59 +2113,3 @@ setInterval(checkForUpdate, 21600000);  // every 6 hours
       document.body.append(sc); }, { once: true });
 })();
 
-// Bridge Desk: preview/planner only; export downloads real checklist md.
-(function bridgeDesk(){
-  const $id = (id) => document.getElementById(id);
-  const previewBtn = $id("bridge-preview");
-  if (!previewBtn) return;
-  let items = [];
-  previewBtn.addEventListener("click", async () => {
-    const out = $id("bridge-out");
-    try {
-      const schema = $id("bridge-schema").value;
-      const preview = await api("bridge_preview", {schema_text: schema});
-      const names = Object.keys(preview.tables);
-      out.textContent = "Read-only contract preview: " + names.join(", ")
-        + "\nSensitive excluded: "
-        + (preview.sensitive_columns.join(", ") || "none")
-        + "\nRelations: " + preview.relations.map(
-            (r) => r.from + " -> " + r.to + " (" + r.confidence + ")")
-            .join("; ");
-      const first = names.find((n) => preview.tables[n].kind === "table");
-      if (first) $id("bridge-table").value = first;
-      const state = await api("bridge_checklist", {
-        schema_text: schema, table: $id("bridge-table").value,
-        op: $id("bridge-op").value, checked: []});
-      items = state.items;
-      const host = $id("bridge-checklist");
-      host.replaceChildren(...items.map((item) => {
-        const label = document.createElement("label");
-        const box = document.createElement("input");
-        box.type = "checkbox"; box.dataset.item = item.id;
-        label.append(box, document.createTextNode(" " + item.label));
-        const row = document.createElement("div");
-        row.append(label);
-        return row;
-      }));
-    } catch (e) { out.textContent = "Bridge Desk: " + e.message; }
-  });
-  $id("bridge-export").addEventListener("click", async () => {
-    const out = $id("bridge-out");
-    try {
-      const checked = [...document.querySelectorAll(
-        "#bridge-checklist input:checked")].map((b) => b.dataset.item);
-      const result = await api("bridge_export", {
-        schema_text: $id("bridge-schema").value,
-        table: $id("bridge-table").value, op: $id("bridge-op").value,
-        checked});
-      const blob = new Blob([result.markdown], {type: "text/markdown"});
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = result.filename;
-      a.click();
-      URL.revokeObjectURL(a.href);
-      out.textContent = "Exported " + result.filename + " — "
-        + (result.ready ? "READY" : "NOT READY (missing items named in file)");
-    } catch (e) { out.textContent = "Bridge Desk: " + e.message; }
-  });
-})();
