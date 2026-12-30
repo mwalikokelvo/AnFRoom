@@ -573,7 +573,9 @@ def _test_stdio(target):
                     chunk = lines.get(timeout=max(
                         0.05, deadline - time.time()))
                 except queue.Empty:
-                    break
+                    if proc.poll() is not None:
+                        break
+                    continue
                 if chunk is None:
                     break
                 if chunk.strip():
@@ -587,6 +589,7 @@ def _test_stdio(target):
                 if isinstance(payload, dict) and payload.get("id") == 1:
                     verdict = _judge_handshake(payload, mock=False)
                     break
+            timed_out = time.time() >= deadline and proc.poll() is None
             exited = proc.poll() is not None
             _kill_tree(proc)
             try:
@@ -595,7 +598,7 @@ def _test_stdio(target):
                 pass
             if verdict is not None:
                 return verdict
-            if exited and not saw_output:
+            if not timed_out and not saw_output:
                 return {"ok": False, "mock": False,
                         "detail": "real handshake: agent exited "
                                   f"(code {proc.returncode}) with no reply"}
