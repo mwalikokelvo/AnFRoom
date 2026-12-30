@@ -708,30 +708,7 @@
     <div id="desk-what-leaves"></div>
   </section>
 
-  <section aria-labelledby="bridge-h">
-    <h2 id="bridge-h">Bridge Desk — legacy app, no API</h2>
-    <p>Paste a legacy schema (CREATE TABLE…) or an inspector evidence
-    JSON. Preview the typed contract (read-only by default, sensitive
-    columns excluded), then export the gated-write checklist. This desk
-    is a preview/planner: it opens no database and writes nothing. The
-    bridge itself runs in the bridge-builder tool; writes there need
-    explicit approval, an approval token, a backup, and a receipt.</p>
-    <label for="bridge-schema">Schema / evidence</label>
-    <textarea id="bridge-schema" rows="8" cols="60"
-      placeholder="CREATE TABLE tbl_cust (cust_no INTEGER PRIMARY KEY, cust_nm TEXT NOT NULL);"></textarea>
-    <div class="row">
-      <button id="bridge-preview" type="button">Preview contract</button>
-    </div>
-    <pre id="bridge-out" class="meta"></pre>
-    <div id="bridge-checklist"></div>
-    <div class="row">
-      <label>Table <input id="bridge-table" type="text"></label>
-      <label>Op <select id="bridge-op">
-        <option>insert</option><option>update</option><option>delete</option>
-      </select></label>
-      <button id="bridge-export" type="button">Export checklist</button>
-    </div>
-  </section>
+  <section><h2 id="bridge-h">Bridge</h2><div id="br-app"></div></section>
 
   <section aria-labelledby="stop-h">
     <h2 id="stop-h">Emergency stop</h2>
