@@ -2200,6 +2200,23 @@ class Room:
     def desk_snapshot(self, actor):
         from .desk import snapshot
         with self.lock: return snapshot(self, actor)
+    def bridge_preview(self, actor, schema_text, name="legacy-bridge"):
+        from .bridge_desk import contract_preview
+        with self.lock:
+            self._require_owner(actor)
+            return contract_preview(schema_text, name)
+    def bridge_checklist(self, actor, schema_text, table, op, checked=None):
+        from .bridge_desk import contract_preview, gated_write_checklist
+        with self.lock:
+            self._require_owner(actor)
+            return gated_write_checklist(
+                contract_preview(schema_text), table, op, checked)
+    def bridge_export(self, actor, schema_text, table, op, checked=None):
+        from .bridge_desk import contract_preview, export_checklist
+        with self.lock:
+            self._require_owner(actor)
+            return export_checklist(
+                contract_preview(schema_text), table, op, checked)
     def desk_what_leaves(self, actor, provider=None):
         from .desk import what_leaves_api
         with self.lock: return what_leaves_api(self, actor, provider)
