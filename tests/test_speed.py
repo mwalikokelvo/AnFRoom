@@ -110,7 +110,7 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "signal.js": (5_000, 2_000),
              "listing-pack.js": (7_000, 2_600),
              "decisions.js": (12_000, 4_000),
-             "bridge.js": (3,800, 1,500)}
+             "bridge.js": (3_800, 1_500)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
