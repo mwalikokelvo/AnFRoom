@@ -547,7 +547,10 @@ def _test_stdio(target):
             def _reader():
                 total = 0
                 try:
-                    for chunk in proc.stdout:
+                    while True:
+                        chunk = proc.stdout.readline()
+                        if not chunk:
+                            break
                         total += len(chunk)
                         if total > MAX_RESPONSE:
                             break

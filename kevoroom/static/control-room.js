@@ -1,9 +1,5 @@
 "use strict";
-/* Agent control room: session board (needs attention / working /
-   pinned / idle & done), ACP agent registry with a real initialize
-   handshake test (mock labelled), unified-diff review with per-file
-   included/pending, delegation receipt export. All state is server
-   state; this file only renders receipts it is handed. */
+/* Agent control room: board, ACP registry, diff review, receipts. Server state only. */
 (function buildControlRoom() {
   const box = document.getElementById("control-room-app");
   if (!box || document.getElementById("cr-board")) return;
