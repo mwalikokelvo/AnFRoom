@@ -15,9 +15,17 @@ can add to and test, a session diff viewer, and delegation receipts.
   a stdio command, an HTTP endpoint, or the built-in mock. Duplicate
   names and credential-bearing URLs are refused. **Test** sends one
   ACP-style JSON-RPC `initialize` handshake:
-  - stdio: spawned argv-only, never a shell, 6s cap, bounded stdout,
-    killed on timeout. This runs the command the owner typed — that is
-    the point of a registry, and why every method is owner-only.
+  - stdio: spawned argv-only (no `shell=True`; on Windows a `.cmd`/`.bat`
+    shim is routed explicitly through `cmd.exe /c` with argv), 6s cap,
+    bounded stdout (chunked reads, byte cap — a newline-free flood is
+    cut, not buffered), process-tree kill on timeout/finish, scrubbed
+    environment (`PATH`/`SystemRoot`/`TEMP`/`TMP`/`LANG`/`LC_ALL` only)
+    in a scratch cwd — agents needing other env vars or files in the
+    server cwd will fail the test honestly. This runs the command the
+    owner typed — that is the point of a registry, and why every method
+    is owner-only. A reply counts only if it is correlated
+    (`jsonrpc` 2.0, matching id) with `protocolVersion` 1; an empty
+    result is a failure, both transports.
   - http: one POST, 6s cap, response size-capped.
   - mock: answers in-process, labelled mock in the UI, the verdict and
     the stored last-test. It never claims a real agent answered.
@@ -28,7 +36,8 @@ can add to and test, a session diff viewer, and delegation receipts.
   like headers). Per-file included/pending choices persist on the
   session; totals shown are for included files, with full totals named.
 - **Delegation receipt**: Markdown/JSON export of who (agent), task,
-  status, evidence, included/pending files and transition history,
+  status, evidence, included/pending files (each with its diff index, so duplicate
+  paths stay distinguishable) and transition history,
   generated from stored state. A receipt records what was recorded; it
   does not prove the work was verified.
 

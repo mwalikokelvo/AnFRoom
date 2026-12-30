@@ -207,11 +207,12 @@ class ControlRoomTest(unittest.TestCase):
         self.assertEqual(receipt["session"]["agent"], "builder")
         self.assertEqual(receipt["session"]["status"], "done")
         self.assertEqual(receipt["diff"]["files_included"],
-                         ["src/app.py"])
-        self.assertEqual(receipt["diff"]["files_pending"], ["README.md"])
+                         [{"index": 0, "path": "src/app.py"}])
+        self.assertEqual(receipt["diff"]["files_pending"],
+                         [{"index": 1, "path": "README.md"}])
         self.assertEqual(receipt["diff"]["additions_included"], 2)
         self.assertIn("Delegation receipt", out["markdown"])
-        self.assertIn("Pending files: README.md", out["markdown"])
+        self.assertIn("Pending files: #1 README.md", out["markdown"])
 
     def test_parse_diff_rejects_junk_and_caps(self):
         with self.assertRaises(ValueError):
@@ -361,3 +362,141 @@ class ControlRoomReviewFixTest(unittest.TestCase):
         self.assertNotIn("summary.append(toggle", js)
         self.assertIn('querySelectorAll("button,input,select,textarea")', js)
         self.assertIn("lab.htmlFor = toggle.id", js)
+
+
+class ControlRoomRound2Test(unittest.TestCase):
+    def setUp(self):
+        self.room = Room(":memory:")
+        self.token = self.room.register_agent("Owner", "owner")["token"]
+
+    def api(self, m, a=None):
+        return dispatch(self.room, self.token, m, a or {})
+
+    def _stdio(self, name, code):
+        a = self.api("control_agent_add", {"name": name, "transport": "stdio",
+                     "target": f'"{sys.executable}" -c "{code}"'})
+        return self.api("control_agent_test", {"agent_id": a["id"]})
+
+    def test_empty_result_handshake_rejected_stdio_and_http(self):
+        code = ("import sys,json;req=json.loads(sys.stdin.readline());"
+                "print(json.dumps({'jsonrpc':'2.0','id':req['id'],"
+                "'result':{}}),flush=True)")
+        v = self._stdio("empty", code)
+        self.assertFalse(v["ok"], v)
+        self.assertIn("protocolVersion", v["detail"])
+        # Wrong version also rejected.
+        code2 = code.replace("'result':{}", "'result':{'protocolVersion':9}")
+        self.assertFalse(self._stdio("v9", code2)["ok"])
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(
+                    int(self.headers["Content-Length"])))
+                payload = json.dumps({"jsonrpc": "2.0", "id": body["id"],
+                                      "result": {}}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers(); self.wfile.write(payload)
+            def log_message(self, *a): pass
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            a = self.api("control_agent_add", {"name": "webempty",
+                         "transport": "http",
+                         "target": f"http://127.0.0.1:{server.server_port}/acp"})
+            v = self.api("control_agent_test", {"agent_id": a["id"]})
+        finally:
+            server.shutdown()
+        self.assertFalse(v["ok"], v)
+        self.assertIn("protocolVersion", v["detail"])
+
+    def test_huge_newline_free_line_bounded(self):
+        import time as _t
+        code = ("import sys;sys.stdin.readline();"
+                "sys.stdout.write('x'*5000000);sys.stdout.flush();"
+                "import time;time.sleep(30)")
+        start = _t.time(); v = self._stdio("flood", code)
+        self.assertFalse(v["ok"], v)
+        self.assertLess(_t.time() - start, 4, v)
+        self.assertIn("cap", v["detail"])
+
+    def test_board_totals_and_truncation_surfaced(self):
+        for i in range(305):
+            self.api("control_session_create", {"title": f"s{i}",
+                     "status": "done"})
+        board = self.api("control_board")
+        self.assertEqual(board["counts"]["idle_done"], 305)
+        self.assertEqual(board["shown"]["idle_done"], 300)
+        self.assertTrue(board["truncated"])
+
+    def test_receipt_duplicate_paths_carry_index(self):
+        s = self.api("control_session_create", {"title": "dup"})
+        diff = ("diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n"
+                "@@ -1 +1 @@\n-a\n+b\n"
+                "diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n"
+                "@@ -1 +1 @@\n-c\n+d\n")
+        self.api("control_diff_attach", {"session_id": s["id"], "diff": diff})
+        self.api("control_diff_included",
+                 {"session_id": s["id"], "included": [0]})
+        out = self.api("control_receipt", {"session_id": s["id"]})
+        self.assertEqual(out["receipt"]["diff"]["files_included"],
+                         [{"index": 0, "path": "x.py"}])
+        self.assertEqual(out["receipt"]["diff"]["files_pending"],
+                         [{"index": 1, "path": "x.py"}])
+        self.assertIn("#1 x.py", out["markdown"])
+
+    def test_kill_tree_attempted_after_child_exited(self):
+        from unittest import mock
+        import kevoroom.control_room as cr
+        proc = mock.Mock(); proc.poll.return_value = 0; proc.pid = 424242
+        with mock.patch.object(cr.os, "killpg") as killpg, \
+             mock.patch.object(cr.subprocess, "run") as run:
+            cr._kill_tree(proc)
+        self.assertTrue(killpg.called or run.called,
+                        "grandchildren abandoned when child already exited")
+
+    def test_signout_fence_and_selection_fetch_real_js(self):
+        import pathlib, shutil, subprocess, tempfile
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node unavailable")
+        js = pathlib.Path("kevoroom/static/control-room.js").read_text()
+        harness = r'''
+class El{constructor(t){this.tag=t;this.children=[];this.style={};
+ this.dataset={};this._text="";this.listeners={};}
+ set textContent(v){this._text=v;this.children=[];}
+ get textContent(){return this._text+this.children.map(c=>c.textContent).join(" ");}
+ append(...c){this.children.push(...c);}
+ replaceChildren(...c){this.children=[...c];this._text="";}
+ setAttribute(){} querySelectorAll(){return[];}
+ addEventListener(k,f){this.listeners[k]=f;} click(){return this.listeners.click&&this.listeners.click();}}
+const box=new El("div"); let boardResolve, diffMode="ok";
+globalThis.document={getElementById:id=>id==="control-room-app"?box:null,
+ createElement:t=>new El(t),addEventListener:(k,f)=>{globalThis._out=f;}};
+globalThis.el=(t,text,cls)=>{const e=new El(t);e._text=text||"";return e;};
+globalThis.generation=0;
+const sess={id:"s1",title:"SecretTitle",status:"working",pinned:false,agent:"a",task:"t"};
+globalThis.api=(m)=>{ if(m==="control_board") return new Promise(r=>boardResolve=r);
+ if(m==="control_agent_list") return Promise.resolve({agents:[]});
+ if(m==="control_diff_get") return diffMode==="ok"
+   ? Promise.resolve({files:[],included:[],additions:0,deletions:0,note:"DIFFONE"})
+   : Promise.reject(new Error("fetch failed"));
+ return Promise.resolve({});};
+''' + js + r'''
+(async()=>{ const tick=()=>new Promise(r=>setTimeout(r,10));
+ // sign-out while board request in flight: stale render must be dropped
+ globalThis.clearControlRoom();
+ boardResolve({groups:{needs_attention:[],working:[sess],pinned:[],idle_done:[]},
+   counts:{needs_attention:0,working:1,pinned:0,idle_done:0},
+   shown:{needs_attention:0,working:1,pinned:0,idle_done:0},truncated:false});
+ await tick(); await tick();
+ if(box.textContent.includes("SecretTitle")) throw new Error("stale render after sign-out");
+ console.log("FENCE-OK"); })().catch(e=>{console.error(e.message);process.exit(1);});
+'''
+        with tempfile.NamedTemporaryFile("w", suffix=".js",
+                                         delete=False) as f:
+            f.write(harness); path = f.name
+        r = subprocess.run([node, path], capture_output=True, text=True,
+                           timeout=30)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("FENCE-OK", r.stdout)

@@ -8,7 +8,10 @@ What is real here:
 - The ACP registry stores owner-added agents (stdio command or HTTP
   endpoint, or the built-in synthetic mock). "Test" performs a real
   ACP-style JSON-RPC `initialize` handshake: stdio agents are spawned
-  argv-only (never a shell), owner-only, with a hard timeout and kill;
+  argv-only (no shell=True; on Windows a .cmd/.bat shim is routed
+  explicitly through cmd.exe /c with argv), owner-only, scrubbed
+  environment (PATH/SystemRoot/TEMP/LANG only) in a scratch cwd,
+  hard timeout and process-tree kill;
   HTTP agents get one POST with a capped response. The mock answers
   in-process and is labelled mock in every result and receipt — it never
   claims a real agent answered.
@@ -117,8 +120,15 @@ def board(room, actor):
             " updated DESC LIMIT 300"):
         s = _session_row(row)
         groups[group_of(s)].append(s)
-    return {"groups": groups,
-            "counts": {g: len(v) for g, v in groups.items()}}
+    totals = {g: 0 for g in GROUPS}
+    for row in room.db.execute(
+            "SELECT status,pinned,COUNT(*) AS n FROM cr_sessions"
+            " GROUP BY status,pinned"):
+        totals[group_of({"status": row["status"],
+                         "pinned": bool(row["pinned"])})] += row["n"]
+    shown = {g: len(v) for g, v in groups.items()}
+    return {"groups": groups, "counts": totals, "shown": shown,
+            "truncated": any(totals[g] > shown[g] for g in GROUPS)}
 
 
 def create_session(room, actor, args):
@@ -481,10 +491,19 @@ def _judge_handshake(payload, mock):
         return {"ok": False, "mock": mock,
                 "detail": f"{label}: agent returned error: "
                           f"{str(msg)[:200]}"}
+    if payload.get("jsonrpc") != "2.0" or payload.get("id") != 1:
+        return {"ok": False, "mock": mock,
+                "detail": f"{label}: response not correlated to the "
+                          "initialize request"}
     result = payload.get("result")
     if not isinstance(result, dict):
         return {"ok": False, "mock": mock,
                 "detail": f"{label}: response has no result object"}
+    if result.get("protocolVersion") != 1:
+        return {"ok": False, "mock": mock,
+                "detail": f"{label}: missing/unsupported "
+                          "protocolVersion (want 1, got "
+                          f"{result.get('protocolVersion')!r})"}
     info = result.get("agentInfo") or {}
     agent_name = _clean(info.get("name"), 80) if isinstance(info, dict) else ""
     return {"ok": True, "mock": mock,
@@ -508,14 +527,16 @@ def _resolve_argv(argv):
 
 
 def _kill_tree(proc):
-    if proc.poll() is not None:
-        return
+    # No early return when the direct child already exited: its
+    # grandchildren may still be alive in the process group/tree.
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
                            capture_output=True, timeout=5)
         else:
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            # start_new_session makes pgid == pid; killpg still reaches
+            # grandchildren after the leader exits.
+            os.killpg(proc.pid, signal.SIGKILL)
     except (OSError, subprocess.SubprocessError):
         try:
             proc.kill()
@@ -545,16 +566,25 @@ def _test_stdio(target):
             lines = queue.Queue()
 
             def _reader():
+                # Bounded chunks, never readline: one newline-free
+                # flood must not buffer unboundedly before the cap.
+                buf = b""
                 total = 0
                 try:
                     while True:
-                        chunk = proc.stdout.readline()
+                        chunk = proc.stdout.buffer.read1(8192)
                         if not chunk:
                             break
                         total += len(chunk)
                         if total > MAX_RESPONSE:
+                            lines.put("__oversize__")
                             break
-                        lines.put(chunk)
+                        buf += chunk
+                        while b"\n" in buf:
+                            raw, buf = buf.split(b"\n", 1)
+                            lines.put(raw.decode("utf-8", "replace"))
+                    if buf and total <= MAX_RESPONSE:
+                        lines.put(buf.decode("utf-8", "replace"))
                 except (OSError, ValueError):
                     pass
                 lines.put(None)
@@ -577,6 +607,12 @@ def _test_stdio(target):
                         break
                     continue
                 if chunk is None:
+                    break
+                if chunk == "__oversize__":
+                    verdict = {"ok": False, "mock": False,
+                               "detail": "real handshake: stdout over "
+                                         f"{MAX_RESPONSE}-byte cap; "
+                                         "process killed"}
                     break
                 if chunk.strip():
                     saw_output = True
@@ -691,8 +727,10 @@ def receipt(room, actor, args):
         "group": group_of(s),
         "diff": {
             "files_total": len(diff["files"]),
-            "files_included": [f["path"] for f in included_files],
-            "files_pending": [f["path"] for f in diff["files"]
+            "files_included": [{"index": f["index"], "path": f["path"]}
+                               for f in included_files],
+            "files_pending": [{"index": f["index"], "path": f["path"]}
+                              for f in diff["files"]
                               if not f.get("included")],
             "additions_included": sum(f["additions"]
                                       for f in included_files),
@@ -716,8 +754,9 @@ def receipt(room, actor, args):
         f"/-{data['diff']['deletions_included']} in included files",
     ]
     if data["diff"]["files_pending"]:
-        lines.append("- Pending files: "
-                     + ", ".join(data["diff"]["files_pending"]))
+        lines.append("- Pending files: " + ", ".join(
+            f"#{f['index']} {f['path']}"
+            for f in data["diff"]["files_pending"]))
     lines += ["", "## Transitions"]
     for h in s["history"]:
         lines.append(f"- {h.get('from') or '∅'} → {h.get('to')}"

@@ -10,6 +10,11 @@
   let selected = null;      // session id the diff/receipt act on
   let diffState = null;     // last server diff payload
   let busy = false;
+  let epoch = 0;
+  let activeEpoch = 0;
+  let activeGen = typeof generation !== "undefined" ? generation : 0;
+  const stale = () => activeEpoch !== epoch ||
+    (typeof generation !== "undefined" && activeGen !== generation);
 
   const out = el("p", "", "meta");
   out.setAttribute("aria-live", "polite");
@@ -50,9 +55,11 @@
   async function run(fn) {
     if (busy) return;
     busy = true;
+    activeEpoch = epoch;
+    activeGen = typeof generation !== "undefined" ? generation : 0;
     box.querySelectorAll("button,input,select,textarea").forEach((b) => { b.disabled = true; });
     try { await fn(); }
-    catch (e) { out.textContent = "Failed: " + String(e.message || e); }
+    catch (e) { if (!stale()) out.textContent = "Failed: " + String(e.message || e); }
     finally {
       busy = false;
       box.querySelectorAll("button,input,select,textarea").forEach((b) => { b.disabled = false; });
@@ -93,9 +100,11 @@
         await refresh();
       }),
       button("Review diff / receipt", async () => {
+        const d = await api("control_diff_get", {session_id: s.id});
+        if (stale()) return;
         selected = s.id;
         out.textContent = "Selected: " + s.title;
-        renderDiff(await api("control_diff_get", {session_id: s.id}));
+        renderDiff(d);
       }),
       button("Delete", async () => {
         await api("control_session_delete", {session_id: s.id});
@@ -107,14 +116,18 @@
   }
   async function refresh() {
     const data = await api("control_board", {});
+    if (stale()) return;
     boardBox.replaceChildren();
     for (const [key, label] of GROUPS) {
       const items = data.groups[key] || [];
-      boardBox.append(el("h3", label + " (" + items.length + ")"));
+      const total = (data.counts || {})[key] ?? items.length;
+      boardBox.append(el("h3", label + " (" + total + ")" +
+        (total > items.length ? " \u2014 showing " + items.length + " of " + total : "")));
       if (!items.length) boardBox.append(el("p", "Nothing here.", "meta"));
       for (const s of items) boardBox.append(sessionCard(s));
     }
     const agents = await api("control_agent_list", {});
+    if (stale()) return;
     agentsBox.replaceChildren();
     if (!agents.agents.length) {
       agentsBox.append(el("p", "No agents registered yet.", "meta"));
@@ -146,6 +159,7 @@
 
   /* ----------------------------------------------------------- diff */
   function renderDiff(d) {
+    if (stale()) return;
     diffState = d;
     diffBox.replaceChildren();
     if (!d.files.length) {
@@ -221,7 +235,9 @@
   box.append(
     el("p", "Sessions persist on this host with a real status history. " +
       "Registry test sends one ACP initialize handshake: stdio agents " +
-      "run argv-only (no shell, owner-only, 6s cap); the mock answers " +
+      "run argv-only, owner-only, 6s cap, scrubbed environment " +
+      "(PATH/SystemRoot/TEMP/LANG only) in a scratch folder; on " +
+      "Windows a .cmd/.bat shim runs via cmd.exe /c. The mock answers " +
       "in-process and is labelled mock. Registering does not run tasks.",
       "meta"),
     out,
@@ -274,6 +290,7 @@
       out.textContent = "Receipt exported.";
     }));
   globalThis.clearControlRoom = () => {
+    epoch += 1;
     selected = null; diffState = null;
     boardBox.replaceChildren(); agentsBox.replaceChildren();
     diffBox.replaceChildren(); out.textContent = "";
