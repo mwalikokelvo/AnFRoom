@@ -54,12 +54,12 @@
   async function run(fn) {
     if (busy) return;
     busy = true;
-    box.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    box.querySelectorAll("button,input,select,textarea").forEach((b) => { b.disabled = true; });
     try { await fn(); }
     catch (e) { out.textContent = "Failed: " + String(e.message || e); }
     finally {
       busy = false;
-      box.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+      box.querySelectorAll("button,input,select,textarea").forEach((b) => { b.disabled = false; });
     }
   }
   const download = (name, text, type) => {
@@ -157,7 +157,7 @@
       return;
     }
     const included = new Set(d.included);
-    const incFiles = d.files.filter((f) => included.has(f.path));
+    const incFiles = d.files.filter((f) => f.included);
     diffBox.append(el("p",
       incFiles.length + "/" + d.files.length + " files included · +" +
       incFiles.reduce((n, f) => n + f.additions, 0) + "/-" +
@@ -165,24 +165,32 @@
       " in included files (totals +" + d.additions + "/-" +
       d.deletions + ")", "meta"));
     for (const f of d.files) {
-      const details = document.createElement("details");
-      const summary = document.createElement("summary");
+      const row = el("div", "", "row");
       const toggle = document.createElement("input");
       toggle.type = "checkbox";
-      toggle.checked = included.has(f.path);
-      toggle.setAttribute("aria-label", "Include " + f.path);
-      toggle.addEventListener("change", () => run(async () => {
-        const next = new Set(diffState.included);
-        if (toggle.checked) next.add(f.path); else next.delete(f.path);
-        renderDiff(await api("control_diff_included",
-          {session_id: selected, included: [...next]}));
-        out.textContent = f.path + (toggle.checked
-          ? " included" : " pending (excluded)") + " — saved";
-      }));
-      summary.append(toggle, el("span",
-        " " + f.path + "  +" + f.additions + "/-" + f.deletions +
+      toggle.id = "cr-field-" + (++fieldSeq);
+      toggle.checked = f.included;
+      const lab = el("label", "Include " + f.path);
+      lab.htmlFor = toggle.id;
+      toggle.addEventListener("change", () => {
+        if (busy) { toggle.checked = f.included; return; }
+        run(async () => {
+          const next = new Set(diffState.included);
+          if (toggle.checked) next.add(f.index);
+          else next.delete(f.index);
+          renderDiff(await api("control_diff_included",
+            {session_id: selected, included: [...next]}));
+          out.textContent = f.path + (toggle.checked
+            ? " included" : " pending (excluded)") + " — saved";
+        });
+      });
+      row.append(toggle, lab);
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.append(el("span",
+        f.path + "  +" + f.additions + "/-" + f.deletions +
         (f.binary ? " · binary" : "") +
-        (included.has(f.path) ? "" : " · pending")));
+        (f.included ? "" : " · pending")));
       details.append(summary);
       const pre = el("pre", "", "meta");
       pre.style.whiteSpace = "pre-wrap";
@@ -192,7 +200,7 @@
          l.kind === "hunk" ? "" : "  ") + l.text).join("\n") +
         (f.truncated ? "\n… (lines truncated in view; counts are full)" : "");
       details.append(pre);
-      diffBox.append(details);
+      diffBox.append(row, details);
     }
   }
 
@@ -229,6 +237,7 @@
          task: taskIn.value, status: statusIn.value});
       titleIn.value = ""; taskIn.value = "";
       selected = s.id;
+      diffState = null; diffBox.replaceChildren(); diffIn.value = "";
       out.textContent = "Session added: " + s.title + " (" + s.status + ")";
       await refresh();
     }),
@@ -268,6 +277,16 @@
         JSON.stringify(r.receipt, null, 2), "application/json");
       out.textContent = "Receipt exported.";
     }));
+  globalThis.clearControlRoom = () => {
+    selected = null; diffState = null;
+    boardBox.replaceChildren(); agentsBox.replaceChildren();
+    diffBox.replaceChildren(); out.textContent = "";
+    box.querySelectorAll("input,textarea").forEach((n) => {
+      if (n.type === "checkbox") n.checked = false; else n.value = "";
+    });
+  };
+  document.addEventListener("kevoroom-signed-out",
+    () => globalThis.clearControlRoom());
   run(refresh).catch(() => {
     out.textContent = "Sign in as owner, then Refresh board.";
   });

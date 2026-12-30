@@ -135,9 +135,16 @@ def audit(root=ROOT):
     counts["drift-gates"] = 1
     # decisions: field() calls (room/answer/title/kind/expect/gate/proof)
     counts["decisions"] = len(re.findall(r"\bfield\(", js.get("decisions.js", ""))) - 1
-    # control-room: field()/select() calls + per-file include checkbox
+    # control-room: labelled sites (field/select helpers + per-file
+    # include checkbox). Per-session/per-file controls repeat at
+    # runtime from these sites; every site must create its visible
+    # label (checked below), so repeats inherit the label.
     counts["control-room"] = len(re.findall(
         r"= (?:field|select)\(", js.get("control-room.js", ""))) + 1
+    if "lab.htmlFor = toggle.id" not in js.get("control-room.js", ""):
+        problems.append(
+            "control-room.js per-file include checkbox lost its "
+            "visible label (lab.htmlFor = toggle.id)")
     for name in sorted(set(js) - HELPERS):
         text = js[name]
         direct = len(re.findall(
@@ -169,8 +176,8 @@ def audit(root=ROOT):
                         ("stack-desk.js", 2),
                         ("drift-gates.js", 1), ("decisions.js", 0),
                         # control-room: field + select helpers +
-                        # per-file include checkbox (aria-labelled,
-                        # visible path beside it in the summary)
+                        # per-file include checkbox (visible label
+                        # verified above, outside the summary)
                         ("control-room.js", 3)):
         direct = len(re.findall(
             r'(?:createElement|el)\((?:"(?:input|textarea|select)"'

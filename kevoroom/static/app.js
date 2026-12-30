@@ -155,7 +155,7 @@ function clearDashboard() {
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
   $("pause-state").textContent = "Pause state unknown until loaded.";
-  globalThis.clearPartnerRuns?.();
+  globalThis.clearPartnerRuns?.(); globalThis.clearControlRoom?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
   $("stop").textContent = "Pause all agents";
   $("public-pause-state").textContent = "Public rooms state unknown until loaded.";

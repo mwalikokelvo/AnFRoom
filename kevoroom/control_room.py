@@ -22,6 +22,11 @@ handshake proves only that something answered `initialize` at test time.
 """
 import json
 import os
+import queue
+import shutil
+import signal
+import tempfile
+import threading
 import re
 import shlex
 import subprocess
@@ -76,7 +81,7 @@ def _session_row(row):
         "id": row["id"], "title": row["title"], "agent": row["agent"],
         "task": row["task"], "status": row["status"],
         "pinned": bool(row["pinned"]), "evidence": row["evidence"],
-        "has_diff": bool(row["diff"]),
+        "has_diff": bool(row["has_diff"]) if "has_diff" in row.keys() else bool(row["diff"]),
         "included": json.loads(row["included"]) if row["included"] else None,
         "history": json.loads(row["history"] or "[]"),
         "created": row["created"], "updated": row["updated"],
@@ -104,7 +109,12 @@ def board(room, actor):
     _ensure(room)
     groups = {g: [] for g in GROUPS}
     for row in room.db.execute(
-            "SELECT * FROM cr_sessions ORDER BY updated DESC LIMIT 300"):
+            "SELECT id,title,agent,task,status,pinned,evidence,"
+            "(diff<>'') AS has_diff,included,history,created,updated"
+            " FROM cr_sessions ORDER BY pinned DESC,"
+            " CASE status WHEN 'needs_attention' THEN 0"
+            " WHEN 'working' THEN 1 ELSE 2 END,"
+            " updated DESC LIMIT 300"):
         s = _session_row(row)
         groups[group_of(s)].append(s)
     return {"groups": groups,
@@ -136,6 +146,11 @@ def create_session(room, actor, args):
 
 
 def transition(room, actor, args):
+    with room.lock:
+        return _transition_locked(room, actor, args)
+
+
+def _transition_locked(room, actor, args):
     _require_owner(actor)
     _ensure(room)
     row = _get_session(room, args.get("session_id"))
@@ -210,7 +225,7 @@ def parse_diff(text):
         elif kind == "del":
             current["deletions"] += 1
         if len(current["lines"]) < MAX_LINES_PER_FILE:
-            current["lines"].append({"kind": kind, "text": content[:500]})
+            current["lines"].append({"kind": kind, "text": content[:500] + (" …[line truncated]" if len(content) > 500 else "")})
         else:
             current["truncated"] = True
 
@@ -227,9 +242,20 @@ def parse_diff(text):
                 old_left -= 1; new_left -= 1
             continue
         if raw.startswith("diff --git "):
-            parts = raw.split(" ")
-            old = parts[2][2:] if len(parts) > 3 and parts[2].startswith("a/") else ""
-            new = parts[3][2:] if len(parts) > 3 and parts[3].startswith("b/") else old
+            rest = raw[len("diff --git "):]
+            try:
+                parts = shlex.split(rest)
+            except ValueError:
+                parts = rest.split(" ")
+            if len(parts) == 2:
+                old = parts[0].removeprefix("a/")
+                new = parts[1].removeprefix("b/")
+            else:
+                # Spaced filenames: a/<path> b/<path> with same path
+                # on both sides is the common case; ---/+++ or the
+                # Binary line below corrects it when they differ.
+                m2 = re.match(r"a/(.+) b/(.+)$", rest)
+                old, new = (m2.group(1), m2.group(2)) if m2 else ("", "")
             new_file(old, new)
             continue
         if raw.startswith("--- "):
@@ -250,6 +276,10 @@ def parse_diff(text):
             continue
         if raw.startswith("Binary files") or raw.startswith("GIT binary patch"):
             current["binary"] = True
+            m3 = re.match(r"Binary files (?:a/(.+) and b/(.+)|/dev/null and b/(.+)|a/(.+) and /dev/null) differ$", raw)
+            if m3:
+                current["old_path"] = m3.group(1) or m3.group(4) or current["old_path"]
+                current["path"] = m3.group(2) or m3.group(3) or current["path"]
             continue
         if raw.startswith(("index ", "new file", "deleted file",
                            "similarity", "rename from", "rename to",
@@ -292,8 +322,10 @@ def attach_diff(room, actor, args):
         " WHERE id=?",
         (args["diff"], int(time.time()), row["id"]))
     room.db.commit()
+    for i, f in enumerate(parsed["files"]):
+        f["index"] = i; f["included"] = True
     return {"session_id": row["id"], **parsed,
-            "included": [f["path"] for f in parsed["files"]]}
+            "included": list(range(len(parsed["files"])))}
 
 
 def session_diff(room, actor, args):
@@ -305,10 +337,18 @@ def session_diff(room, actor, args):
                 "deletions": 0, "included": [],
                 "note": "no diff attached yet"}
     parsed = parse_diff(row["diff"])
-    included = (json.loads(row["included"]) if row["included"]
-                else [f["path"] for f in parsed["files"]])
-    for f in parsed["files"]:
-        f["included"] = f["path"] in included
+    stored = json.loads(row["included"]) if row["included"] else None
+    if stored is None:
+        included = list(range(len(parsed["files"])))
+    elif stored and all(isinstance(x, str) for x in stored):
+        # Legacy path-keyed rows: every file with a stored path.
+        included = [i for i, f in enumerate(parsed["files"])
+                    if f["path"] in stored]
+    else:
+        included = [i for i in stored if isinstance(i, int)
+                    and 0 <= i < len(parsed["files"])]
+    for i, f in enumerate(parsed["files"]):
+        f["index"] = i; f["included"] = i in included
     return {"session_id": row["id"], **parsed, "included": included}
 
 
@@ -318,14 +358,25 @@ def set_included(room, actor, args):
     row = _get_session(room, args.get("session_id"))
     if not row["diff"]:
         raise ValueError("attach a diff before choosing files")
-    paths = {f["path"] for f in parse_diff(row["diff"])["files"]}
-    included = args.get("included")
-    if not isinstance(included, list) or not all(
-            isinstance(p, str) for p in included):
-        raise ValueError("included must be a list of file paths")
-    unknown = [p for p in included if p not in paths]
-    if unknown:
-        raise ValueError(f"not in this diff: {unknown[:3]}")
+    files = parse_diff(row["diff"])["files"]
+    raw_inc = args.get("included")
+    if not isinstance(raw_inc, list):
+        raise ValueError("included must be a list of file indexes")
+    included = []
+    for item in raw_inc:
+        if isinstance(item, bool):
+            raise ValueError("included must be file indexes")
+        if isinstance(item, int):
+            if not 0 <= item < len(files):
+                raise ValueError(f"not in this diff: index {item}")
+            included.append(item)
+        elif isinstance(item, str):  # legacy path form
+            hits = [i for i, f in enumerate(files) if f["path"] == item]
+            if not hits:
+                raise ValueError(f"not in this diff: {item}")
+            included.extend(hits)
+        else:
+            raise ValueError("included must be file indexes")
     room.db.execute(
         "UPDATE cr_sessions SET included=?, updated=? WHERE id=?",
         (json.dumps(sorted(set(included))), int(time.time()), row["id"]))
@@ -340,7 +391,8 @@ def _validate_agent(name, transport, target):
         raise ValueError("agent name required")
     if transport not in ("stdio", "http", "mock"):
         raise ValueError("transport must be stdio, http or mock")
-    target = _clean(target, 500)
+    # Preserve inner whitespace: quoted stdio args may contain it.
+    target = str(target or "").strip()[:500]
     if transport == "mock":
         target = "synthetic-mock"
     elif transport == "stdio":
@@ -442,56 +494,119 @@ def _judge_handshake(payload, mock):
                       + (f" by {agent_name}" if agent_name else "")}
 
 
-def _test_stdio(target):
-    argv = _argv(target)
-    line = json.dumps(_initialize_request()) + "\n"
+def _resolve_argv(argv):
+    """Windows .cmd/.bat shims cannot be exec'd directly; route them
+    through cmd.exe explicitly (still argv-only, never shell=True)."""
+    if os.name == "nt" and argv:
+        found = shutil.which(argv[0])
+        if found and found.lower().endswith((".cmd", ".bat")):
+            return [os.environ.get("COMSPEC", "cmd.exe"), "/c", found,
+                    *argv[1:]]
+        if found:
+            return [found, *argv[1:]]
+    return argv
+
+
+def _kill_tree(proc):
+    if proc.poll() is not None:
+        return
     try:
-        proc = subprocess.Popen(
-            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, shell=False, text=True)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                           capture_output=True, timeout=5)
+        else:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
+def _test_stdio(target):
+    argv = _resolve_argv(_argv(target))
+    line = json.dumps(_initialize_request()) + "\n"
+    # Tested agent gets a scrubbed env and a scratch cwd, not the
+    # server's environment or working directory.
+    env = {k: os.environ[k] for k in
+           ("PATH", "SystemRoot", "SYSTEMROOT", "TEMP", "TMP",
+            "LANG", "LC_ALL") if k in os.environ}
+    kwargs = {}
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            proc = subprocess.Popen(
+                argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, shell=False, text=True,
+                env=env, cwd=scratch, **kwargs)
+            lines = queue.Queue()
+
+            def _reader():
+                total = 0
+                try:
+                    for chunk in proc.stdout:
+                        total += len(chunk)
+                        if total > MAX_RESPONSE:
+                            break
+                        lines.put(chunk)
+                except (OSError, ValueError):
+                    pass
+                lines.put(None)
+
+            threading.Thread(target=_reader, daemon=True).start()
+            try:
+                proc.stdin.write(line)
+                proc.stdin.close()
+            except (OSError, ValueError):
+                pass
+            deadline = time.time() + HANDSHAKE_TIMEOUT
+            saw_output = False
+            verdict = None
+            while time.time() < deadline:
+                try:
+                    chunk = lines.get(timeout=max(
+                        0.05, deadline - time.time()))
+                except queue.Empty:
+                    break
+                if chunk is None:
+                    break
+                if chunk.strip():
+                    saw_output = True
+                try:
+                    payload = json.loads(chunk)
+                except ValueError:
+                    continue
+                # Skip notifications/logs/other ids; only the reply
+                # correlated to our initialize request counts.
+                if isinstance(payload, dict) and payload.get("id") == 1:
+                    verdict = _judge_handshake(payload, mock=False)
+                    break
+            exited = proc.poll() is not None
+            _kill_tree(proc)
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+            if verdict is not None:
+                return verdict
+            if exited and not saw_output:
+                return {"ok": False, "mock": False,
+                        "detail": "real handshake: agent exited "
+                                  f"(code {proc.returncode}) with no reply"}
+            if not saw_output:
+                return {"ok": False, "mock": False,
+                        "detail": "real handshake: no reply within "
+                                  f"{HANDSHAKE_TIMEOUT:.0f}s; process killed"}
+            return {"ok": False, "mock": False,
+                    "detail": "real handshake: no response correlated "
+                              "to the initialize request"}
     except OSError as e:
         return {"ok": False, "mock": False,
                 "detail": f"real handshake: could not start "
                           f"{argv[0]!r}: {e.strerror or e}"}
-    # Bounded read: a spewing agent must not buffer unbounded stdout
-    # in this process. Read at most MAX_RESPONSE chars, then kill.
-    import threading
-    chunks = []
-
-    def _reader():
-        try:
-            while sum(len(c) for c in chunks) <= MAX_RESPONSE:
-                chunk = proc.stdout.read(4096)
-                if not chunk:
-                    break
-                chunks.append(chunk)
-        except (OSError, ValueError):
-            pass
-
-    reader = threading.Thread(target=_reader, daemon=True)
-    reader.start()
-    try:
-        proc.stdin.write(line)
-        proc.stdin.close()
-    except (OSError, ValueError):
-        pass
-    reader.join(HANDSHAKE_TIMEOUT)
-    if proc.poll() is None:
-        proc.kill()
-    proc.wait(timeout=5)
-    reader.join(1)
-    out = "".join(chunks)[:MAX_RESPONSE]
-    if not out.strip():
-        return {"ok": False, "mock": False,
-                "detail": "real handshake: no reply within "
-                          f"{HANDSHAKE_TIMEOUT:.0f}s; process killed"}
-    for candidate in out.splitlines()[:20]:
-        try:
-            return _judge_handshake(json.loads(candidate), mock=False)
-        except ValueError:
-            continue
-    return {"ok": False, "mock": False,
-            "detail": "real handshake: reply was not JSON-RPC"}
 
 
 def _test_http(target):
@@ -511,8 +626,12 @@ def _test_http(target):
         return {"ok": False, "mock": False,
                 "detail": "real handshake: response over size cap"}
     try:
-        return _judge_handshake(json.loads(raw.decode("utf-8", "replace")),
-                                mock=False)
+        payload = json.loads(raw.decode("utf-8", "replace"))
+        if not isinstance(payload, dict) or payload.get("id") != 1:
+            return {"ok": False, "mock": False,
+                    "detail": "real handshake: response not correlated "
+                              "to the initialize request"}
+        return _judge_handshake(payload, mock=False)
     except ValueError:
         return {"ok": False, "mock": False,
                 "detail": "real handshake: reply was not JSON-RPC"}
