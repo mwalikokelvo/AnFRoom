@@ -28,7 +28,8 @@ STATIC = ROOT / "kevoroom" / "static"
 # controls one-by-one and is audited control-by-control below.
 HELPERS = {"app.js", "partner-runs.js", "workflow-files.js",
            "listing-pack.js", "key-shield.js", "seven-layers.js",
-           "stack-desk.js", "drift-gates.js", "decisions.js"}
+           "stack-desk.js", "drift-gates.js", "decisions.js",
+           "control-room.js"}
 
 
 class Page(HTMLParser):
@@ -134,6 +135,9 @@ def audit(root=ROOT):
     counts["drift-gates"] = 1
     # decisions: field() calls (room/answer/title/kind/expect/gate/proof)
     counts["decisions"] = len(re.findall(r"\bfield\(", js.get("decisions.js", ""))) - 1
+    # control-room: field()/select() calls + per-file include checkbox
+    counts["control-room"] = len(re.findall(
+        r"= (?:field|select)\(", js.get("control-room.js", ""))) + 1
     for name in sorted(set(js) - HELPERS):
         text = js[name]
         direct = len(re.findall(
@@ -163,7 +167,8 @@ def audit(root=ROOT):
                         ("key-shield.js", 1),
                         ("seven-layers.js", 2),
                         ("stack-desk.js", 2),
-                        ("drift-gates.js", 1), ("decisions.js", 0)):
+                        ("drift-gates.js", 1), ("decisions.js", 0),
+                        ("control-room.js", 2)):
         direct = len(re.findall(
             r'(?:createElement|el)\((?:"(?:input|textarea|select)"'
             r'|multiline \? "textarea" : "input")', js.get(name, "")))
@@ -187,7 +192,8 @@ def audit(root=ROOT):
             ("seven-layers.js", "wrap.htmlFor = id"),
             ("stack-desk.js", "wrap.htmlFor = id"),
             ("drift-gates.js", "opinionLabel.htmlFor = input.id"),
-            ("decisions.js", "lab.htmlFor = id")):
+            ("decisions.js", "lab.htmlFor = id"),
+            ("control-room.js", "lab.htmlFor = input.id")):
         if needle not in js.get(name, ""):
             problems.append(f"{name} labelled-field helper lost {needle!r}")
     for name, text in js.items():

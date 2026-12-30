@@ -88,7 +88,7 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "key-shield.js", "update.js", "seven-layers.js",
         "stack-desk.js", "drift-gates.js", "paved-paths.js",
         "fresh-probe.js", "factory-dispatch.js", "signal.js",
-        "listing-pack.js", "decisions.js")
+        "listing-pack.js", "decisions.js", "control-room.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -109,7 +109,9 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "factory-dispatch.js": (17_300, 6_400),
              "signal.js": (5_000, 2_000),
              "listing-pack.js": (7_000, 2_600),
-             "decisions.js": (12_000, 4_000)}
+             "decisions.js": (12_000, 4_000),
+             # control-room: lazy on first Work open (11,469/3,623)
+             "control-room.js": (12_000, 4_000)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 

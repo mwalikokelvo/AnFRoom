@@ -1847,7 +1847,7 @@ $("backup-create").addEventListener("click", async () => {
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
-    work:["decisions-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
+    work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
     more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
@@ -1890,6 +1890,7 @@ $("backup-create").addEventListener("click", async () => {
           globalThis.renderGate?.(lastDashboard.gate);
           globalThis.renderAssists?.(lastDashboard.assists||[]);}});}
     if(group==="work"){lazy("decisions.js","decisions-app","Decision board");
+      lazy("control-room.js","control-room-app","Agent control room");
       lazy("analytics.js","la-state","Local analytics",
         ()=>globalThis.loadAnalytics?.());
       lazy("tips.js","tip-counts","Tip ledger",
