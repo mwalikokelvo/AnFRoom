@@ -18,7 +18,8 @@ can add to and test, a session diff viewer, and delegation receipts.
   - stdio: spawned argv-only (no `shell=True`; on Windows a `.cmd`/`.bat`
     shim is routed explicitly through `cmd.exe /c` with argv), 6s cap,
     bounded stdout (chunked reads, byte cap — a newline-free flood is
-    cut, not buffered), process-tree kill on timeout/finish, scrubbed
+    cut, not buffered), best-effort process-tree kill on timeout/finish (Windows
+    `taskkill /T` can miss reparented grandchildren), scrubbed
     environment (`PATH`/`SystemRoot`/`TEMP`/`TMP`/`LANG`/`LC_ALL` only)
     in a scratch cwd — agents needing other env vars or files in the
     server cwd will fail the test honestly. This runs the command the

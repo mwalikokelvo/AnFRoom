@@ -91,12 +91,14 @@
       button("Move", async () => {
         const r = await api("control_session_transition",
           {session_id: s.id, status: statusSel.value});
+        if (stale()) return;
         out.textContent = s.title + " → " + r.status + " (saved)";
         await refresh();
       }),
       button(s.pinned ? "Unpin" : "Pin", async () => {
         await api("control_session_pin",
           {session_id: s.id, pinned: !s.pinned});
+        if (stale()) return;
         await refresh();
       }),
       button("Review diff / receipt", async () => {
@@ -108,6 +110,7 @@
       }),
       button("Delete", async () => {
         await api("control_session_delete", {session_id: s.id});
+        if (stale()) return;
         if (selected === s.id) { selected = null; diffBox.replaceChildren(); }
         await refresh();
       }));
@@ -144,12 +147,14 @@
         last, "meta"),
         button("Test connection", async () => {
           const r = await api("control_agent_test", {agent_id: a.id});
+          if (stale()) return;
           out.textContent = a.name + ": " + r.detail +
             " (" + r.ms + " ms)";
           await refresh();
         }),
         button("Remove", async () => {
           await api("control_agent_remove", {agent_id: a.id});
+          if (stale()) return;
           out.textContent = "Removed " + a.name;
           await refresh();
         }));
@@ -188,8 +193,10 @@
           const next = new Set(diffState.included);
           if (toggle.checked) next.add(f.index);
           else next.delete(f.index);
-          renderDiff(await api("control_diff_included",
-            {session_id: selected, included: [...next]}));
+          const d = await api("control_diff_included",
+            {session_id: selected, included: [...next]});
+          if (stale()) return;
+          renderDiff(d);
           out.textContent = f.path + (toggle.checked
             ? " included" : " pending (excluded)") + " — saved";
         });
@@ -247,6 +254,7 @@
       const s = await api("control_session_create",
         {title: titleIn.value, agent: agentIn.value,
          task: taskIn.value, status: statusIn.value});
+      if (stale()) return;
       titleIn.value = ""; taskIn.value = "";
       selected = s.id;
       diffState = null; diffBox.replaceChildren(); diffIn.value = "";
@@ -260,6 +268,7 @@
       const a = await api("control_agent_add",
         {name: nameIn.value, transport: transportIn.value,
          target: targetIn.value});
+      if (stale()) return;
       nameIn.value = ""; targetIn.value = "";
       out.textContent = "Registered " + a.name + " (" + a.transport +
         (a.mock ? ", mock" : "") + ") — test it to verify.";
@@ -269,8 +278,10 @@
     button("Attach diff to selected session", async () => {
       if (!selected) { out.textContent = "Select a session first " +
         "(Review diff / receipt)."; return; }
-      renderDiff(await api("control_diff_attach",
-        {session_id: selected, diff: diffIn.value}));
+      const d = await api("control_diff_attach",
+        {session_id: selected, diff: diffIn.value});
+      if (stale()) return;
+      renderDiff(d);
       out.textContent = "Diff attached and parsed.";
       await refresh();
     }),
@@ -279,12 +290,14 @@
     button("Export receipt (.md)", async () => {
       if (!selected) { out.textContent = "Select a session first."; return; }
       const r = await api("control_receipt", {session_id: selected});
+      if (stale()) return;
       download("delegation-receipt.md", r.markdown, "text/markdown");
       out.textContent = "Receipt exported.";
     }),
     button("Export receipt (.json)", async () => {
       if (!selected) { out.textContent = "Select a session first."; return; }
       const r = await api("control_receipt", {session_id: selected});
+      if (stale()) return;
       download("delegation-receipt.json",
         JSON.stringify(r.receipt, null, 2), "application/json");
       out.textContent = "Receipt exported.";

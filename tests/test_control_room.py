@@ -455,33 +455,39 @@ class ControlRoomRound2Test(unittest.TestCase):
         self.assertTrue(killpg.called or run.called,
                         "grandchildren abandoned when child already exited")
 
-    def test_signout_fence_and_selection_fetch_real_js(self):
+    def test_signout_fence_board_add_session_and_export_real_js(self):
         import pathlib, shutil, subprocess, tempfile
         node = shutil.which("node")
         if not node:
             self.skipTest("node unavailable")
         js = pathlib.Path("kevoroom/static/control-room.js").read_text()
         harness = r'''
-class El{constructor(t){this.tag=t;this.children=[];this.style={};
+const ALL=[]; let downloads=0;
+class El{constructor(t){this.tag=t;this.children=[];this.style={};ALL.push(this);
  this.dataset={};this._text="";this.listeners={};}
  set textContent(v){this._text=v;this.children=[];}
  get textContent(){return this._text+this.children.map(c=>c.textContent).join(" ");}
  append(...c){this.children.push(...c);}
  replaceChildren(...c){this.children=[...c];this._text="";}
  setAttribute(){} querySelectorAll(){return[];}
- addEventListener(k,f){this.listeners[k]=f;} click(){return this.listeners.click&&this.listeners.click();}}
+ addEventListener(k,f){this.listeners[k]=f;} click(){if(this.tag==="a"){downloads++;return;} return this.listeners.click&&this.listeners.click();}}
 const box=new El("div"); let boardResolve, diffMode="ok";
+let createResolve, receiptResolve, boardCalls=0;
+globalThis.Blob=class{constructor(p){this.p=p;}};
+globalThis.URL={createObjectURL:()=>"blob:x",revokeObjectURL:()=>{}};
 globalThis.document={getElementById:id=>id==="control-room-app"?box:null,
  createElement:t=>new El(t),addEventListener:(k,f)=>{globalThis._out=f;}};
 globalThis.el=(t,text,cls)=>{const e=new El(t);e._text=text||"";return e;};
 globalThis.generation=0;
 const sess={id:"s1",title:"SecretTitle",status:"working",pinned:false,agent:"a",task:"t"};
-globalThis.api=(m)=>{ if(m==="control_board") return new Promise(r=>boardResolve=r);
+globalThis.api=(m)=>{ if(m==="control_board") return ++boardCalls===1 ? new Promise(r=>boardResolve=r) : Promise.resolve({groups:{needs_attention:[],working:[],pinned:[],idle_done:[]},counts:{}});
  if(m==="control_agent_list") return Promise.resolve({agents:[]});
+ if(m==="control_session_create") return new Promise(r=>createResolve=r);
+ if(m==="control_receipt") return new Promise(r=>receiptResolve=r);
  if(m==="control_diff_get") return diffMode==="ok"
    ? Promise.resolve({files:[],included:[],additions:0,deletions:0,note:"DIFFONE"})
    : Promise.reject(new Error("fetch failed"));
- return Promise.resolve({});};
+ return Promise.resolve({agents:[],groups:{needs_attention:[],working:[],pinned:[],idle_done:[]},counts:{}});};
 ''' + js + r'''
 (async()=>{ const tick=()=>new Promise(r=>setTimeout(r,10));
  // sign-out while board request in flight: stale render must be dropped
@@ -491,6 +497,28 @@ globalThis.api=(m)=>{ if(m==="control_board") return new Promise(r=>boardResolve
    shown:{needs_attention:0,working:1,pinned:0,idle_done:0},truncated:false});
  await tick(); await tick();
  if(box.textContent.includes("SecretTitle")) throw new Error("stale render after sign-out");
+ const btn=t=>ALL.find(e=>e.tag==="button"&&e._text===t);
+ const inputs=ALL.filter(e=>e.tag==="input");
+ // add-session resolves after sign-out: no status, no selection resurrection
+ inputs[0].value="SecretTitle";
+ btn("Add session").click(); await tick();
+ globalThis.clearControlRoom();
+ createResolve({id:"s9",title:"SecretTitle",status:"working"});
+ await tick(); await tick();
+ if(box.textContent.includes("SecretTitle")) throw new Error("add-session status after sign-out");
+ if(inputs[0].value!=="SecretTitle") throw new Error("add-session cleared input after sign-out");
+ btn("Export receipt (.md)").click(); await tick();
+ if(receiptResolve) throw new Error("selection resurrected after sign-out");
+ // legit add, then export resolves after sign-out: no download, no status
+ btn("Add session").click(); await tick();
+ createResolve({id:"s9",title:"SecretTitle",status:"working"});
+ await tick(); await tick();
+ btn("Export receipt (.md)").click(); await tick();
+ globalThis.clearControlRoom();
+ receiptResolve({markdown:"# secret",receipt:{}});
+ await tick(); await tick();
+ if(downloads) throw new Error("receipt downloaded after sign-out");
+ if(box.textContent.includes("Receipt exported")) throw new Error("export status after sign-out");
  console.log("FENCE-OK"); })().catch(e=>{console.error(e.message);process.exit(1);});
 '''
         with tempfile.NamedTemporaryFile("w", suffix=".js",

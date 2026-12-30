@@ -111,8 +111,8 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "signal.js": (5_000, 2_000),
              "listing-pack.js": (7_000, 2_600),
              "decisions.js": (12_000, 4_000),
-             # control-room: lazy on first Work open (12,730/3,921 measured; ~25B headroom)
-             "control-room.js": (12_755, 3_946),
+             # control-room: lazy on first Work open (13,087/3,941 measured; ~25B headroom)
+             "control-room.js": (13_112, 3_966),
              "bridge.js": (3_800, 1_500),
              # retention: handler externalized Dec 30 merge of
              # control-room + bridge union (shell was 55,052 gz,

@@ -52,6 +52,7 @@ MAX_FILES = 200
 MAX_LINES_PER_FILE = 400
 HANDSHAKE_TIMEOUT = 6.0
 MAX_RESPONSE = 65_536
+_OVERSIZE = object()  # unique sentinel; agent output can never equal it
 
 
 def _require_owner(actor):
@@ -527,8 +528,9 @@ def _resolve_argv(argv):
 
 
 def _kill_tree(proc):
-    # No early return when the direct child already exited: its
-    # grandchildren may still be alive in the process group/tree.
+    # Best-effort tree kill (Windows taskkill /T can miss reparented
+    # grandchildren). No early return when the direct child already
+    # exited: grandchildren may still be alive in the group/tree.
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
@@ -577,7 +579,7 @@ def _test_stdio(target):
                             break
                         total += len(chunk)
                         if total > MAX_RESPONSE:
-                            lines.put("__oversize__")
+                            lines.put(_OVERSIZE)
                             break
                         buf += chunk
                         while b"\n" in buf:
@@ -608,7 +610,7 @@ def _test_stdio(target):
                     continue
                 if chunk is None:
                     break
-                if chunk == "__oversize__":
+                if chunk is _OVERSIZE:
                     verdict = {"ok": False, "mock": False,
                                "detail": "real handshake: stdout over "
                                          f"{MAX_RESPONSE}-byte cap; "
