@@ -88,7 +88,8 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "key-shield.js", "update.js", "seven-layers.js",
         "stack-desk.js", "drift-gates.js", "paved-paths.js",
         "fresh-probe.js", "factory-dispatch.js", "signal.js",
-        "listing-pack.js", "decisions.js", "bridge.js")
+        "listing-pack.js", "decisions.js", "control-room.js",
+        "bridge.js", "retention.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -110,7 +111,13 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "signal.js": (5_000, 2_000),
              "listing-pack.js": (7_000, 2_600),
              "decisions.js": (12_000, 4_000),
-             "bridge.js": (3_800, 1_500)}
+             # control-room: lazy on first Work open (13,087/3,941 measured; ~25B headroom)
+             "control-room.js": (13_112, 3_966),
+             "bridge.js": (3_800, 1_500),
+             # retention: handler externalized Dec 30 merge of
+             # control-room + bridge union (shell was 55,052 gz,
+             # 52 over cap); lazy on first Work open (1,104/586)
+             "retention.js": (1_400, 700)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 

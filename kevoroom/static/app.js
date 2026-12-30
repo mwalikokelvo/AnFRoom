@@ -155,7 +155,7 @@ function clearDashboard() {
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
   $("pause-state").textContent = "Pause state unknown until loaded.";
-  globalThis.clearPartnerRuns?.();
+  globalThis.clearPartnerRuns?.(); globalThis.clearControlRoom?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
   $("stop").textContent = "Pause all agents";
   $("public-pause-state").textContent = "Public rooms state unknown until loaded.";
@@ -1663,24 +1663,6 @@ $("notifications-read").addEventListener("click", async () => {
   try { await api("mark_notification_read", {}); await load(true); }
   catch (e) { setStatus(e.message); }
 });
-$("retention-run").addEventListener("click", async () => {
-  const gen = generation;
-  const out = $("retention-out"); out.textContent = "";
-  try {
-    const days = Number($("retention-days").value) || 90;
-    const r = await api("retention_preview", {keep_days: days});
-    if (gen !== generation) return;
-    out.append(el("p", "Dry run \u2014 deletes nothing. Eligible: " +
-      r.totals.eligible + " \u00b7 protected: " + r.totals.protected +
-      " \u00b7 in notice window (sample): " + r.totals.in_notice_window +
-      " \u00b7 overdue (sample): " + r.totals.overdue, "meta"));
-    Object.entries(r.domains).forEach(([name, d]) => {
-      out.append(el("p", name + ": " + d.eligible + " eligible, " +
-        d.protected + " protected" +
-        (d.sample_truncated ? " (sample bounded)" : ""), "meta"));
-    });
-  } catch (e) { if (gen === generation) setStatus(e.message); }
-});
 function maybeNotify(d) {
   const needs = (d.counts.decisions || 0) + (d.counts.needs_tasks || 0);
   if (lastNeedsCount !== null && needs > lastNeedsCount &&
@@ -1847,7 +1829,7 @@ $("backup-create").addEventListener("click", async () => {
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
-    work:["decisions-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
+    work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
     more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
@@ -1891,6 +1873,8 @@ $("backup-create").addEventListener("click", async () => {
           globalThis.renderGate?.(lastDashboard.gate);
           globalThis.renderAssists?.(lastDashboard.assists||[]);}});}
     if(group==="work"){lazy("decisions.js","decisions-app","Decision board");
+      lazy("control-room.js","control-room-app","Agent control room");
+      lazy("retention.js","retention-out","Retention preview");
       lazy("analytics.js","la-state","Local analytics",
         ()=>globalThis.loadAnalytics?.());
       lazy("tips.js","tip-counts","Tip ledger",
