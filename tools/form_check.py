@@ -168,7 +168,10 @@ def audit(root=ROOT):
                         ("seven-layers.js", 2),
                         ("stack-desk.js", 2),
                         ("drift-gates.js", 1), ("decisions.js", 0),
-                        ("control-room.js", 2)):
+                        # control-room: field + select helpers +
+                        # per-file include checkbox (aria-labelled,
+                        # visible path beside it in the summary)
+                        ("control-room.js", 3)):
         direct = len(re.findall(
             r'(?:createElement|el)\((?:"(?:input|textarea|select)"'
             r'|multiline \? "textarea" : "input")', js.get(name, "")))

@@ -62,8 +62,11 @@ class UiGateTests(unittest.TestCase):
         app = (STATIC / 'app.js').read_text(encoding='utf-8')
         start = app.index('function clearDashboard()')
         clear = app[start:app.index('async function decide(',start)]
-        start = app.index('$("retention-run").addEventListener')
-        handler = app[start:app.index('function maybeNotify',start)]
+        # Handler externalized to lazy retention.js (Dec 30 shell
+        # budget); same verbatim source, extracted from there.
+        ret = (STATIC / 'retention.js').read_text(encoding='utf-8')
+        start = ret.index('$("retention-run").addEventListener')
+        handler = ret[start:]
         self.assertIn('"retention-out"', clear)
         self.assertIn('if (gen !== generation) return;', handler)
         if not shutil.which('node'):
