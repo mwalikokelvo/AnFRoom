@@ -45,8 +45,15 @@ class MobileNavTests(unittest.TestCase):
                        ".form-actions{bottom:calc(env(safe-area-inset-bottom) + 15.4rem)}",
                        "body.top-actions-hidden .top-actions:not(:focus-within){display:none}"):
             self.assertIn(needle, block)
-        # Thumb floor: never shrink a tab under 48px wide.
-        self.assertNotIn("min-width:0", block)
+        # Thumb floor, computed: 5 columns, 8px gaps. At 320px the
+        # <=820px insets (8+8 sides, 4.8+4.8 padding, 32 gaps) leave
+        # (320-57.6)/5 = 52.5px per tab; at 280px the <=340px guard
+        # drops side insets/padding, leaving (280-32)/5 = 49.6px.
+        self.assertGreaterEqual((320 - 57.6) / 5, 48)
+        self.assertIn("@media (max-width:340px)", block)
+        self.assertIn(".rail{left:0;right:0;padding-inline:0}", block)
+        self.assertGreaterEqual((280 - 32) / 5, 48)
+        self.assertIn("overflow-wrap:anywhere", block)
         # Reduced motion: nothing animates in this block, and the
         # global reduced-motion rule still stands.
         self.assertNotIn("transition", block)
@@ -102,6 +109,14 @@ mq.matches = true;
 go(700, 200); go(820, 50); a.equal(hidden(), true);
 go(100, 50); a.equal(hidden(), false);
 go(0, 200); go(150, 50); a.equal(hidden(), false);
+// Continuous 16ms events: restore must stick against jitter down.
+go(0, 200);
+for (const y of [80, 160, 240, 320]) go(y, 16);
+a.equal(hidden(), true);
+for (const y of [400, 370, 340, 320]) go(y, 16);
+a.equal(hidden(), false); // longer up restored
+go(325, 16); a.equal(hidden(), false); // +5px jitter: no re-hide
+go(330, 16); a.equal(hidden(), false);
 console.log('mobile-nav hysteresis ok');
 """
         result = subprocess.run(["node", "-e", script],

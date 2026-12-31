@@ -9,7 +9,9 @@
   if (!bar) return;
   const mq = window.matchMedia("(max-width: 820px)");
   let y = window.scrollY, ay = y, at = Date.now(), up = 0, timer = 0;
-  const show = () => document.body.classList.remove("top-actions-hidden");
+  const show = () => { // reset anchor: a jitter down after restore
+    document.body.classList.remove("top-actions-hidden"); // must not
+    ay = window.scrollY; at = Date.now(); up = 0; }; // re-hide
   const hide = () => {
     if (mq.matches && !bar.contains(document.activeElement)) {
       document.body.classList.add("top-actions-hidden");
