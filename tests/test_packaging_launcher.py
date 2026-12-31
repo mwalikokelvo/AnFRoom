@@ -204,3 +204,42 @@ class VerifyApkTest(unittest.TestCase):
                          ["kevoroom/static/index.html",
                           "kevoroom/static/app.js",
                           "kevoroom/static/update.js"])
+
+
+class MacPackagingTest(unittest.TestCase):
+    """macOS route stays real and honestly labelled (no Mac needed)."""
+
+    def test_release_workflow_builds_unsigned_arm64_dmg(self):
+        wf = (ROOT / ".github/workflows/release-build.yml").read_text()
+        for text in ("runs-on: macos-latest", "--windowed",
+                     "iconutil -c icns", "codesign --force --deep --sign -",
+                     "hdiutil create", "macos-arm64.dmg",
+                     "shasum -a 256", "--self-check",
+                     "Contents/MacOS/KevoRoom"):
+            self.assertIn(text, wf)
+        mac = wf.split("\n  macos:", 1)[1]
+        # No signing secrets are used; the word in a comment is fine,
+        # a secrets context reference is not.
+        self.assertNotIn("${{ secrets", mac)
+        self.assertIn("not notarized", mac)
+
+    def test_ci_runs_on_macos(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("macos-latest", ci)
+
+    def test_packaging_readme_gatekeeper_honesty(self):
+        doc = (ROOT / "packaging/README-PACKAGING.md").read_text()
+        for text in ("macos-arm64.dmg", "Apple Silicon",
+                     "no Developer ID", "notarization",
+                     "Open Anyway", "com.apple.quarantine",
+                     "Application Support/KevoRoom",
+                     "will not run on an Intel Mac"):
+            self.assertIn(text, doc)
+
+    def test_update_picker_offers_macos_dmg_not_ios(self):
+        # Picker moved app.js -> lazy update.js; mac gets the .dmg
+        # in-app, iOS (no build) gets no asset, never a wrong one.
+        upd = (ROOT / "kevoroom/static/update.js").read_text()
+        self.assertIn(r"if (/macintosh|mac os/.test(ua))", upd)
+        self.assertIn(r"find(/\.dmg$/i)", upd)
+        self.assertIn(r"if (/iphone|ipad|ipod/.test(ua)) return null", upd)

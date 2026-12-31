@@ -28,9 +28,11 @@ Every install starts empty.**
 ## Download the apps
 
 Real downloadable apps are attached to each GitHub release:
-Android APK (on-device room host), Windows portable exe/zip, and
-Linux tar.gz/AppImage. Install steps, signing honesty, offline
-truth, and SHA-256 verification: `packaging/README-PACKAGING.md`.
+Android APK (on-device room host), Windows portable exe/zip,
+Linux tar.gz/AppImage, and macOS arm64 .dmg (unsigned/ad-hoc,
+not notarized; Gatekeeper steps in the packaging README).
+Install steps, signing honesty, offline truth, and SHA-256
+verification: `packaging/README-PACKAGING.md`.
 Source below remains the developer path.
 
 ## Run
@@ -68,7 +70,7 @@ release exists (checked after owner sign-in and every 6 hours; the
 server caches a successful GitHub lookup for 6 hours and a failed
 one for 15 minutes, so clients never hammer it). Later (or Esc)
 snoozes 24 hours, Skip hides that version only. Update now opens the
-download for this device's platform (Android/Windows/Linux), the
+download for this device's platform (Android/Windows/Linux/macOS), the
 release page when none matches, or the pinned source zip when a
 release has no asset -- nothing installs, replaces, or restarts
 itself. To update: install the packaged app over the existing one,

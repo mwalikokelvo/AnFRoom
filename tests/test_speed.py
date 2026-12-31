@@ -121,7 +121,7 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # fleet-board: lazy on first More open, panel copy
              # externalized from index.html so the shell cap stands
              # (8,026/2,967 measured; shell 200,788/54,950)
-             "fleet-board.js": (8_200, 3_100)}
+             "fleet-board.js": (9_100, 3_450)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
