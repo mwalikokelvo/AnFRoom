@@ -142,15 +142,54 @@ def _checksums_url(assets):
     return None
 
 
-def _source_asset(tag, latest):
+def _payload_slug(payload):
+    """Which repo slug this release actually lives under (dual-slug
+    window): read it from the release/asset URLs, pinned to the two
+    known slugs; anything else falls back to the current slug."""
+    urls = [payload.get("html_url")]
+    assets = payload.get("assets")
+    if isinstance(assets, list):
+        urls += [a.get("browser_download_url") for a in assets
+                 if isinstance(a, dict)]
+    for url in urls:
+        if isinstance(url, str):
+            m = re.match(r"https://github\.com/mwalikokelvo/"
+                         r"(AnFRoom|KevoRoom)/", url)
+            if m:
+                return m.group(1)
+    return _REPO_SLUGS[0]
+
+
+def _source_asset(tag, latest, slug=None):
     """Pinned source-zip fallback: releases may carry no asset, and
-    the owner still needs a real download, not just a web page."""
+    the owner still needs a real download, not just a web page. The
+    archive URL uses the slug the release lives under, so it works
+    before the repo rename as well as after."""
     if not re.fullmatch(r"[0-9A-Za-z._+-]{1,64}", tag or ""):
         return None
+    if slug not in _REPO_SLUGS:
+        slug = _REPO_SLUGS[0]
     return {"name": "AnFRoom-" + latest + "-source.zip", "size": None,
             "sha256": None,
-            "url": "https://github.com/mwalikokelvo/AnFRoom/archive/"
-                   "refs/tags/" + tag + ".zip"}
+            "url": "https://github.com/mwalikokelvo/" + slug +
+                   "/archive/refs/tags/" + tag + ".zip"}
+
+
+def _asset_or_source(payload, tag, latest):
+    assets = _pick_assets(payload.get("assets"))
+    if len(assets) == 1:
+        return assets[0]
+    if assets:
+        return None
+    return _source_asset(tag, latest, _payload_slug(payload))
+
+
+def _assets_or_source(payload, tag, latest):
+    assets = _pick_assets(payload.get("assets"))
+    if assets:
+        return assets
+    source = _source_asset(tag, latest, _payload_slug(payload))
+    return [source] if source else []
 
 
 def release_info(payload, current=CURRENT_VERSION):
@@ -178,12 +217,8 @@ def release_info(payload, current=CURRENT_VERSION):
         # out of the app to fetch an update (Dec 28 rule).
         # asset only when unambiguous; assets lets the client choose
         # its platform. No asset at all -> pinned source zip.
-        "asset": (lambda a: a[0] if len(a) == 1 else
-                  (None if a else _source_asset(tag.strip(), latest)))(
-                      _pick_assets(payload.get("assets"))),
-        "assets": _pick_assets(payload.get("assets")) or
-            ([_source_asset(tag.strip(), latest)]
-             if _source_asset(tag.strip(), latest) else []),
+        "asset": _asset_or_source(payload, tag.strip(), latest),
+        "assets": _assets_or_source(payload, tag.strip(), latest),
         "checksums_url": _checksums_url(payload.get("assets")),
         # No licence file is published in the repo; say so plainly
         # instead of inventing one. Free and ad-free, nothing locked.
@@ -224,10 +259,10 @@ def _fetch_latest_tag():
         except urllib.error.HTTPError as e:
             loc = e.headers.get("Location", "") if e.headers else ""
             m = re.fullmatch(
-                r"https://github\.com/mwalikokelvo/(?:AnFRoom|KevoRoom)"
+                r"https://github\.com/mwalikokelvo/(AnFRoom|KevoRoom)"
                 r"/releases/tag/([0-9A-Za-z._+-]{1,64})", loc)
             if m:
-                return m.group(1)
+                return m.group(2), m.group(1)
         except Exception:
             continue
     return None
@@ -293,10 +328,17 @@ class UpdateChecker:
                     break  # 404 = slug not (yet) renamed; try next
             if status != 200:
                 if status in (403, 429):
-                    tag = self.tag_fetcher()
+                    found = self.tag_fetcher()
+                    tag, slug = (found if isinstance(found, tuple)
+                                 else (found, _REPO_SLUGS[0]))
+                    if slug not in _REPO_SLUGS:
+                        slug = _REPO_SLUGS[0]
                     if tag and parse_semver(tag) is not None:
                         info = release_info(
                             {"tag_name": tag, "draft": False,
+                             "html_url": "https://github.com/"
+                             "mwalikokelvo/" + slug +
+                             "/releases/tag/" + tag,
                              "assets": []}, self.current)
                         if info.get("available"):
                             # Assets unknown without the API: never

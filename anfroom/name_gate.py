@@ -505,12 +505,14 @@ FREE_MOVES = (
     {"move": "test GitHub org alwaysnforever (404 on 2026-12-17)",
      "cost": "free", "decision": "the user's call; no auto-create, and "
      "404 is not guaranteed claimable"},
-    {"move": "GitHub anfbooks / anfspanish / anfroom also 404",
+    {"move": "GitHub anfbooks / anfspanish 404 on 2026-12-17; "
+             "room app current-name handle UNVERIFIED",
      "cost": "free", "decision": "the user's call; one house org beats "
      "grabbing names, squatting is refused"},
-    {"move": "domains with no RDAP record (anfspanish.*, "
-             "alwaysnforever.app/.dev, anfbooks.app/.dev, "
-             "anfroom.app/.dev, getanf.*)",
+    {"move": "domains with no RDAP record on 2026-12-17 "
+             "(anfspanish.*, alwaysnforever.app/.dev, "
+             "anfbooks.app/.dev); room current-name domains "
+             "UNVERIFIED",
      "cost": "money", "decision": "informational under no-spending; a "
      "404 is not confirmed purchasable and gives no hold"},
     {"move": "ask the user whether anfbooks.com (2026-11-23, Spaceship) "

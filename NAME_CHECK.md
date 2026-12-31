@@ -27,8 +27,9 @@ in a panic — and why any public surface changes the question.
   stores, no spending, monetization parked until a business plan and a
   platform of our own. One open question is flagged, not assumed:
   whether `anfbooks.com` is the user's.
-- Examples: AnF private = recorded with the lock-brand collision named;
-  AnFRoom public repo = warning the user must explicitly acknowledge;
+- Examples: a private name with a recorded collision stays private;
+  AnFRoom (adopted Dec 31, 2026, check not yet run) public repo =
+  warning the user must explicitly acknowledge;
   AnFSpanish (cleanest) in a store = still refused without counsel.
 
 ## What was actually checked (Dec 17, 2026)
@@ -52,12 +53,11 @@ Reading the evidence honestly: a 404 is "no record found" — not
 claimable, purchasable, unreserved or unpremium. None found is not
 clear. Dormancy is not availability. Discontinuation is not abandonment.
 
-## The six names
+## The names (Dec 17, 2026 set, scrubbed Dec 31, 2026)
 
 | Name | Found | Private | If ever public/commercial |
 |---|---|---|---|
-| AnF | Exact app in **both** stores (UniKey/Kwikset Touch-to-Open lock, since 2013). Spectrum Brands **ANF Reg 4604831**, class 9 mobile app software, + 4604832, ANF CONVERT; owner policed a similar class 9 mark in 2021. Lock discontinued, app support ended Nov 14, 2025 — **not abandonment**; renewal/UniKey continuation UNVERIFIED. `anf.com/.app/.dev` taken, GitHub `anf` taken, `anf.in` AI builder (India, secondary) | Low practical | **Highest risk.** No public launch without counsel; rename is likely the cheap path |
-| AnFRoom | No exact store/trademark/handle hits. `anfroom.app/.dev` no RDAP record, `.com` **UNVERIFIED** (connection closed), GitHub 404. Contains ANF whole; "Room" is arguably descriptive and home/room/access sits close to a lock brand | Low practical | **High-medium.** Clearance essential |
+| AnFRoom | Adopted Dec 31, 2026; **no name check run for this name yet** — store/trademark/domain/handle status UNVERIFIED until a fresh checklist is recorded. Contains ANF whole; "Room" is arguably descriptive | Low practical (private) | **UNVERIFIED.** Fresh checklist + clearance essential |
 | AnF | **ANF Atlanta News First** / ANF First Alert Weather apps; Abercrombie & Fitch, **NYSE: ANF**, opposed an ANF filing in 2024 (TTAB 91289182). Crowded initials; class 9 ANF Reg 3302460 dead 2018; no standalone Abercrombie ANF registration confirmed (UNVERIFIED, not proof). GitHub `anf` taken. Case styling dies in speech: AnF is ANF | Low practical | **Medium.** Avoid apparel/merch/retail cues and A&F styling entirely |
 | AnFBooks | None exact in stores/trademark (weak near: Anybooks), GitHub 404, `.app/.dev` no record. **But `anfbooks.com` was registered Nov 23, 2026 at Spaceship, Inc., registrant unknown** — flagged question for the user; RDAP says nothing about intent | Low practical | **Medium-low.** Books is descriptive; root ANF remains |
 | AnFSpanish | Cleanest of the set: none found in stores/trademark/web, `.com/.app/.dev` no RDAP record, GitHub 404 | Low practical | **Medium-low.** Spanish is descriptive; root ANF remains; clearance still needed |
@@ -103,8 +103,8 @@ distribution/branding even when free. That is the gate's middle level.
    fresh "none found" beside an exact collision masks nothing: exact
    and unknown checks are read from the whole record.
 5. **Refusals in code** — squatting, impersonation, trademark-evading
-   misspellings (`Keevo`, `Kev0`, `AnFo`, `Kavo` all refused;
-   edit-distance + leet + doubled letters), purchase/signup/reservation/
+   misspellings of a checked name (edit-distance + leet + doubled
+   letters all refused), purchase/signup/reservation/
    auto-org-creation/trademark-filing automation, and the ® symbol
    (nothing here is registered to the user; ™ is itself a legal claim —
    counsel's call).
@@ -113,8 +113,9 @@ distribution/branding even when free. That is the gate's middle level.
 
 - GitHub `alwaysnforever` returned 404 — the org candidate matching the
   existing spelling, free to test, not guaranteed claimable, **no
-  auto-create**. `anfbooks`/`anfspanish`/`anfroom` also 404; one house
-  org beats grabbing names.
+  auto-create**. `anfbooks`/`anfspanish` also 404 on Dec 17, 2026;
+  the room app's current name was adopted Dec 31, 2026 and its handle
+  status is UNVERIFIED; one house org beats grabbing names.
 - Domains with no RDAP record cost money, so they stay informational
   under no-spending; a 404 gives no hold and confirms no price.
 - Ask the user whether `anfbooks.com` (Nov 23, 2026, Spaceship) is
@@ -126,10 +127,11 @@ distribution/branding even when free. That is the gate's middle level.
 
 ## UNVERIFIED
 
-USPTO interactive search and TSDR live status/renewals/assignments
-(especially ANF 4604831/4604832 and the ASSA ABLOY/UniKey chain),
+USPTO interactive search and TSDR live status/renewals/assignments,
 WIPO/international everything, state registers, phonetic/logo search,
-`.io`/`.org`, `anfroom.com`, `anf.*`, every exact social handle, Play
+`.io`/`.org`, every domain/handle/store/trademark status for the
+room app's current name (adopted Dec 31, 2026; no check run yet),
+`anf.*`, every exact social handle, Play
 beyond the search index, Apple beyond US top-25, the `anfbooks.com`
 registrant, and whether any 404 name is actually claimable or
 purchasable. Device/UI: this is a shared-core gate, not wired into a

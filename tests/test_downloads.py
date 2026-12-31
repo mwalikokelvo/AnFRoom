@@ -502,3 +502,20 @@ class DualSlugAllowlistTest(unittest.TestCase):
         joined = " ".join(ALLOWED_PREFIXES)
         self.assertIn("/AnFRoom/releases/download/", joined)
         self.assertIn("/KevoRoom/releases/download/", joined)
+
+
+class DualSlugDownloadTest(unittest.TestCase):
+    """Pre-rename releases carry the former slug in asset AND
+    checksums URLs; Download now must accept both, not only the
+    current slug (review fix, Dec 31, 2026)."""
+
+    def test_former_slug_asset_and_checksums_download(self):
+        base = ("https://github.com/mwalikokelvo/KevoRoom"
+                "/releases/download/v0.3.0/")
+        asset = {"name": "AnFRoom-0.3.0-android.apk",
+                 "url": base + "AnFRoom-0.3.0-android.apk",
+                 "size": len(DATA), "sha256": None}
+        mgr = DownloadManager(tempfile.mkdtemp(),
+                              opener=opener_for())
+        mgr.start(asset, checksums_url=base + "SHA256SUMS.txt")
+        self.assertTrue(wait_status(mgr, {"done"})["verified"])

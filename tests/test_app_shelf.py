@@ -123,3 +123,38 @@ class ShelfTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DualSlugShelfTest(unittest.TestCase):
+    """Shelf resolve must accept the former repo slug pre-rename,
+    in both the live and cached paths (review fix, Dec 31, 2026)."""
+
+    def _former_release(self):
+        rel = json.loads(json.dumps(RELEASE))
+        rel["html_url"] = ("https://github.com/mwalikokelvo/"
+                           "KevoRoom/releases/tag/v0.2.0")
+        for a in rel["assets"]:
+            a["browser_download_url"] = a[
+                "browser_download_url"].replace(
+                    "/AnFRoom/", "/KevoRoom/")
+        return rel
+
+    def test_resolve_former_slug_live_and_cached(self):
+        rel = self._former_release()
+        asset, url = app_shelf.resolve_asset(
+            "anfroom", "AnFRoom-0.2.0-android.apk",
+            opener=opener_for(rel))
+        self.assertIn("/KevoRoom/releases/download/", url)
+        entry = app_shelf.parse_release(app_shelf.APPS[3], rel)
+        self.assertEqual(entry["repo_slug"], "KevoRoom")
+        saved = app_shelf._CACHE.get("anfroom")
+        app_shelf._CACHE["anfroom"] = (0, dict(entry, fetch_error=""))
+        try:
+            asset, url = app_shelf.resolve_asset(
+                "anfroom", "AnFRoom-0.2.0-android.apk")
+            self.assertIn("/KevoRoom/releases/download/", url)
+        finally:
+            if saved is None:
+                app_shelf._CACHE.pop("anfroom", None)
+            else:
+                app_shelf._CACHE["anfroom"] = saved

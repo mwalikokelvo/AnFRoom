@@ -498,8 +498,16 @@ def main(argv=None):
                              "(JSON name -> public key) in the environment")
         seen_path = os.environ.get("ANFROOM_RELAY_SEEN_FILE",
                                    ".anfroom-relay-seen.json")
+        # Legacy replay-cache file dual-read (migration exception):
+        # an existing cache keeps replay protection across the
+        # rename; writes go to the current name.
+        legacy_seen = ".kevoroom-relay-seen.json"
+        read_path = seen_path
+        if not os.path.exists(read_path) and \
+                os.path.exists(legacy_seen):
+            read_path = legacy_seen
         try:
-            with open(seen_path, encoding="utf-8") as fh:
+            with open(read_path, encoding="utf-8") as fh:
                 seen = {k: True for k in json.load(fh)}
         except (OSError, ValueError):
             seen = {}

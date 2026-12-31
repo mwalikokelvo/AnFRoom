@@ -263,6 +263,32 @@ class DualSlugTest(unittest.TestCase):
         out = self.checker(fetch, {"KEVOROOM_UPDATE_CHECK": "off"})
         self.assertEqual(out.check(now=1)["status"], "disabled")
 
+    def test_source_zip_uses_slug_release_lives_under(self):
+        # No assets, release still under the former slug (pre-rename):
+        # the pinned source zip must point there, not at a slug that
+        # does not exist yet. Hostile html_url falls back pinned.
+        former = payload("v0.2.0", assets=[], html_url=
+            "https://github.com/mwalikokelvo/KevoRoom"
+            "/releases/tag/v0.2.0")
+        info = release_info(former, "0.1.1")
+        self.assertTrue(info["asset"]["url"].startswith(
+            "https://github.com/mwalikokelvo/KevoRoom/archive/"))
+        hostile = payload("v0.2.0", assets=[], html_url=
+            "https://evil.example/KevoRoom/releases/tag/v0.2.0")
+        info = release_info(hostile, "0.1.1")
+        self.assertTrue(info["asset"]["url"].startswith(
+            "https://github.com/mwalikokelvo/AnFRoom/archive/"))
+
+    def test_rate_limit_source_zip_uses_redirect_slug(self):
+        checker = UpdateChecker(
+            fetcher=lambda u, h: (429, b""), environ={},
+            current="0.1.0",
+            tag_fetcher=lambda: ("v0.2.0", "KevoRoom"))
+        out = checker.check(now=1)
+        self.assertTrue(out["rate_limited"])
+        self.assertTrue(out["asset"]["url"].startswith(
+            "https://github.com/mwalikokelvo/KevoRoom/archive/"))
+
 
 class PromptRuleTest(unittest.TestCase):
     def test_skip_and_snooze(self):

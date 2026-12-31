@@ -101,6 +101,24 @@ def update_verdict(installed, latest_tag):
             "label": f"Up to date ({installed})."}
 
 
+def _release_slug(app, release):
+    """Slug this release actually lives under (dual-slug window for
+    the renamed room repo): read from its own URLs, pinned to the
+    app's repo or its named fallback; else the app's repo."""
+    allowed = (app["repo"], _REPO_FALLBACK.get(app["repo"]))
+    urls = [release.get("html_url")]
+    urls += [a.get("browser_download_url")
+             for a in release.get("assets") or []
+             if isinstance(a, dict)]
+    for url in urls:
+        if isinstance(url, str):
+            m = re.match(r"https://github\.com/" + OWNER +
+                         r"/([^/]+)/", url)
+            if m and m.group(1) in allowed:
+                return m.group(1)
+    return app["repo"]
+
+
 def parse_release(app, release):
     """Shelf entry from a GitHub release object (pure, testable)."""
     assets = []
@@ -124,6 +142,7 @@ def parse_release(app, release):
     assets.sort(key=lambda x: (_PLATFORMS.index(x["platform"]), x["name"]))
     return {
         "id": app["id"], "name": app["name"], "blurb": app["blurb"],
+        "repo_slug": _release_slug(app, release),
         "varieties": app["varieties"],
         "version": release.get("tag_name") or "",
         "prerelease": bool(release.get("prerelease")),
@@ -248,11 +267,14 @@ def resolve_asset(app_id, asset_name, opener=None):
         raise ValueError("bad asset name")
     hit = _CACHE.get(app_id)
     if hit and opener is None and not hit[1].get("fetch_error"):
+        slug = hit[1].get("repo_slug")
+        if slug not in (app["repo"], _REPO_FALLBACK.get(app["repo"])):
+            slug = app["repo"]
         for a in hit[1].get("assets") or []:
             if a["name"] == asset_name:
                 return ({"name": asset_name, "size": a["size"],
                          "sha256": a["sha256"]},
-                        f"https://github.com/{OWNER}/{app['repo']}"
+                        f"https://github.com/{OWNER}/{slug}"
                         f"/releases/download/{hit[1]['version']}"
                         f"/{asset_name}")
         raise ValueError("asset not in latest release")
@@ -260,8 +282,12 @@ def resolve_asset(app_id, asset_name, opener=None):
     for a in release.get("assets") or []:
         if a.get("name") == asset_name and classify_asset(asset_name):
             url = a.get("browser_download_url") or ""
-            if not url.startswith(
-                    f"https://github.com/{OWNER}/{app['repo']}/releases/"):
+            prefixes = tuple(
+                f"https://github.com/{OWNER}/{slug}/releases/"
+                for slug in (app["repo"],
+                             _REPO_FALLBACK.get(app["repo"]))
+                if slug)
+            if not url.startswith(prefixes):
                 raise ValueError("asset URL outside our releases")
             digest = a.get("digest") or ""
             sha = digest.split(":", 1)[1] if digest.startswith("sha256:") else ""

@@ -26,6 +26,11 @@ ALLOWED_PREFIXES = (
     "https://github.com/mwalikokelvo/KevoRoom/releases/download/",
     "https://github.com/mwalikokelvo/KevoRoom/archive/refs/tags/",
 )
+# Checksums live beside the assets: either slug's release-download
+# prefix, never an archive prefix and never only the current slug
+# (pre-rename releases carry the former slug in every asset URL).
+_CHECKSUM_PREFIXES = tuple(
+    p for p in ALLOWED_PREFIXES if "/releases/download/" in p)
 _REDIRECT_HOSTS = ("github.com", "objects.githubusercontent.com",
                    "release-assets.githubusercontent.com",
                    "codeload.github.com")
@@ -159,7 +164,7 @@ class DownloadManager:
         if sha and not _SHA.match(sha):
             raise ValueError("bad published checksum")
         if checksums_url and not str(checksums_url).startswith(
-                ALLOWED_PREFIXES[0]):
+                _CHECKSUM_PREFIXES):
             raise ValueError("checksum URL is not pinned to this repo")
         with self._lock:
             if self.state.get("status") == "downloading":
