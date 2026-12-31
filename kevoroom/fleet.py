@@ -39,6 +39,12 @@ KNOWN_KINDS = APPLE_KINDS | {
 ROLES = {"controller", "worker"}
 ROUTING_MODES = {"prefer", "normal", "manual"}
 ACCESS_LEVELS = {"full", "read-only"}
+# Per-machine auto-routing weight (owner-declared): prefer wins ties,
+# less-often only takes overflow, manual-only is never auto-picked
+# (an explicit manual pin still honours it). Preferences, not quotas.
+BALANCE_LEVELS = {"prefer", "normal", "less-often", "manual-only"}
+_BALANCE_LOAD_PENALTY = {"prefer": -1, "normal": 0, "less-often": 2,
+                         "manual-only": 0}
 # A hand-typed last-seen is trusted for 15 minutes, labelled stale to
 # one hour, then offline. It is never a live heartbeat.
 MANUAL_ONLINE_SECONDS = 900
@@ -117,10 +123,13 @@ class Machine:
     address: str = ""                    # registry private-address label
     projects: frozenset = frozenset()    # project checkouts declared here
     health_note: str = ""                # why routing treats it as away
+    balance: str = "normal"              # prefer|normal|less-often|manual-only
+    often_offline: bool = False          # lid-closes machine: last resort
+    watts: float | None = None           # declared draw; None = unknown
 
     def __post_init__(self):
         _require_id(self.id, "machine")
-        for name in ("apple_silicon", "always_on", "awake"):
+        for name in ("apple_silicon", "always_on", "awake", "often_offline"):
             _require_bool(getattr(self, name), name)
         if not isinstance(self.address, str):
             raise ValueError("address must be a string")
@@ -157,6 +166,14 @@ class Machine:
             raise ValueError("load must be an integer")
         if self.load < 0:
             raise ValueError("load cannot be negative")
+        if not isinstance(self.balance, str) or \
+                self.balance not in BALANCE_LEVELS:
+            raise ValueError(f"unknown balance: {self.balance!r}")
+        if self.watts is not None:
+            watts = _require_time(self.watts, "watts")
+            if watts > 10000:
+                raise ValueError("watts must be at most 10000")
+            object.__setattr__(self, "watts", watts)
 
     @property
     def eligible(self) -> bool:
@@ -263,6 +280,21 @@ def route(job: Job, machines: list[Machine]) -> Decision:
                 f"manual pin {pin} cannot run this thread: "
                 f"{rejected[pin]} — job queued, no fallback in manual mode"])
         candidates = [m for m in candidates if m.id == pin]
+    if job.routing_mode != "manual":
+        auto = [m for m in candidates if m.balance != "manual-only"]
+        for m in candidates:
+            if m.balance == "manual-only":
+                rejected[m.id] = ("manual-only balance: auto routing "
+                                  "skips it (pin it manually)")
+        candidates = auto
+        steady = [m for m in candidates if not m.often_offline]
+        if steady:
+            for m in candidates:
+                if m.often_offline:
+                    rejected[m.id] = ("often offline: auto routing uses "
+                                      "it only when nothing steadier "
+                                      "can run the thread")
+            candidates = steady
     if not candidates:
         return _decision(job, None, rejected=rejected, reasons=[
             f"no awake machine can run {job.kind} — job queued"])
@@ -280,7 +312,7 @@ def route(job: Job, machines: list[Machine]) -> Decision:
                   and m.id == job.preferred_machine) else 1,
             0 if m.role == "worker" else 1,
             0 if (m.always_on or not job.prefer_always_on) else 1,
-            m.load,
+            m.load + _BALANCE_LOAD_PENALTY[m.balance],
             m.id,
         )
 
@@ -303,6 +335,10 @@ def route(job: Job, machines: list[Machine]) -> Decision:
         reasons.append("worker preferred over controller — work survives the lid closing")
     if winner.always_on:
         reasons.append("always-on machine")
+    if winner.balance != "normal":
+        reasons.append(f"balance weight: {winner.balance}")
+    if winner.often_offline:
+        reasons.append("often offline, but nothing steadier could run it")
     approval = False
     if job.access == "full":
         approval = True
@@ -365,7 +401,24 @@ def fleet_summary(machines: list[Machine]) -> dict:
         "always_on": sum(1 for m in machines if m.always_on),
         "awake": sum(1 for m in machines if m.awake),
         "asleep": [m.id for m in machines if not m.awake],
+        "power": _power_estimate(machines),
     }
+
+
+def _power_estimate(machines):
+    """Always-on draw from owner-declared watts only. Unknown stays
+    unknown: the kWh figure covers declared machines only and is
+    labelled partial when any always-on machine declares no watts."""
+    declared = [m for m in machines if m.always_on and m.watts is not None]
+    unknown = [m.id for m in machines
+               if m.always_on and m.watts is None]
+    watts = sum(m.watts for m in declared)
+    return {"declared_watts": watts, "unknown_always_on": unknown,
+            "est_kwh_month": round(watts * 730 / 1000, 2) if declared
+            else None,
+            "partial": bool(unknown),
+            "note": "estimate from declared watts x 730h; "
+                    "no watts declared = unknown, never invented"}
 
 
 def render_board(machines: list[Machine], decisions: list[Decision],
@@ -379,6 +432,12 @@ def render_board(machines: list[Machine], decisions: list[Decision],
         state = "24/7 · running" if (m.always_on and m.awake) else (
             "awake" if m.awake else "asleep · 0 jobs")
         caps = ", ".join(sorted(m.capabilities)) or "—"
+        if m.balance != "normal":
+            caps += f" · balance {m.balance}"
+        if m.often_offline:
+            caps += " · often offline"
+        if m.watts is not None:
+            caps += f" · {m.watts:g} W declared"
         if m.projects:
             caps += " · projects: " + ", ".join(sorted(m.projects))
         seen = (health or {}).get(m.id)
@@ -412,7 +471,7 @@ table{{width:100%;border-collapse:collapse;table-layout:fixed}} td,th{{padding:1
 span{{opacity:.7;font-size:.85em}} .asleep{{opacity:.45}} li{{margin:10px 0}}
 .rule{{margin-top:18px;padding:12px;border:1px solid rgba(212,175,55,.5);border-radius:12px}}
 </style></head><body><div class="card">
-<h1>Fleet board</h1><div class="sub">{s['total']} machines · {s['real']} real · {s['virtual']} virtual · {s['always_on']} always-on · {s['awake']} awake</div>
+<h1>Fleet board</h1><div class="sub">{s['total']} machines · {s['real']} real · {s['virtual']} virtual · {s['always_on']} always-on · {s['awake']} awake{' · est. ' + str(s['power']['est_kwh_month']) + ' kWh/month always-on (declared watts' + (', partial' if s['power']['partial'] else '') + ')' if s['power']['est_kwh_month'] is not None else ''}</div>
 <table><tr><th>Machine</th><th>State</th><th>Can run</th><th>Load</th></tr>{''.join(rows)}</table>
 <h2>Placements</h2><ul>{''.join(placed) or '<li>No jobs.</li>'}</ul>
 <div class="rule">Access: controller → workers full · worker → controller read-only, approval per read · worker → worker none. Sleeping or stale-manual machines get zero jobs. Full access waits for approval; last-seen shown here is manual entry, not a live heartbeat.</div>
@@ -629,7 +688,10 @@ class NodeRegistry:
                 awake=rec.get("awake", True),
                 capabilities=frozenset(rec.get("capabilities") or ()),
                 load=rec.get("load", 0), address=rec.get("address", ""),
-                projects=frozenset(rec.get("projects") or ()))
+                projects=frozenset(rec.get("projects") or ()),
+                balance=rec.get("balance", "normal"),
+                often_offline=rec.get("often_offline", False),
+                watts=rec.get("watts"))
             reg.register(machine, now=last_seen)
         return reg
 
@@ -662,7 +724,8 @@ class NodeRegistry:
 
 _MACHINE_KEYS = {"id", "role", "kind", "os", "arch", "apple_silicon",
                  "always_on", "awake", "capabilities", "load", "address",
-                 "projects", "last_seen"}
+                 "projects", "last_seen", "balance", "often_offline",
+                 "watts"}
 _JOB_KEYS = {"id", "kind", "needs_controller_data", "prefer_always_on",
              "project", "routing_mode", "preferred_machine",
              "pinned_machine", "access"}
@@ -718,7 +781,10 @@ def _parse_fleet_args(args):
             awake=rec.get("awake", True),
             capabilities=frozenset(caps), load=rec.get("load", 0),
             address=rec.get("address", ""),
-            projects=frozenset(projects)))
+            projects=frozenset(projects),
+            balance=rec.get("balance", "normal"),
+            often_offline=rec.get("often_offline", False),
+            watts=rec.get("watts")))
         if rec.get("last_seen") is not None:
             if now is None:
                 raise ValueError(
