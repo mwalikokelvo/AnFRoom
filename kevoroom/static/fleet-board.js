@@ -45,8 +45,8 @@
     "Registry (JSON, saved on this device only). Per machine: role, "
     + "always_on, capabilities (ci / linux-vm / windows-vm / ios-build / "
     + "macos-vm / agent-thread), projects it has checked out, and "
-    + "last_seen_minutes_ago typed by hand — manual entry, not a live "
-    + "heartbeat. Over 15 minutes old counts stale and gets zero jobs.",
+    + "last_seen_minutes_ago typed by hand — manual entry — not a live heartbeat. "
+    + "Over 15 minutes old counts stale and gets zero jobs.",
     "meta");
   const registry = el("textarea");
   registry.id = "fleet-registry"; registry.rows = 12;
