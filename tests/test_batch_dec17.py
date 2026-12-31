@@ -83,12 +83,12 @@ class Glossary(unittest.TestCase):
         r = gl.measured_layout()
         self.assertFalse(r["passed"])
         self.assertEqual(len(r["unverified"]), 4)
-        r = gl.measured_layout([{"name": "play", "w": 44, "h": 44},
-                                {"name": "x", "w": 20, "h": 44}], cls=0.05,
+        r = gl.measured_layout([{"name": "play", "w": 48, "h": 48},
+                                {"name": "x", "w": 20, "h": 48}], cls=0.05,
                                tabular_counters=True,
                                sidebar={"label_icon_gap_px": 8,
                                         "claimed_gap_px": 0})
-        self.assertFalse(r["checks"]["hit_area_44"]["ok"])
+        self.assertFalse(r["checks"]["hit_area_48"]["ok"])
         self.assertFalse(r["checks"]["sidebar"]["ok"])  # 0px claim, 8px fact
 
     def test_karaoke_never_fakes(self):

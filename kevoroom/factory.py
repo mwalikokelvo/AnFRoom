@@ -18,6 +18,23 @@ Rules enforced in code, not claimed in prose:
   needs-human card and a linked owner decision. No silent loop.
 - Escalation surfaces (signing, release, spending, public,
   access) go to the owner even when every lens passes.
+- Take-it-far loop (user, Dec 28 2026): findings are severity-
+  ranked weakest-first with evidence; a severe finding (sev>=4)
+  blocks the next submit until factory_fix records fix+proof at
+  the new head, and blocks passed (owner included) until a fresh
+  review round re-judges. PASS carrying a severe finding is
+  refused. No passed without review; self-review refused above.
+- Correction -> check (user, Dec 29 2026): a correction claimed
+  fixed at submit/verdict must name the lint/type/test that now
+  catches it -- prose is not a check, refused. Passed (final
+  PASS verdict, owner approve of a complete round) requires a
+  proof pack {checks_run, skipped, unverified, artifacts} with
+  checks_run and artifacts non-empty, supplied at submit,
+  verdict, or decide and carried on the job/export receipt.
+  Ban list + checker + CI live in tools/c2c_bans.json,
+  tools/correction_to_check.py, .github/CODEOWNERS (PR #216);
+  changing them needs independent review, never the same PR
+  that trips them.
 - The factory never merges and never approves the merge Gate.
   Passed only means the task may face the existing verify and
   Gate: green CI, independent review, owner. No bypass -- an
@@ -32,7 +49,12 @@ human seat or the owner. Live partners UNVERIFIED.
 """
 import json, re
 
-from .core import _now, _scan
+from .core import _now
+
+
+def _scan_factory(*texts):
+    from .key_shield import factory_guard
+    return factory_guard(*texts)
 
 LENSES = ("code", "security", "ux", "ui")
 SECURITY_SURFACES = {"auth", "data", "network", "secrets", "release",
@@ -43,6 +65,7 @@ SURFACES = SECURITY_SURFACES | {"ui", "docs", "parser", "core",
                                 "storage", "automation", "audio",
                                 "device", "other"}
 MAX_REWORKS = 2
+SEVERE_THRESHOLD = 4  # take-it-far: sev>=4 blocks iterate/passed
 _SHA = re.compile(r"^[0-9a-f]{7,64}$")
 
 SCHEMA = """
@@ -52,6 +75,9 @@ CREATE TABLE IF NOT EXISTS factory_jobs(task_id TEXT PRIMARY KEY,
  reworks INTEGER DEFAULT 0, state TEXT, head_sha TEXT,
  checks TEXT, card TEXT, decision_id TEXT,
  created INTEGER, updated INTEGER);
+CREATE TABLE IF NOT EXISTS factory_fixes(task_id TEXT,
+ finding_id TEXT, summary TEXT, proof TEXT, head_sha TEXT,
+ created INTEGER, PRIMARY KEY(task_id, finding_id));
 CREATE TABLE IF NOT EXISTS factory_verdicts(task_id TEXT,
  round INTEGER, lens TEXT, reviewer_id TEXT, verdict TEXT,
  findings TEXT, criteria TEXT, evidence TEXT, head_sha TEXT,
@@ -64,7 +90,8 @@ def _ensure(room):
     # Additive council migrations (COUNCIL.md); old rows keep every
     # value and read unknown identity / private.
     for table, cols in (("factory_jobs", ("builder_identity",
-                                          "sensitivity", "pr_ref")),
+                                          "sensitivity", "pr_ref",
+                                          "proof_pack")),
                         ("factory_verdicts", ("reviewer_identity",))):
         have = {r[1] for r in room.db.execute(
             f"PRAGMA table_info({table})")}
@@ -104,7 +131,7 @@ def _strings(value, what, lo, hi, limit=300):
         raise ValueError(f"{what}: {lo}-{hi} items")
     if len(set(out)) != len(out):
         raise ValueError(f"{what}: duplicates refused")
-    _scan(json.dumps(out))
+    _scan_factory(json.dumps(out))
     return out
 
 
@@ -134,6 +161,194 @@ def _verdicts(room, task_id, round_no=None):
     return out
 
 
+def _corrections(value):
+    """Correction -> check: a correction claimed fixed must name
+    the lint/type/test that catches it now. Prose is refused."""
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple)) or len(value) > 20:
+        raise ValueError("corrections must be a list of at most 20")
+    out = []
+    for c in value:
+        if isinstance(c, str):
+            c = {"summary": c}
+        if not isinstance(c, dict) or set(c) - {
+                "summary", "title", "finding_id", "status",
+                "check", "test"}:
+            raise ValueError("correction is {summary, check} "
+                             "(status/finding_id optional)")
+        summary = str(c.get("summary") or c.get("title")
+                      or "").strip()
+        check = str(c.get("check") or c.get("test") or "").strip()
+        status = str(c.get("status") or "fixed").strip().lower()
+        if status not in ("fixed", "open"):
+            raise ValueError("correction status is fixed or open")
+        if status == "fixed" and not check:
+            raise ValueError(
+                "correction without linked check: prose is not a "
+                "check -- name the lint/type/test that catches "
+                "this now, or mark it open")
+        if not summary or len(summary) > 500 or len(check) > 500:
+            raise ValueError("correction summary 1-500 chars, "
+                             "check max 500")
+        _scan_factory(summary + " " + check)
+        entry = {"summary": summary, "status": status,
+                 "check": check or None}
+        if c.get("finding_id"):
+            entry["finding_id"] = str(c["finding_id"])[:100]
+        out.append(entry)
+    return out
+
+
+def _proof_pack(value):
+    """Proof pack, not only diff. None when absent; a supplied
+    pack with empty checks_run/artifacts is refused outright."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - {
+            "checks_run", "skipped", "unverified", "artifacts"}:
+        raise ValueError("proof_pack is {checks_run, skipped, "
+                         "unverified, artifacts}")
+    pack = {k: _strings(value.get(k), f"proof_pack.{k}", 0, 20,
+                         limit=500)
+            for k in ("checks_run", "skipped", "unverified",
+                      "artifacts")}
+    if not pack["checks_run"] or not pack["artifacts"]:
+        raise ValueError(
+            "proof pack required before passed: checks_run and "
+            "artifacts must be non-empty -- review reads proof, "
+            "not only diff")
+    return pack
+
+
+def _stored_pack(job):
+    raw = job.get("proof_pack")
+    return json.loads(raw) if raw else None
+
+
+def _require_pack(job, supplied):
+    pack = supplied or _stored_pack(job)
+    if not pack:
+        raise ValueError(
+            "proof pack required before passed: supply proof_pack "
+            "{checks_run, skipped, unverified, artifacts} at "
+            "submit, verdict, or decide -- the job stays open, "
+            "missing proof is never pass")
+    return pack
+
+
+def _save_pack(room, task_id, pack):
+    if pack:
+        room.db.execute(
+            "UPDATE factory_jobs SET proof_pack=? WHERE task_id=?",
+            (json.dumps(pack), task_id))
+        room.db.commit()
+
+
+def _normalize_findings(findings, round_no, lens):
+    """Take-it-far findings: weakest first, severity+evidence.
+    Plain strings stay accepted (legacy) at severity 3."""
+    if findings is None: findings=[]
+    if not isinstance(findings,(list,tuple)) or len(findings)>20:
+        raise ValueError("findings must be a list of at most 20")
+    out=[]
+    for i,f in enumerate(findings,1):
+        if isinstance(f,str):
+            # Legacy text has unknown severity: treat as severe,
+            # never as a free pass around fix+proof.
+            f={"severity":SEVERE_THRESHOLD,"title":f,
+               "evidence":"legacy finding, severity unlabelled"}
+        if not isinstance(f,dict) or set(f)-{"severity","title",
+                "evidence","status","check","test"}:
+            raise ValueError("finding is text or {severity,title,evidence}")
+        if "severity" not in f:
+            raise ValueError("finding severity is required (1-5)")
+        sev=f["severity"]
+        if not isinstance(f.get("title"),str) or not isinstance(
+                f.get("evidence",""),str):
+            raise ValueError("finding title/evidence must be text")
+        title=f["title"].strip(); ev=f.get("evidence","").strip()
+        if not isinstance(sev,int) or isinstance(sev,bool) or not 1<=sev<=5:
+            raise ValueError("finding severity is 1-5")
+        if not title or len(title)>500 or len(ev)>500:
+            raise ValueError("finding title 1-500 chars, evidence max 500")
+        if sev>=SEVERE_THRESHOLD and not ev:
+            raise ValueError("severe finding needs evidence")
+        status=str(f.get("status") or "open").strip().lower()
+        check=str(f.get("check") or f.get("test") or "").strip()
+        if status not in ("open","fixed"):
+            raise ValueError("finding status is open or fixed")
+        if status=="fixed" and not check:
+            raise ValueError(
+                "correction without linked check: prose is not a "
+                "check -- name the lint/type/test that catches "
+                "this now, or leave the finding open")
+        if len(check)>500:
+            raise ValueError("finding check max 500 chars")
+        _scan_factory(title+" "+ev+" "+check)
+        entry={"id":f"r{round_no}-{lens}-{i}","severity":sev,
+               "title":title,"evidence":ev}
+        if status=="fixed" or check:
+            entry.update(status=status, check=check or None)
+        out.append(entry)
+    if len({x["title"] for x in out})!=len(out):
+        raise ValueError("findings: duplicates refused")
+    return sorted(out,key=lambda x:-x["severity"])
+
+def _finding_dicts(verdict):
+    return [f if isinstance(f,dict) else
+            {"id":None,"severity":SEVERE_THRESHOLD,"title":f,
+             "evidence":"legacy finding, severity unlabelled"}
+            for f in verdict["findings"]]
+
+def _fixes(room, task_id):
+    _ensure(room)
+    return [dict(r) for r in room.db.execute(
+        "SELECT * FROM factory_fixes WHERE task_id=? ORDER BY created",
+        (task_id,))]
+
+def _severe(room, task_id):
+    out=[]
+    for v in _verdicts(room,task_id):
+        for f in _finding_dicts(v):
+            if f["severity"]>=SEVERE_THRESHOLD:
+                out.append({**f,"round":v["round"],"lens":v["lens"],
+                            "reviewer_id":v["reviewer_id"]})
+    return sorted(out,key=lambda x:-x["severity"])
+
+def _open_severe(room, task_id):
+    """Open until fix+proof at a head AND a later fresh PASS
+    round re-judges that exact head. Builder say-so never closes."""
+    fixes={x["finding_id"]:x for x in _fixes(room,task_id)}
+    verdicts=_verdicts(room,task_id)
+    out=[]
+    for f in _severe(room,task_id):
+        fix=fixes.get(f["id"])
+        closed=bool(fix) and any(
+            v["round"]>f["round"] and v["verdict"]=="PASS"
+            and v["reviewer_id"]!=f["reviewer_id"]
+            for v in verdicts)
+        if not closed:
+            out.append({**f,"fix_head":fix["head_sha"] if fix else None,
+                        "status":"fix_recorded_awaiting_fresh_review"
+                        if fix else "open"})
+    return out
+
+def _take_it_far(room, job):
+    severe=_severe(room,job["task_id"])
+    return {"threshold":SEVERE_THRESHOLD,"iterations":job["round"],
+            "reviews":len(_verdicts(room,job["task_id"])),
+            "severe_findings":severe,"fixes":_fixes(room,job["task_id"]),
+            "open_severe":_open_severe(room,job["task_id"]),
+            "rule":"draft -> fresh hostile review weakest-first -> "
+                   "fix+proof -> iterate; no passed without review, "
+                   "self-review refused, open severe blocks"}
+
+def _video_agent(room, task_id):
+    from .factory_video import video_summary
+    return video_summary(room, task_id)
+
+
 def _criteria_state(job, verdicts):
     """Unmet wins: one lens naming a criterion unmet beats any
     number calling it met. Never-confirmed is unmet too."""
@@ -145,6 +360,20 @@ def _criteria_state(job, verdicts):
     met -= unmet
     return ([c for c in criteria if c in met],
             [c for c in criteria if c not in met])
+
+
+def _self_improve_state(room):
+    from .self_improve import _enabled
+    on = _enabled(room)
+    return {"enabled": on, "default": "on",
+            "label": ("self-improvement ON by default; owner may "
+                      "pause in the panel" if on else
+                      "self-improvement PAUSED by the owner")}
+
+
+def _drift_summary(room, job):
+    from .drift_gates import summary
+    return summary(room, job["task_id"])
 
 
 def _summary(room, job):
@@ -190,11 +419,25 @@ def _summary(room, job):
         "round": job["round"], "reworks": job["reworks"],
         "max_reworks": MAX_REWORKS, "head_sha": job["head_sha"],
         "checks": json.loads(job["checks"]) if job["checks"] else None,
+        "proof_pack": _stored_pack(job),
+        "corrections": (json.loads(job["checks"]).get(
+            "corrections", []) if job["checks"] else []),
         "assumptions": json.loads(job["assumptions"]),
         "criteria": json.loads(job["criteria"]),
         "criteria_met": met, "criteria_unmet": unmet,
-        "findings": [{"lens": v["lens"], "finding": f}
-                     for v in current for f in v["findings"]],
+        "findings": sorted(
+            [{"lens": v["lens"], "finding": f["title"], "id": f["id"],
+              "severity": f["severity"], "evidence": f["evidence"],
+              # Correction->check receipt: a fixed finding keeps
+              # its status + linked check in every summary.
+              "status": f.get("status") or "open",
+              "check": f.get("check")}
+             for v in current for f in _finding_dicts(v)],
+            key=lambda x: -x["severity"]),
+        "take_it_far": _take_it_far(room, job),
+        "video_agent": _video_agent(room, job["task_id"]),
+        "self_improve": _self_improve_state(room),
+        "drift_gates": _drift_summary(room, job),
         "builder_identity": builder_identity,
         "sensitivity": sensitivity, "pr_ref": job.get("pr_ref"),
         "diversity": council.diversity(builder_identity, seats),
@@ -243,6 +486,8 @@ def factory_start(room, actor, task_id, surfaces, assumptions=None,
     Prompt Pyramid gate is not made stricter for every existing
     task and registry entry (FACTORY.md)."""
     _ensure(room)
+    from .self_improve import _ensure as _si_ensure
+    _si_ensure(room)  # self-improvement granted ON in the buildup
     task, _ = _context(room, actor, task_id)
     if task["owner_id"] != actor["id"]:
         raise PermissionError("only the claim owner (builder) starts "
@@ -303,7 +548,8 @@ def factory_start(room, actor, task_id, surfaces, assumptions=None,
 
 
 def factory_submit(room, actor, task_id, head_sha, checks,
-                   pr_ref=None, not_tested=None):
+                   pr_ref=None, not_tested=None, corrections=None,
+                   proof_pack=None):
     """Builder hands a round to review. Deterministic checks are
     recorded and must state pass: red is refused outright, no
     reviewers on red. The head SHA is pinned for the round."""
@@ -313,6 +559,17 @@ def factory_submit(room, actor, task_id, head_sha, checks,
         raise PermissionError("only the builder submits a round")
     if job["state"] not in ("building", "rework"):
         raise ValueError(f"cannot submit from state {job['state']}")
+    # Drift gates: submit is the plan/build forward step; a gate
+    # waiting for owner opinion holds it. Other jobs/stages move.
+    from .drift_gates import can_advance as _drift_can
+    for _stage in ("plan", "build"):
+        _gate = _drift_can(room, task_id, _stage)
+        if not _gate["can_advance"]:
+            raise PermissionError(
+                f"drift gate: stage {_stage} is waiting for owner "
+                f"opinion (check {_gate['waiting_check_ids'][0]}); "
+                "only this stage waits -- safe parallel work "
+                "continues")
     head_sha = str(head_sha or "").strip().lower()
     if not _SHA.match(head_sha):
         raise ValueError("head_sha must be a commit SHA (7-64 hex)")
@@ -337,7 +594,7 @@ def factory_submit(room, actor, task_id, head_sha, checks,
     command = str(checks["command"] or "").strip()
     if not command or len(command) > 300:
         raise ValueError("checks.command: what was run (max 300)")
-    _scan(command)
+    _scan_factory(command)
     if checks["result"] != "pass" or checks["guard"] != "pass":
         from .factory_brain import record_lesson
         record_lesson(room, "red_checks",
@@ -356,11 +613,27 @@ def factory_submit(room, actor, task_id, head_sha, checks,
                              "walls declared at start decide done")
     not_tested = _strings(not_tested, "not_tested", 0, 12,
                           limit=500)
+    corrections = _corrections(corrections)
+    pack = _proof_pack(proof_pack)
     if pr_ref is not None:
         pr_ref = str(pr_ref).strip()
         if not pr_ref or len(pr_ref) > 200:
             raise ValueError("pr_ref: PR number or URL, max 200")
-        _scan(pr_ref)
+        _scan_factory(pr_ref)
+    # Latest reviewed round's severe findings must be fixed at
+    # this head; older ones were superseded by that round's
+    # fresh review (and stay open in the receipt until a PASS).
+    severe = [f for f in _severe(room, task_id)
+              if f["round"] == job["round"]]
+    if severe:
+        fixes = {x["finding_id"]: x for x in _fixes(room, task_id)}
+        unproven = [f["id"] for f in severe
+                    if fixes.get(f["id"], {}).get("head_sha") != head_sha]
+        if unproven:
+            raise ValueError(
+                "take-it-far: next iteration blocked, severe "
+                "finding(s) need factory_fix with proof at this "
+                f"head first: {unproven}")
     round_no = job["round"] + 1
     # Reuse the existing completion transition (claim owner, runner
     # repo allowlist, conditional UPDATE) -- one writer for the
@@ -368,17 +641,21 @@ def factory_submit(room, actor, task_id, head_sha, checks,
     room._complete_task(actor, task_id, evidence=(
         f"factory round {round_no} head {head_sha}; local checks "
         f"pass, guard pass: {command}"), _factory=True)
+    # A new round resets the proof pack: last round's proof
+    # never passes this head. Supply it here or at verdict.
     cur = room.db.execute(
         "UPDATE factory_jobs SET round=?,state='in_review',"
         "head_sha=?,checks=?,card=NULL,decision_id=NULL,"
-        "pr_ref=COALESCE(?,pr_ref),updated=? "
+        "pr_ref=COALESCE(?,pr_ref),proof_pack=?,updated=? "
         "WHERE task_id=? AND state IN ('building','rework') "
         "AND round=?",
         (round_no, head_sha, json.dumps(
             {"command": command, "result": "pass", "guard": "pass",
              "round": round_no, "head_sha": head_sha,
-             "not_tested": not_tested}),
-         pr_ref, _now(), task_id, job["round"]))
+             "not_tested": not_tested,
+             "corrections": corrections}),
+         pr_ref, json.dumps(pack) if pack else None,
+         _now(), task_id, job["round"]))
     room.db.commit()
     if cur.rowcount != 1:
         raise ValueError("factory state changed; round not opened")
@@ -407,6 +684,11 @@ def _needs_human(room, actor, job, task, why, round_complete,
                   f"{'; '.join(d['findings'])} -- adjudicate it on "
                   f"evidence, or send the job back? Approval is "
                   f"refused while it is open." for d in dissent]
+    for f in _open_severe(room, job["task_id"]):
+        questions.append(
+            f"Open severe finding {f['id']} sev{f['severity']}: "
+            f"{f['title']} -- approval is refused until fix+proof "
+            f"and a fresh review round; send it back?")
     questions += list(extra_questions)
     if not questions:
         questions = ["Approve this job, or send it back with a note?"]
@@ -414,8 +696,8 @@ def _needs_human(room, actor, job, task, why, round_complete,
         "why": why, "round_complete": bool(round_complete),
         "return_state": job["state"],
         "criteria_met": met, "criteria_unmet": unmet,
-        "findings": {v["lens"]: v["findings"] for v in current
-                     if v["findings"]},
+        "findings": {v["lens"]: [f["title"] for f in _finding_dicts(v)]
+                     for v in current if v["findings"]},
         "verdicts": {v["lens"]: v["verdict"] for v in current},
         "pending": [l for l in json.loads(job["required_lenses"])
                     if l not in {v["lens"] for v in current}],
@@ -480,7 +762,8 @@ def _back_to_builder(room, job, task, reworks):
 def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
                     findings=None, criteria_met=None,
                     criteria_unmet=None, evidence="",
-                    identity=None):
+                    identity=None, corrections=None,
+                    proof_pack=None):
     """One lens, one verdict, pinned to the round's SHA. The round
     closes only when every required lens is in (wait-all)."""
     job = _job_row(room, task_id)
@@ -499,9 +782,13 @@ def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
     if str(head_sha or "").strip().lower() != job["head_sha"]:
         raise ValueError("stale review: verdict SHA does not match "
                          "the pinned head; re-review the current head")
-    findings = _strings(findings, "findings", 0, 20, limit=500)
+    findings = _normalize_findings(findings, job["round"], lens)
     if verdict == "CHANGES" and not findings:
         raise ValueError("CHANGES needs at least one named finding")
+    if verdict == "PASS" and any(
+            f["severity"] >= SEVERE_THRESHOLD for f in findings):
+        raise ValueError("PASS with a severe finding is CHANGES; "
+                         "weakest first, fix+proof, iterate")
     criteria = json.loads(job["criteria"])
     met = _strings(criteria_met, "criteria_met", 0, 12)
     unmet = _strings(criteria_unmet, "criteria_unmet", 0, 12)
@@ -517,7 +804,9 @@ def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
     if not evidence or len(evidence) > 500:
         raise ValueError("evidence required (what you ran or read; "
                          "the ui lens names its screenshot proof)")
-    _scan(evidence)
+    _scan_factory(evidence)
+    corrections = _corrections(corrections)
+    pack = _proof_pack(proof_pack)
     from .council import identity_for
     reviewer_identity = identity_for(room, actor, identity)
     if room.db.execute(
@@ -534,12 +823,22 @@ def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
         _, unconfirmed = _criteria_state(
             job, existing + [{"criteria": {"met": met,
                                            "unmet": unmet}}])
+        # Video-agent jobs: proof run at the pinned head before
+        # passed (factory_video.py), checked pre-insert like the
+        # criteria gate so a refused verdict leaves the lens
+        # pending and the builder can record proof, not stranded
+        # with every lens already judged.
+        from .factory_video import require_proof
+        require_proof(room, task_id, job["head_sha"])
         if unconfirmed:
             raise ValueError(
                 "every lens passing is not enough: criteria never "
                 f"confirmed met: {unconfirmed}; confirm them in "
                 "criteria_met, or return CHANGES with findings "
                 "(the round stays in review)")
+        # Proof pack before passed, checked pre-insert like the
+        # gates above: refused PASS leaves the lens pending.
+        pack = _require_pack(job, pack)
     room.db.execute(
         "INSERT INTO factory_verdicts(task_id,round,lens,"
         "reviewer_id,verdict,findings,criteria,evidence,head_sha,"
@@ -549,10 +848,19 @@ def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
          json.dumps({"met": met, "unmet": unmet}), evidence,
          job["head_sha"], _now(), json.dumps(reviewer_identity)))
     room.db.commit()
+    _save_pack(room, task_id, pack)
+    if corrections:
+        checks = json.loads(job["checks"]) if job["checks"] else {}
+        checks["corrections"] = checks.get("corrections", []) \
+            + corrections
+        room.db.execute(
+            "UPDATE factory_jobs SET checks=? WHERE task_id=?",
+            (json.dumps(checks), task_id))
+        room.db.commit()
     if verdict == "CHANGES":
         from .factory_brain import record_lesson
         for f in findings:
-            record_lesson(room, "finding", f, task["repo"],
+            record_lesson(room, "finding", f["title"], task["repo"],
                           json.loads(job["surfaces"]), task_id,
                           f"{lens} review round {job['round']}, "
                           f"head {job['head_sha']}",
@@ -564,7 +872,8 @@ def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
         return _summary(room, _job_row(room, task_id))  # wait-all
     from .council import open_dissent
     dissent = open_dissent(room, task_id, job["head_sha"])
-    if all(v["verdict"] == "PASS" for v in current) and not dissent:
+    if all(v["verdict"] == "PASS" for v in current) and not dissent \
+            and not _open_severe(room, task_id):
         div = _summary(room, _job_row(room, task_id))["diversity"]
         if set(json.loads(job["surfaces"])) & ESCALATION_SURFACES:
             _needs_human(room, actor, job, task,
@@ -602,6 +911,49 @@ def factory_verdict(room, actor, task_id, lens, verdict, head_sha,
     return _summary(room, _job_row(room, task_id))
 
 
+def factory_fix(room, actor, task_id, finding_id, summary, proof,
+                head_sha):
+    """Builder records fix+proof for a severe finding at the new
+    head. Proof is required; the next submit must pin this head,
+    then a fresh reviewer re-judges -- fix alone never passes."""
+    job = _job_row(room, task_id)
+    task, _ = _context(room, actor, task_id)
+    if actor["id"] != job["builder_id"] or \
+            task["owner_id"] != actor["id"]:
+        raise PermissionError("only the current claim owner "
+                              "(builder) records fixes")
+    if job["state"] not in ("rework", "building"):
+        raise ValueError(f"fixes are recorded in rework, not {job['state']}")
+    known = {f["id"]: f for v in _verdicts(room, task_id)
+             for f in _finding_dicts(v)}
+    if finding_id not in known:
+        raise ValueError(f"unknown finding {finding_id!r}; "
+                         f"known: {sorted(known)}")
+    summary = str(summary or "").strip(); proof = str(proof or "").strip()
+    if not summary or len(summary) > 500:
+        raise ValueError("fix summary 1-500 chars")
+    if not proof or len(proof) > 500:
+        raise ValueError("fix requires proof (command+result or receipt)")
+    _scan_factory(summary + " " + proof)
+    head_sha = str(head_sha or "").strip().lower()
+    from .council import sha_alias
+    if not _SHA.match(head_sha) or head_sha == job["head_sha"] or \
+            sha_alias(head_sha, [job["head_sha"]]):
+        raise ValueError("fix head_sha must be the new commit SHA, "
+                         "not an alias of the reviewed head")
+    # Amendable while in rework (commit may move before submit);
+    # once submitted, state leaves rework and the fix is pinned.
+    room.db.execute(
+        "INSERT INTO factory_fixes VALUES(?,?,?,?,?,?) "
+        "ON CONFLICT(task_id,finding_id) DO UPDATE SET "
+        "summary=excluded.summary,proof=excluded.proof,"
+        "head_sha=excluded.head_sha,created=excluded.created",
+        (task_id, finding_id, summary, proof, head_sha, _now()))
+    room.db.commit()
+    room._audit(actor["id"], "factory_fix",
+                f"{task['title']}:{finding_id} {head_sha}")
+    return _summary(room, _job_row(room, task_id))
+
 def factory_escalate(room, actor, task_id, questions):
     """The builder asks for the owner, with exact questions. This
     never skips a lens: an owner approve resumes the open round."""
@@ -617,7 +969,8 @@ def factory_escalate(room, actor, task_id, questions):
     return _summary(room, _job_row(room, task_id))
 
 
-def factory_decide(room, actor, task_id, action, note=""):
+def factory_decide(room, actor, task_id, action, note="",
+                   proof_pack=None):
     """Owner only. Approve a finished round -> passed (Gate and
     green CI still ahead); approve an unfinished one -> it resumes,
     lenses intact. Rework needs a written note and a fresh cap.
@@ -637,17 +990,31 @@ def factory_decide(room, actor, task_id, action, note=""):
     if action == "rework" and not note:
         raise ValueError("rework needs a written note saying what "
                          "to change")
-    _scan(note)
+    _scan_factory(note)
+    pack = _proof_pack(proof_pack)
     card = json.loads(job["card"]) if job["card"] else {}
     if action == "approve" and card.get("round_complete"):
         from .council import open_dissent
         dissent = open_dissent(room, task_id, job["head_sha"])
+        open_severe = _open_severe(room, task_id)
+        if open_severe:
+            raise ValueError(
+                "take-it-far: open severe finding(s) block passed, "
+                f"owner included: {[f['id'] for f in open_severe]}; "
+                "fix+proof and a fresh review round first")
+        from .factory_video import require_proof
+        require_proof(room, task_id, job["head_sha"])
         if dissent:
             raise ValueError(
                 f"open dissent at the pinned head "
                 f"({', '.join(d['id'] for d in dissent)}) blocks "
                 f"passed, owner included: adjudicate it on "
                 f"evidence (council_adjudicate) or rework")
+        # Approve of a complete round is passed: proof pack
+        # required, owner included. Approving an unfinished
+        # round only resumes it and needs no pack.
+        pack = _require_pack(job, pack)
+    _save_pack(room, task_id, pack)
     # Immutable outcome first, through the existing decision path
     # (approver check included); the card keeps what was shown.
     room._decide(actor, job["decision_id"],
@@ -712,6 +1079,7 @@ def factory_board(room, actor):
         board.setdefault(job["state"], []).append(item)
     from .factory_brain import review_pressure
     return {"jobs_by_state": board, "max_reworks": MAX_REWORKS,
+            "self_improve": _self_improve_state(room),
             "review": review_pressure(room)}
 
 
@@ -740,12 +1108,37 @@ def factory_export(room, actor, task_id):
                   f"{s['checks']['result']}, guard "
                   f"{s['checks']['guard']} (round "
                   f"{s['checks']['round']}, {s['checks']['head_sha']})"]
+    if s.get("corrections"):
+        lines += ["", "## Corrections -> checks", ""]
+        lines += [f"- {c['summary']} ({c['status']}) -> "
+                  f"{c['check'] or 'no linked check'}"
+                  for c in s["corrections"]]
+    if s.get("proof_pack"):
+        p = s["proof_pack"]
+        lines += ["", "## Proof pack", "",
+                  "- Checks run: " + "; ".join(p["checks_run"]),
+                  "- Skipped: " + ("; ".join(p["skipped"])
+                                    or "none"),
+                  "- UNVERIFIED: " + ("; ".join(p["unverified"])
+                                       or "none"),
+                  "- Artifacts: " + "; ".join(p["artifacts"])]
     for v in _verdicts(room, task_id):
         lines += ["", f"## Round {v['round']} · {v['lens']}: "
                   f"{v['verdict']}", "",
                   f"- Reviewer {v['reviewer_id']} · head "
                   f"{v['head_sha']} · evidence: {v['evidence']}"]
-        lines += [f"- Finding: {f}" for f in v["findings"]]
+        for f in _finding_dicts(v):
+            # Status + linked check ride the export receipt: a
+            # fixed finding without its check here would lose
+            # exactly the correction->check evidence.
+            status = f.get("status") or "open"
+            line = (f"- Finding {f['id']} sev{f['severity']}: "
+                    f"{f['title']} ({status}"
+                    + (f" -> {f['check']}" if f.get("check")
+                       else "") + ")")
+            if f["evidence"]:
+                line += f" -- {f['evidence']}"
+            lines.append(line)
         lines += [f"- Criterion met: {c}"
                   for c in v["criteria"].get("met", [])]
         lines += [f"- Criterion unmet: {c}"
@@ -788,6 +1181,31 @@ def factory_export(room, actor, task_id):
         lines.append("Open dissent blocks passed: "
                      + ", ".join(d["id"]
                                  for d in s["open_dissent"]))
+    tif = s["take_it_far"]
+    lines += ["", "## Take-it-far receipt", "",
+              f"- Iterations {tif['iterations']} · reviews "
+              f"{tif['reviews']} · threshold sev>={tif['threshold']} "
+              f"· open severe {[f['id'] for f in tif['open_severe']]}"]
+    lines += [f"- Fix {x['finding_id']} at {x['head_sha']}: "
+              f"{x['summary']} -- proof: {x['proof']}"
+              for x in tif["fixes"]]
+    if s.get("video_agent"):
+        v = s["video_agent"]
+        lines += ["", "## Video agent intake", "",
+                  f"- Source {v['source_url'] or 'unnamed'} · "
+                  f"{v['provider']} tier {v['tier']} · "
+                  f"{v['beats']} beats {v['labels']} · top3 "
+                  f"{v['top3']}",
+                  f"- Skill {v['skill_name']} sha256 "
+                  f"{v['skill_sha256']}",
+                  "- Proof run: " + (
+                      f"{v['proof']['command']} -> pass at "
+                      f"{v['proof']['head_sha']}: "
+                      f"{v['proof']['receipt']}"
+                      if v["proof"] else
+                      "none recorded; passed is blocked")]
+    from .drift_gates import export_lines as _drift_lines
+    lines += _drift_lines(room, task_id)
     lines += ["", s["merge_note"]]
     if s["ui_note"]:
         lines.append(s["ui_note"])

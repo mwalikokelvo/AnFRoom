@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS room_key_wraps(room_id TEXT, key_version INTEGER,
 
 class Room:
     def __init__(self, db_path="kevoroom.db"):
+        self.db_path = db_path
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row; self.lock = threading.RLock()
         self.db.executescript(SCHEMA)
@@ -146,6 +147,14 @@ class Room:
         # live installs keep working and gain rotate/revoke/expiry.
         from .tokens import ensure as _ensure_tokens
         _ensure_tokens(self)
+
+    def close(self):
+        """Release the SQLite handle (Windows cannot delete/move
+        an open db file). Idempotent."""
+        with self.lock:
+            if self.db is not None:
+                self.db.close()
+                self.db = None
 
     # -- helpers ---------------------------------------------------------
     def _audit(self, agent_id, action, detail=""):
@@ -1535,6 +1544,107 @@ class Room:
         from .open_twins import database_view
         with self.lock: return database_view(self, actor, page, filter_prop, filter_value, sort_prop, group_prop)
 
+    # -- consent-first local analytics (local_analytics.py) --------------
+    def la_consent_state(self, actor):
+        from .local_analytics import consent_state
+        with self.lock: return consent_state(self, actor)
+    def la_consent_set(self, actor, granted):
+        from .local_analytics import consent_set
+        with self.lock: return consent_set(self, actor, granted)
+    def la_capture(self, actor, name, props=None):
+        from .local_analytics import capture
+        with self.lock: return capture(self, actor, name, props)
+    def la_error_capture(self, actor, kind, message):
+        from .local_analytics import error_capture
+        with self.lock: return error_capture(self, actor, kind, message)
+    def la_survey_respond(self, actor, question, answer):
+        from .local_analytics import survey_respond
+        with self.lock: return survey_respond(self, actor, question, answer)
+    def la_funnel(self, actor, steps):
+        from .local_analytics import funnel
+        with self.lock: return funnel(self, actor, steps)
+    def la_flag_set(self, actor, key, rollout=0, enabled=True, variants=None):
+        from .local_analytics import flag_set
+        with self.lock: return flag_set(self, actor, key, rollout, enabled, variants)
+    def la_flag_evaluate(self, actor, key):
+        from .local_analytics import flag_evaluate
+        with self.lock: return flag_evaluate(self, actor, key)
+    def la_flag_list(self, actor):
+        from .local_analytics import flag_list
+        with self.lock: return flag_list(self, actor)
+    def la_flag_delete(self, actor, key):
+        from .local_analytics import flag_delete
+        with self.lock: return flag_delete(self, actor, key)
+    def la_snapshot(self, actor):
+        from .local_analytics import snapshot
+        with self.lock: return snapshot(self, actor)
+    def la_export(self, actor):
+        from .local_analytics import export
+        with self.lock: return export(self, actor)
+    def la_delete(self, actor):
+        from .local_analytics import delete
+        with self.lock: return delete(self, actor)
+
+
+    # -- tip ledger + free entitlements (tip_ledger.py) -------------------
+    def tip_snapshot(self, actor):
+        from .tip_ledger import snapshot
+        with self.lock: return snapshot(self, actor)
+    def tip_add(self, actor, amount_cents, supporter="", currency="USD", source="manual", external_ref="", note="", thanks_opt_in=False, occurred=""):
+        from .tip_ledger import tip_add
+        with self.lock: return tip_add(self, actor, amount_cents, supporter, currency, source, external_ref, note, thanks_opt_in, occurred)
+    def tip_import_csv(self, actor, csv):
+        from .tip_ledger import import_csv
+        with self.lock: return import_csv(self, actor, csv)
+    def tip_thanks(self, actor):
+        from .tip_ledger import thanks
+        with self.lock: return thanks(self, actor)
+    def tip_features(self, actor):
+        from .tip_ledger import features
+        with self.lock: return features(self, actor)
+    def tip_entitlement_create(self, actor, name, label="", access="free", requires_tip=False, price_cents=0):
+        from .tip_ledger import entitlement_create
+        with self.lock: return entitlement_create(self, actor, name, label, access, requires_tip, price_cents)
+    def tip_check_access(self, actor, feature, has_tipped=False):
+        from .tip_ledger import check_access
+        with self.lock: return check_access(self, actor, feature, has_tipped)
+    def tip_export_csv(self, actor):
+        from .tip_ledger import export_csv
+        with self.lock: return export_csv(self, actor)
+    def tip_receipt(self, actor):
+        from .tip_ledger import receipt
+        with self.lock: return receipt(self, actor)
+
+
+    # -- tip ledger + free entitlements (tip_ledger.py) -------------------
+    def tip_snapshot(self, actor):
+        from .tip_ledger import snapshot
+        with self.lock: return snapshot(self, actor)
+    def tip_add(self, actor, amount_cents, supporter="", currency="USD", source="manual", external_ref="", note="", thanks_opt_in=False, occurred=""):
+        from .tip_ledger import tip_add
+        with self.lock: return tip_add(self, actor, amount_cents, supporter, currency, source, external_ref, note, thanks_opt_in, occurred)
+    def tip_import_csv(self, actor, csv):
+        from .tip_ledger import import_csv
+        with self.lock: return import_csv(self, actor, csv)
+    def tip_thanks(self, actor):
+        from .tip_ledger import thanks
+        with self.lock: return thanks(self, actor)
+    def tip_features(self, actor):
+        from .tip_ledger import features
+        with self.lock: return features(self, actor)
+    def tip_entitlement_create(self, actor, name, label="", access="free", requires_tip=False, price_cents=0):
+        from .tip_ledger import entitlement_create
+        with self.lock: return entitlement_create(self, actor, name, label, access, requires_tip, price_cents)
+    def tip_check_access(self, actor, feature, has_tipped=False):
+        from .tip_ledger import check_access
+        with self.lock: return check_access(self, actor, feature, has_tipped)
+    def tip_export_csv(self, actor):
+        from .tip_ledger import export_csv
+        with self.lock: return export_csv(self, actor)
+    def tip_receipt(self, actor):
+        from .tip_ledger import receipt
+        with self.lock: return receipt(self, actor)
+
     def lesson_check_add(self, actor, bot, lesson, source="none",
                          retrieval_drill=False, yesterday_recall=False,
                          note="", now=None):
@@ -1933,6 +2043,7 @@ class Room:
         from .registry import _ensure as _ensure_registry; _ensure_registry(self)
         from .ack_tracker import _ensure as _ensure_ack; _ensure_ack(self)
         from .open_twins import _ensure as _ensure_twins; _ensure_twins(self)
+        from .tip_ledger import _ensure as _ensure_tips; _ensure_tips(self)
         out = {}
         for table in ("rooms", "members", "messages", "tasks", "decisions", "audit", "adapters",
                       "devices", "room_key_wraps",
@@ -1952,7 +2063,8 @@ class Room:
                       "capabilities", "correction_rules",
                       "twin_contacts", "twin_deals", "twin_accounts",
                       "twin_entries", "twin_issues", "twin_flows",
-                      "twin_flow_runs", "twin_dictation", "twin_blocks"):
+                      "twin_flow_runs", "twin_dictation", "twin_blocks",
+                      "tip_records", "tip_features"):
             out[table] = [dict(r) for r in self.db.execute(f"SELECT * FROM {table}")]
         out["agents"] = [dict(r) for r in self.db.execute(
             "SELECT id,name,role,kind,capabilities,paused,revoked,last_heartbeat,created FROM agents")]
@@ -2088,6 +2200,23 @@ class Room:
     def desk_snapshot(self, actor):
         from .desk import snapshot
         with self.lock: return snapshot(self, actor)
+    def bridge_preview(self, actor, schema_text, name="legacy-bridge"):
+        from .bridge_desk import contract_preview
+        with self.lock:
+            self._require_owner(actor)
+            return contract_preview(schema_text, name)
+    def bridge_checklist(self, actor, schema_text, table, op, checked=None):
+        from .bridge_desk import contract_preview, gated_write_checklist
+        with self.lock:
+            self._require_owner(actor)
+            return gated_write_checklist(
+                contract_preview(schema_text), table, op, checked)
+    def bridge_export(self, actor, schema_text, table, op, checked=None):
+        from .bridge_desk import contract_preview, export_checklist
+        with self.lock:
+            self._require_owner(actor)
+            return export_checklist(
+                contract_preview(schema_text), table, op, checked)
     def desk_what_leaves(self, actor, provider=None):
         from .desk import what_leaves_api
         with self.lock: return what_leaves_api(self, actor, provider)
@@ -2213,6 +2342,23 @@ class Room:
         with self.lock: return record_eval(self, actor, proposer_id,
                                            surface, title, cases, **kw)
 
+    # -- key shield (key_shield.py): memory-only, owner only ------
+    def key_shield_register(self, actor, name, host, header, secret, ttl_seconds=900, agents=None, max_uses=None, scheme="https"):
+        from .key_shield import register
+        return register(self, actor, name, host, header, secret, ttl_seconds, agents, max_uses, scheme)
+    def key_shield_list(self, actor):
+        from .key_shield import list_shields
+        return list_shields(self, actor)
+    def key_shield_send(self, actor, name, method, url, headers=None, body=None):
+        from .key_shield import send
+        return send(self, actor, name, method, url, headers, body)
+    def key_shield_forget(self, actor, name):
+        from .key_shield import forget
+        return forget(self, actor, name)
+    def key_shield_audit(self, actor):
+        from .key_shield import audit
+        return audit(self, actor)
+
     # -- factory review rounds (factory.py) --------------------------------
     def factory_start(self, actor, task_id, surfaces, assumptions=None,
                       acceptance_criteria=None, risk="normal",
@@ -2224,20 +2370,24 @@ class Room:
                                  assumptions, acceptance_criteria, risk,
                                  harness, identity, sensitivity, budget)
     def factory_submit(self, actor, task_id, head_sha, checks,
-                       pr_ref=None, not_tested=None):
+                       pr_ref=None, not_tested=None,
+                       corrections=None, proof_pack=None):
         from .factory import factory_submit
         with self.lock:
             return factory_submit(self, actor, task_id, head_sha,
-                                  checks, pr_ref, not_tested)
+                                  checks, pr_ref, not_tested,
+                                  corrections, proof_pack)
     def factory_verdict(self, actor, task_id, lens, verdict, head_sha,
                         findings=None, criteria_met=None,
                         criteria_unmet=None, evidence="",
-                        identity=None):
+                        identity=None, corrections=None,
+                        proof_pack=None):
         from .factory import factory_verdict
         with self.lock:
             return factory_verdict(self, actor, task_id, lens, verdict,
                                    head_sha, findings, criteria_met,
-                                   criteria_unmet, evidence, identity)
+                                   criteria_unmet, evidence, identity,
+                                   corrections, proof_pack)
     def _council(self, name, *a, **kw):
         from . import council
         with self.lock:
@@ -2273,13 +2423,21 @@ class Room:
                              fix_sha):
         return self._council("council_escape_close", actor, escape_id,
                              regression_ref, fix_sha)
+    def factory_fix(self, actor, task_id, finding_id, summary,
+                    proof, head_sha):
+        from .factory import factory_fix
+        with self.lock:
+            return factory_fix(self, actor, task_id, finding_id,
+                               summary, proof, head_sha)
     def factory_escalate(self, actor, task_id, questions):
         from .factory import factory_escalate
         with self.lock: return factory_escalate(self, actor, task_id, questions)
-    def factory_decide(self, actor, task_id, action, note=""):
+    def factory_decide(self, actor, task_id, action, note="",
+                       proof_pack=None):
         from .factory import factory_decide
         with self.lock:
-            return factory_decide(self, actor, task_id, action, note)
+            return factory_decide(self, actor, task_id, action,
+                                  note, proof_pack)
     def factory_job(self, actor, task_id):
         from .factory import factory_job
         with self.lock: return factory_job(self, actor, task_id)
@@ -2305,6 +2463,96 @@ class Room:
     def factory_metrics(self, actor):
         from .factory_brain import factory_metrics
         with self.lock: return factory_metrics(self, actor)
+    def factory_video_agent(self, actor, task_id, beats, skill_md,
+                            top3=None, source_url="",
+                            provider="local",
+                            source_visibility=None):
+        from .factory_video import factory_video_agent
+        with self.lock:
+            return factory_video_agent(
+                self, actor, task_id, beats, skill_md, top3,
+                source_url, provider, source_visibility)
+    def factory_video_proof(self, actor, task_id, command, result,
+                            receipt, head_sha):
+        from .factory_video import factory_video_proof
+        with self.lock:
+            return factory_video_proof(self, actor, task_id,
+                                       command, result, receipt,
+                                       head_sha)
+
+    # -- drift gates: opinion along the process (drift_gates.py) ---------
+    def _drift(self, name, *a, **kw):
+        from . import drift_gates
+        with self.lock:
+            return getattr(drift_gates, name)(self, *a, **kw)
+    def drift_status(self, actor):
+        return self._drift("status", actor)
+    def drift_set_preset(self, actor, preset, threshold=None):
+        return self._drift("set_preset", actor, preset, threshold)
+    def drift_declare(self, actor, task_id, intent):
+        return self._drift("declare", actor, task_id, intent)
+    def drift_check(self, actor, task_id, stage, actual,
+                    findings=None, danger_flags=None):
+        return self._drift("check", actor, task_id, stage, actual,
+                           findings, danger_flags)
+    def drift_advance(self, actor, task_id, stage):
+        return self._drift("advance", actor, task_id, stage)
+    def drift_needs_you(self, actor):
+        return self._drift("needs_you", actor)
+    def drift_inject_opinion(self, actor, check_id, action, opinion,
+                             new_intent=None):
+        return self._drift("inject_opinion", actor, check_id, action,
+                           opinion, new_intent)
+    def drift_summary(self, actor, task_id):
+        self._require_owner(actor)
+        return self._drift("summary", task_id)
+    def drift_synthetic_proof(self, actor):
+        return self._drift("synthetic_proof", actor)
+
+    # -- self-improvement loop, default ON (self_improve.py) --------------
+    def _si(self, name, *a, **kw):
+        from . import self_improve
+        with self.lock:
+            return getattr(self_improve, name)(self, *a, **kw)
+    def self_improve_status(self, actor):
+        return self._si("status", actor)
+    def self_improve_set_enabled(self, actor, enabled):
+        return self._si("set_enabled", actor, enabled)
+    def self_improve_request_disable(self, actor, reason=""):
+        return self._si("request_disable", actor, reason)
+    def self_improve_decide_disable(self, actor, request_id, approve):
+        return self._si("decide_disable", actor, request_id, approve)
+    def self_improve_register_target(self, actor, name, value, rule):
+        return self._si("register_target", actor, name, value, rule)
+    def self_improve_observe(self, actor):
+        return self._si("observe", actor)
+    def self_improve_propose(self, actor, cycle_id, value, rationale,
+                             action="fix_local", flags=None,
+                             owner_approved=False):
+        return self._si("propose", actor, cycle_id, value, rationale,
+                        action, flags, owner_approved)
+    def self_improve_review(self, actor, cycle_id, verdict,
+                            weakest="", evidence=""):
+        return self._si("review", actor, cycle_id, verdict, weakest,
+                        evidence)
+    def self_improve_fix(self, actor, cycle_id, value, summary):
+        return self._si("fix", actor, cycle_id, value, summary)
+    def self_improve_prove(self, actor, cycle_id):
+        return self._si("prove", actor, cycle_id)
+    def self_improve_apply(self, actor, cycle_id):
+        return self._si("apply", actor, cycle_id)
+    def self_improve_rollback(self, actor, cycle_id):
+        return self._si("rollback", actor, cycle_id)
+    def self_improve_attempt(self, actor, action, flags=None,
+                             owner_approved=False):
+        return self._si("attempt", actor, action, flags,
+                        owner_approved)
+    def self_improve_ledger(self, actor, limit=200):
+        return self._si("ledger", actor, limit)
+    def self_improve_export(self, actor):
+        return self._si("export", actor)
+    def self_improve_synthetic_proof(self, actor):
+        return self._si("synthetic_proof", actor)
 
     # -- incoming request queue (requests.py) --------------------------------
     def request_record(self, actor, source, external_id, original, **kw):
