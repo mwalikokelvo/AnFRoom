@@ -581,7 +581,7 @@ async function load(quiet = false) {
     paused = d.global_paused;
     $("pause-state").textContent = paused ? "All agents are paused." : "Agents are active.";
     $("stop").textContent = paused ? "Resume all agents" : "Pause all agents";
-    renderModeration(d.moderation, d.public_paused);
+    globalThis.renderModeration?.(d.moderation, d.public_paused);
     if (activeAsk) {
       try {
         const out = await api("ask", {query: activeAsk});
@@ -950,66 +950,6 @@ function modButton(label, method, args, confirmText, secondary) {
     } catch (e) { setStatus(e.message); }
   });
   return b;
-}
-function renderModeration(queue, isPublicPaused) {
-  publicPaused = !!isPublicPaused;
-  $("public-pause-state").textContent = publicPaused
-    ? "All public rooms are paused (kill switch on). You can still moderate."
-    : "Public rooms are open.";
-  $("public-stop").textContent = publicPaused
-    ? "Resume public rooms" : "Pause all public rooms";
-  const cards = [];
-  (queue.pending_messages || []).forEach((m) => {
-    const c = el("article", "", "card");
-    c.append(el("h3", "Pending post \u00b7 " + m.room));
-    c.append(el("p", m.author + " (" + m.author_label + "): " + m.body));
-    const row = el("div", "", "row");
-    row.append(
-      modButton("Approve post", "moderation_message",
-                {message_id: m.id, action: "approve"}),
-      modButton("Reject post", "moderation_message",
-                {message_id: m.id, action: "reject"}, "Reject this post?", true));
-    c.append(row); cards.push(c);
-  });
-  (queue.open_reports || []).forEach((r) => {
-    const c = el("article", "", "card");
-    c.append(el("h3", "Report \u00b7 " + r.category + " \u00b7 " + r.room));
-    c.append(el("p", r.author + " (" + (r.author_label || "Human") + "): " + r.message_body));
-    if (r.details) c.append(el("p", r.details, "meta"));
-    const row = el("div", "", "row");
-    row.append(
-      modButton("Remove (takedown)", "moderation_resolve_report",
-                {report_id: r.id, action: "remove"}, "Remove this content?"),
-      modButton("Dismiss report", "moderation_resolve_report",
-                {report_id: r.id, action: "dismiss"}, null, true));
-    c.append(row); cards.push(c);
-  });
-  (queue.join_requests || []).forEach((j) => {
-    const c = el("article", "", "card");
-    c.append(el("h3", "Join request \u00b7 " + j.room));
-    c.append(el("p", j.agent_name + " (" + (j.agent_kind === "ai" ? "AI" : "Human") +
-                "): " + j.reason));
-    const row = el("div", "", "row");
-    row.append(
-      modButton("Approve join", "public_review_join",
-                {request_id: j.id, approve: true}),
-      modButton("Reject join", "public_review_join",
-                {request_id: j.id, approve: false}, null, true));
-    c.append(row); cards.push(c);
-  });
-  (queue.appeals || []).forEach((a) => {
-    const c = el("article", "", "card");
-    c.append(el("h3", "Appeal \u00b7 " + a.action + " \u00b7 " + a.room));
-    c.append(el("p", a.appellant + ": " + a.reason));
-    const row = el("div", "", "row");
-    row.append(
-      modButton("Uphold", "moderation_review_appeal",
-                {appeal_id: a.id, uphold: true}),
-      modButton("Overturn", "moderation_review_appeal",
-                {appeal_id: a.id, uphold: false}, "Overturn and undo the action?", true));
-    c.append(row); cards.push(c);
-  });
-  fill("moderation", cards, "Moderation queue is clear.");
 }
 // -- unified work interfaces: same conversations/runs, nine presentations --
 let drawerConv = null;
@@ -1832,7 +1772,7 @@ $("backup-create").addEventListener("click", async () => {
     work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","folderlib-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","folderlib-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","fleet-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   const lazyDone={};
   function lazy(name,host,label,after){
@@ -1849,7 +1789,10 @@ $("backup-create").addEventListener("click", async () => {
     // Lazy panels load on first opening their group, never cold load.
     if(group==="more"){lazy("listing-pack.js","lp-form","Project pack");
       lazy("folderlib.js","folderlib-form","Folder agents");
+      lazy("moderation.js","moderation","Moderation",()=>{
+        if(lastDashboard)globalThis.renderModeration?.(lastDashboard.moderation,lastDashboard.public_paused);});
       lazy("bridge.js","br-app","Bridge");
+      lazy("fleet-board.js","fleet-app","Fleet Board");
       lazy("toolbox.js","toolbox-app","Toolbox");
       lazy("security-desk.js","security-desk-app","Security desk");
       lazy("agent-guard.js","agent-guard-app","Agent guards");
