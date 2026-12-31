@@ -37,6 +37,12 @@ KNOWN_KINDS = APPLE_KINDS | {
     "local-model", "overflow-compute",
 }
 ROLES = {"controller", "worker"}
+ROUTING_MODES = {"prefer", "normal", "manual"}
+ACCESS_LEVELS = {"full", "read-only"}
+# A hand-typed last-seen is trusted for 15 minutes, labelled stale to
+# one hour, then offline. It is never a live heartbeat.
+MANUAL_ONLINE_SECONDS = 900
+MANUAL_STALE_SECONDS = 3600
 
 
 
@@ -109,6 +115,8 @@ class Machine:
     capabilities: frozenset = frozenset()
     load: int = 0                        # jobs already running
     address: str = ""                    # registry private-address label
+    projects: frozenset = frozenset()    # project checkouts declared here
+    health_note: str = ""                # why routing treats it as away
 
     def __post_init__(self):
         _require_id(self.id, "machine")
@@ -139,6 +147,12 @@ class Machine:
         unknown = set(self.capabilities) - KNOWN_KINDS
         if unknown:
             raise ValueError(f"unknown capabilities: {sorted(unknown)}")
+        if isinstance(self.projects, str) or not all(
+                isinstance(x, str) and x and x == x.strip()
+                for x in self.projects):
+            raise ValueError("projects must be a list of nonempty names")
+        if not isinstance(self.health_note, str):
+            raise ValueError("health_note must be a string")
         if isinstance(self.load, bool) or not isinstance(self.load, int):
             raise ValueError("load must be an integer")
         if self.load < 0:
@@ -152,10 +166,20 @@ class Machine:
 
 @dataclass(frozen=True)
 class Job:
+    """One thread/job to place. routing_mode: normal (best eligible),
+    prefer (preferred_machine first, honest fallback), manual (pinned
+    machine only, queue rather than fall back). access: read-only runs
+    without a gate unless it must read the controller; full (write/run)
+    always waits for approval before any dispatch."""
     id: str
     kind: str
     needs_controller_data: bool = False  # worker must read the controller
     prefer_always_on: bool = True
+    project: str = ""                    # checkout the thread works in
+    routing_mode: str = "normal"
+    preferred_machine: str = ""
+    pinned_machine: str = ""
+    access: str = "read-only"
 
     def __post_init__(self):
         _require_id(self.id, "job")
@@ -163,6 +187,27 @@ class Job:
         _require_bool(self.prefer_always_on, "prefer_always_on")
         if self.kind not in KNOWN_KINDS:
             raise ValueError(f"unknown job kind: {self.kind}")
+        if not isinstance(self.project, str) or self.project != self.project.strip():
+            raise ValueError("project must be a trimmed string")
+        if self.routing_mode not in ROUTING_MODES:
+            raise ValueError(f"unknown routing_mode: {self.routing_mode!r}")
+        if self.access not in ACCESS_LEVELS:
+            raise ValueError(f"unknown access: {self.access!r}")
+        for name in ("preferred_machine", "pinned_machine"):
+            value = getattr(self, name)
+            if value:
+                _require_id(value, name)
+        if self.routing_mode == "manual" and not self.pinned_machine:
+            raise ValueError("manual routing needs pinned_machine")
+        if self.routing_mode == "prefer" and not self.preferred_machine:
+            raise ValueError("prefer routing needs preferred_machine")
+        if self.routing_mode == "normal" and (
+                self.preferred_machine or self.pinned_machine):
+            raise ValueError("normal routing takes no preferred/pinned machine")
+        if self.routing_mode == "manual" and self.preferred_machine:
+            raise ValueError("manual routing takes pinned_machine only")
+        if self.routing_mode == "prefer" and self.pinned_machine:
+            raise ValueError("prefer routing takes preferred_machine only")
 
 
 @dataclass
@@ -170,25 +215,36 @@ class Decision:
     job_id: str
     machine_id: str | None               # None => queued, nobody eligible
     approval_required: bool = False
+    project: str = ""
+    routing_mode: str = "normal"
+    access: str = "read-only"
     reasons: list = field(default_factory=list)
     rejected: dict = field(default_factory=dict)  # machine_id -> why not
 
 
 def _rejection(job: Job, m: Machine) -> str | None:
     if not m.awake:
-        return "asleep — sleeping machines get zero jobs"
+        return m.health_note or "asleep — sleeping machines get zero jobs"
     if job.kind in APPLE_KINDS and not m.apple_silicon:
         return "Apple-platform work needs Apple-silicon hardware"
     if job.kind not in m.capabilities:
         return f"does not declare {job.kind}"
+    if job.project and job.project not in m.projects:
+        return f"does not declare a {job.project} checkout"
     return None
+
+
+def _decision(job, machine_id, approval=False, reasons=None, rejected=None):
+    return Decision(job.id, machine_id, approval, job.project,
+                    job.routing_mode, job.access, reasons or [],
+                    rejected or {})
 
 
 def route(job: Job, machines: list[Machine]) -> Decision:
     """Pick the machine for one job, with reasons. Pure and deterministic."""
     _validate_fleet(machines)
     if not machines:
-        return Decision(job.id, None, reasons=["fleet is empty — job queued"])
+        return _decision(job, None, reasons=["fleet is empty — job queued"])
     rejected, candidates = {}, []
     for m in machines:
         why = _rejection(job, m)
@@ -196,22 +252,32 @@ def route(job: Job, machines: list[Machine]) -> Decision:
             rejected[m.id] = why
         else:
             candidates.append(m)
+    if job.routing_mode == "manual":
+        pin = job.pinned_machine
+        if pin not in {m.id for m in machines}:
+            return _decision(job, None, rejected=rejected, reasons=[
+                f"manual pin {pin} is not in the fleet — job queued, "
+                "no fallback in manual mode"])
+        if pin in rejected:
+            return _decision(job, None, rejected=rejected, reasons=[
+                f"manual pin {pin} cannot run this thread: "
+                f"{rejected[pin]} — job queued, no fallback in manual mode"])
+        candidates = [m for m in candidates if m.id == pin]
     if not candidates:
-        return Decision(job.id, None,
-                        reasons=[f"no awake machine can run {job.kind} — job queued"],
-                        rejected=rejected)
+        return _decision(job, None, rejected=rejected, reasons=[
+            f"no awake machine can run {job.kind} — job queued"])
     if job.needs_controller_data and not any(
             m.role == "controller" for m in machines):
-        return Decision(
-            job.id, None,
-            reasons=["needs controller data but no controller is "
-                     "declared in the fleet — job queued"],
-            rejected=rejected)
+        return _decision(job, None, rejected=rejected, reasons=[
+            "needs controller data but no controller is "
+            "declared in the fleet — job queued"])
 
     def rank(m: Machine):
         # Workers before the controller (its lid closes), always-on before
         # opportunistic, then least loaded, then id for determinism.
         return (
+            0 if (job.routing_mode == "prefer"
+                  and m.id == job.preferred_machine) else 1,
             0 if m.role == "worker" else 1,
             0 if (m.always_on or not job.prefer_always_on) else 1,
             m.load,
@@ -220,14 +286,35 @@ def route(job: Job, machines: list[Machine]) -> Decision:
 
     winner = min(candidates, key=rank)
     reasons = [f"{winner.id} can run {job.kind} and is awake"]
+    if job.project:
+        reasons.append(f"declares a {job.project} checkout")
+    if job.routing_mode == "manual":
+        reasons.append(f"manual pin honoured: {winner.id} only")
+    elif job.routing_mode == "prefer":
+        if winner.id == job.preferred_machine:
+            reasons.append(f"preferred machine {winner.id} was eligible")
+        else:
+            why = rejected.get(job.preferred_machine,
+                               "a better-ranked eligible machine won")
+            reasons.append(
+                f"preferred {job.preferred_machine} not used ({why}); "
+                f"fell back to {winner.id}")
     if winner.role == "worker":
         reasons.append("worker preferred over controller — work survives the lid closing")
     if winner.always_on:
         reasons.append("always-on machine")
-    approval = bool(job.needs_controller_data and winner.role == "worker")
-    if approval:
-        reasons.append("needs controller data: read-only, approval required before the read")
-    return Decision(job.id, winner.id, approval, reasons, rejected)
+    approval = False
+    if job.access == "full":
+        approval = True
+        reasons.append("full access (write/run): approval required "
+                       "before dispatch")
+    if job.needs_controller_data and winner.role == "worker":
+        approval = True
+        reasons.append("needs controller data: read-only, approval "
+                       "required before the read")
+    if job.access == "read-only" and not approval:
+        reasons.append("read-only access: no approval gate")
+    return _decision(job, winner.id, approval, reasons, rejected)
 
 
 def route_all(jobs: list[Job], machines: list[Machine]) -> list[Decision]:
@@ -281,7 +368,8 @@ def fleet_summary(machines: list[Machine]) -> dict:
     }
 
 
-def render_board(machines: list[Machine], decisions: list[Decision]) -> str:
+def render_board(machines: list[Machine], decisions: list[Decision],
+                 health: dict | None = None) -> str:
     """Small self-contained HTML board: fleet, placements, access rules."""
     _validate_fleet(machines)
     s = fleet_summary(machines)
@@ -291,6 +379,12 @@ def render_board(machines: list[Machine], decisions: list[Decision]) -> str:
         state = "24/7 · running" if (m.always_on and m.awake) else (
             "awake" if m.awake else "asleep · 0 jobs")
         caps = ", ".join(sorted(m.capabilities)) or "—"
+        if m.projects:
+            caps += " · projects: " + ", ".join(sorted(m.projects))
+        seen = (health or {}).get(m.id)
+        if seen:
+            state += (f" · last seen {seen['state']} "
+                      "(manual entry — not a live heartbeat)")
         rows.append(
             f"<tr class='{'asleep' if not m.awake else ''}'><td><b>{esc(m.id)}</b>"
             f"<br><span>{esc(m.role)} · {esc(m.kind)} · {esc(m.os)}/{esc(m.arch)}"
@@ -301,6 +395,9 @@ def render_board(machines: list[Machine], decisions: list[Decision]) -> str:
     for d in decisions:
         where = esc(d.machine_id) if d.machine_id else "<i>queued — no eligible machine</i>"
         gate = " · approval required" if d.approval_required else ""
+        gate += f" · {esc(d.routing_mode)} · {esc(d.access)} access"
+        if d.project:
+            gate += f" · project {esc(d.project)}"
         placed.append(f"<li><b>{esc(d.job_id)}</b> → {where}{gate}"
                       f"<br><span>{esc('; '.join(d.reasons))}</span></li>")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -318,7 +415,7 @@ span{{opacity:.7;font-size:.85em}} .asleep{{opacity:.45}} li{{margin:10px 0}}
 <h1>Fleet board</h1><div class="sub">{s['total']} machines · {s['real']} real · {s['virtual']} virtual · {s['always_on']} always-on · {s['awake']} awake</div>
 <table><tr><th>Machine</th><th>State</th><th>Can run</th><th>Load</th></tr>{''.join(rows)}</table>
 <h2>Placements</h2><ul>{''.join(placed) or '<li>No jobs.</li>'}</ul>
-<div class="rule">Access: controller → workers full · worker → controller read-only, approval per read · worker → worker none. Sleeping machines get zero jobs.</div>
+<div class="rule">Access: controller → workers full · worker → controller read-only, approval per read · worker → worker none. Sleeping or stale-manual machines get zero jobs. Full access waits for approval; last-seen shown here is manual entry, not a live heartbeat.</div>
 </div></body></html>"""
 
 
@@ -508,6 +605,7 @@ class NodeRegistry:
         return {"nodes": [
             {**n["machine"].__dict__,
              "capabilities": sorted(n["machine"].capabilities),
+             "projects": sorted(n["machine"].projects),
              "last_seen": n["last_seen"]}
             for n in (self._nodes[i] for i in self.ids())]}
 
@@ -528,7 +626,8 @@ class NodeRegistry:
                 always_on=rec.get("always_on", False),
                 awake=rec.get("awake", True),
                 capabilities=frozenset(rec.get("capabilities") or ()),
-                load=rec.get("load", 0), address=rec.get("address", ""))
+                load=rec.get("load", 0), address=rec.get("address", ""),
+                projects=frozenset(rec.get("projects") or ()))
             reg.register(machine, now=last_seen)
         return reg
 
@@ -560,8 +659,28 @@ class NodeRegistry:
 # machine, opens a tunnel, or grants the flagged controller read.
 
 _MACHINE_KEYS = {"id", "role", "kind", "os", "arch", "apple_silicon",
-                 "always_on", "awake", "capabilities", "load", "address"}
-_JOB_KEYS = {"id", "kind", "needs_controller_data", "prefer_always_on"}
+                 "always_on", "awake", "capabilities", "load", "address",
+                 "projects", "last_seen"}
+_JOB_KEYS = {"id", "kind", "needs_controller_data", "prefer_always_on",
+             "project", "routing_mode", "preferred_machine",
+             "pinned_machine", "access"}
+
+
+def manual_health(last_seen, now) -> str:
+    """online | stale | offline | unknown for a hand-typed last-seen."""
+    try:
+        seen, current = _require_time(last_seen, "last_seen"), \
+            _require_time(now, "now")
+    except ValueError:
+        return "unknown"
+    if current < seen:
+        return "unknown"
+    age = current - seen
+    if age <= MANUAL_ONLINE_SECONDS:
+        return "online"
+    if age <= MANUAL_STALE_SECONDS:
+        return "stale"
+    return "offline"
 
 
 def _parse_fleet_args(args):
@@ -574,13 +693,20 @@ def _parse_fleet_args(args):
         raise ValueError("at most 64 machines per fleet")
     if not isinstance(jobs_in, list) or len(jobs_in) > 256:
         raise ValueError("jobs must be a list of at most 256")
-    machines = []
+    now = args.get("now")
+    if now is not None:
+        now = _require_time(now, "now")
+    machines, health = [], {}
     for rec in machines_in:
         if not isinstance(rec, dict) or set(rec) - _MACHINE_KEYS:
             raise ValueError(f"bad machine record: {sorted(rec) if isinstance(rec, dict) else rec!r}")
         caps = rec.get("capabilities", [])
         if not isinstance(caps, list) or not all(isinstance(c, str) for c in caps):
             raise ValueError("capabilities must be a list of strings")
+        projects = rec.get("projects", [])
+        if not isinstance(projects, list) or not all(
+                isinstance(x, str) for x in projects):
+            raise ValueError("projects must be a list of strings")
         machines.append(Machine(
             id=rec.get("id"), role=rec.get("role", "worker"),
             kind=rec.get("kind", "real"), os=rec.get("os", "linux"),
@@ -589,7 +715,23 @@ def _parse_fleet_args(args):
             always_on=rec.get("always_on", False),
             awake=rec.get("awake", True),
             capabilities=frozenset(caps), load=rec.get("load", 0),
-            address=rec.get("address", "")))
+            address=rec.get("address", ""),
+            projects=frozenset(projects)))
+        if rec.get("last_seen") is not None:
+            if now is None:
+                raise ValueError(
+                    "now is required with a manual last_seen entry")
+            seen = _require_time(rec["last_seen"], "last_seen")
+            state = manual_health(seen, now)
+            health[machines[-1].id] = {
+                "last_seen": seen, "state": state,
+                "source": "manual entry — not a live heartbeat"}
+            if state != "online":
+                m = machines[-1]
+                machines[-1] = Machine(**{
+                    **m.__dict__, "awake": False,
+                    "health_note": f"manual last-seen is {state} — not a "
+                                   "live heartbeat, zero jobs"})
     _validate_fleet(machines)
     if sum(1 for m in machines if m.role == "controller") > 1:
         raise ValueError("a fleet has at most one controller")
@@ -602,12 +744,17 @@ def _parse_fleet_args(args):
             raise ValueError(f"bad job record: {sorted(rec) if isinstance(rec, dict) else rec!r}")
         job = Job(id=rec.get("id"), kind=rec.get("kind"),
                   needs_controller_data=rec.get("needs_controller_data", False),
-                  prefer_always_on=rec.get("prefer_always_on", True))
+                  prefer_always_on=rec.get("prefer_always_on", True),
+                  project=rec.get("project", ""),
+                  routing_mode=rec.get("routing_mode", "normal"),
+                  preferred_machine=rec.get("preferred_machine", ""),
+                  pinned_machine=rec.get("pinned_machine", ""),
+                  access=rec.get("access", "read-only"))
         if job.id in seen:
             raise ValueError(f"duplicate job id: {job.id}")
         seen.add(job.id)
         jobs.append(job)
-    return machines, jobs
+    return machines, jobs, health
 
 
 def _require_owner(actor):
@@ -624,7 +771,7 @@ def api_route(actor, args) -> dict:
     No cost or usage is invented: counts are this batch only.
     """
     _require_owner(actor)
-    machines, jobs = _parse_fleet_args(args)
+    machines, jobs, health = _parse_fleet_args(args)
     decisions = route_all(jobs, machines)
     placed = {}
     for d in decisions:
@@ -633,8 +780,15 @@ def api_route(actor, args) -> dict:
     return {
         "decisions": [{"job_id": d.job_id, "machine_id": d.machine_id,
                        "approval_required": d.approval_required,
+                       "project": d.project,
+                       "routing_mode": d.routing_mode,
+                       "access": d.access,
+                       "status": ("queued" if not d.machine_id else
+                                  "awaiting-approval"
+                                  if d.approval_required else "placed"),
                        "reasons": d.reasons, "rejected": d.rejected}
                       for d in decisions],
+        "health": health,
         "summary": fleet_summary(machines),
         "access": access_matrix(machines),
         "idle_workers": [m.id for m in machines
@@ -650,5 +804,6 @@ def api_route(actor, args) -> dict:
 def api_board(actor, args) -> dict:
     """Owner-only fleet board HTML for the same declared fleet + jobs."""
     _require_owner(actor)
-    machines, jobs = _parse_fleet_args(args)
-    return {"html": render_board(machines, route_all(jobs, machines))}
+    machines, jobs, health = _parse_fleet_args(args)
+    return {"html": render_board(machines, route_all(jobs, machines),
+                                 health)}
