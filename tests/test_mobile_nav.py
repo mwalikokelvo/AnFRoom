@@ -1,0 +1,114 @@
+"""Mobile bottom tab bar + fast-scroll top-actions hide.
+
+The bar is the existing rail (same five groups, same uiShell mapping
+in app.js) restyled fixed at the bottom under 820px; no desk moves.
+Hiding needs a fast downward scroll past the top; restoring needs a
+longer scroll up, near-top, focus, or scroll stop (hysteresis).
+No animation is added, so reduced-motion is safe by construction.
+Device/screenshot proof stays UNVERIFIED until seen on a phone.
+"""
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import unittest
+
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+
+
+class MobileNavTests(unittest.TestCase):
+    def test_rail_groups_unchanged_and_wired(self):
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        rail = html[html.index('<nav class="rail"'):html.index("</nav>", html.index('<nav class="rail"'))]
+        self.assertEqual(
+            re.findall(r'data-group="([^"]+)"', rail),
+            ["overview", "work", "partners", "code", "more"])
+        self.assertIn('<script src="/mobile-nav.js" defer>', html)
+        sw = (STATIC / "sw.js").read_text(encoding="utf-8")
+        self.assertIn('"/mobile-nav.js"', sw)
+        self.assertIn("kevo-room-shell-v18", sw)
+        server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
+        self.assertIn('"/mobile-nav.js": ("mobile-nav.js"', server)
+
+    def test_bottom_bar_css_and_desktop_rail_kept(self):
+        css = (STATIC / "styles.css").read_text(encoding="utf-8")
+        # Desktop: sticky top rail untouched.
+        self.assertIn(".rail{position:sticky;top:5.2rem", css)
+        block = css[css.index("Mobile bottom tab bar"):]
+        for needle in ("@media (max-width:820px)",
+                       ".rail{position:fixed",
+                       "grid-template-columns:repeat(5,minmax(0,1fr))",
+                       "env(safe-area-inset-bottom)",
+                       "min-height:3.5rem",
+                       "#pill{bottom:calc(env(safe-area-inset-bottom) + 5.4rem)}",
+                       ".form-actions{bottom:calc(env(safe-area-inset-bottom) + 15.4rem)}",
+                       "body.top-actions-hidden .top-actions:not(:focus-within){display:none}"):
+            self.assertIn(needle, block)
+        # Thumb floor: never shrink a tab under 48px wide.
+        self.assertNotIn("min-width:0", block)
+        # Reduced motion: nothing animates in this block, and the
+        # global reduced-motion rule still stands.
+        self.assertNotIn("transition", block)
+        self.assertNotIn("animation", block)
+        self.assertIn("@media (prefers-reduced-motion:reduce)", css)
+
+    def test_scroll_hide_hysteresis_behaviour(self):
+        source = (STATIC / "mobile-nav.js").read_text(encoding="utf-8")
+        for needle in ('matchMedia("(max-width: 820px)")', "passive: true",
+                       "top-actions-hidden", "focusin"):
+            self.assertIn(needle, source)
+        if not shutil.which("node"):
+            self.skipTest("Node unavailable; source guards checked, "
+                          "behaviour UNVERIFIED")
+        script = "const source=" + json.dumps(source) + ";\n" + r"""
+const a = require('node:assert/strict');
+let now = 1000; Date.now = () => now;
+const classes = new Set();
+let scroll, focusin, timerFn;
+const bar = { contains: e => e === 'inside',
+              addEventListener: (t, f) => { focusin = f; } };
+global.document = { querySelector: () => bar, activeElement: null,
+  body: { classList: { add: c => classes.add(c),
+                       remove: c => classes.delete(c) } } };
+const mq = { matches: true, addEventListener: () => {} };
+global.window = { scrollY: 0, matchMedia: () => mq,
+  addEventListener: (t, f, o) => { scroll = f; a.equal(o.passive, true); } };
+global.setTimeout = f => { timerFn = f; return 1; };
+global.clearTimeout = () => {};
+eval(source);
+const hidden = () => classes.has('top-actions-hidden');
+const go = (y, dt) => { now += dt; window.scrollY = y; scroll(); };
+// Slow downward scroll never hides.
+go(300, 1000); go(340, 100); a.equal(hidden(), false);
+// Fast downward scroll past the top hides.
+go(340, 200); go(430, 50); a.equal(hidden(), true);
+// Hysteresis: a small scroll up does not restore...
+go(400, 50); a.equal(hidden(), true);
+// ...a longer deliberate scroll up does.
+go(350, 50); a.equal(hidden(), false);
+// Fast again hides; scrolling stopping restores.
+go(350, 200); go(460, 50); a.equal(hidden(), true);
+timerFn(); a.equal(hidden(), false);
+// Focus inside the actions blocks hiding.
+document.activeElement = 'inside';
+go(460, 200); go(580, 50); a.equal(hidden(), false);
+document.activeElement = null;
+// Desktop width never hides.
+mq.matches = false;
+go(580, 200); go(700, 50); a.equal(hidden(), false);
+// Near the top always restores; shallow fast scroll never hides.
+mq.matches = true;
+go(700, 200); go(820, 50); a.equal(hidden(), true);
+go(100, 50); a.equal(hidden(), false);
+go(0, 200); go(150, 50); a.equal(hidden(), false);
+console.log('mobile-nav hysteresis ok');
+"""
+        result = subprocess.run(["node", "-e", script],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("hysteresis ok", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

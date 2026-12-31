@@ -21,6 +21,7 @@ STATIC_FILES = {
     "/control-room.js": ("control-room.js", "text/javascript; charset=utf-8"),
     "/retention.js": ("retention.js", "text/javascript; charset=utf-8"),
     "/twins.js": ("twins.js", "text/javascript; charset=utf-8"),
+    "/mobile-nav.js": ("mobile-nav.js", "text/javascript; charset=utf-8"),
     "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
     "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
     "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
