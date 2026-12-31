@@ -30,7 +30,7 @@
   var note = el("p", "Free resources for development, tools, privacy " +
     "and learning — official sites only, honestly labelled. This " +
     "shelf downloads nothing itself: open the official site for any " +
-    "download, account or terms. “Verify on site” means the licence " +
+    "download, account or terms. 'Verify on site' means the licence " +
     "and cost were not evident and must be checked there.");
   note.className = "meta";
   root.appendChild(note);
