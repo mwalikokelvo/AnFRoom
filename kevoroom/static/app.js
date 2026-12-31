@@ -1832,7 +1832,7 @@ $("backup-create").addEventListener("click", async () => {
     work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","fleet-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   const lazyDone={};
   function lazy(name,host,label,after){
@@ -1849,6 +1849,7 @@ $("backup-create").addEventListener("click", async () => {
     // Lazy panels load on first opening their group, never cold load.
     if(group==="more"){lazy("listing-pack.js","lp-form","Project pack");
       lazy("bridge.js","br-app","Bridge");
+      lazy("fleet-board.js","fleet-app","Fleet Board");
       lazy("toolbox.js","toolbox-app","Toolbox");
       lazy("security-desk.js","security-desk-app","Security desk");
       lazy("agent-guard.js","agent-guard-app","Agent guards");
