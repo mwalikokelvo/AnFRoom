@@ -295,9 +295,18 @@ class SealedTypedTest(unittest.TestCase):
         try:
             payload = b"x" * 60000
             frame = b"\x01\xfe" + struct.pack("!H", len(payload)) + payload
-            right.sendall(frame + frame)  # two fragments, never FIN
+            # Send from a thread: 120k exceeds the macOS socketpair
+            # buffer, so a blocking sendall here deadlocks before
+            # recv_text ever reads (hung the macos CI job to timeout).
+            def _send():
+                try:
+                    right.sendall(frame + frame)
+                except OSError:
+                    pass  # receiver capped and closed; that is the point
+            sender = threading.Thread(target=_send, daemon=True)
+            sender.start()  # two fragments, never FIN
             with self.assertRaises(ConnectionError):
-                conn.recv_text(timeout=2)
+                conn.recv_text(timeout=5)
         finally:
             left.close(); right.close()
 
