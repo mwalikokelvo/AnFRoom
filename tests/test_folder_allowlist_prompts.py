@@ -60,6 +60,16 @@ class FolderAgent(unittest.TestCase):
         with self.assertRaises(ValueError):
             inject_agents("<!-- folder-agent:begin -->\nno end\n", "A")
 
+    def test_write_refuses_symlinked_shelf_and_inject_secret(self):
+        with tempfile.TemporaryDirectory() as root, \
+                tempfile.TemporaryDirectory() as outside:
+            os.symlink(outside, os.path.join(root, "inbox"))
+            with self.assertRaises(ValueError):
+                write_template(root, "A")
+            self.assertEqual(os.listdir(outside), [])
+        with self.assertRaises(ValueError):
+            inject_agents("# Mine\n", "A", purpose=f"use {FAKE_SECRET}")
+
     def test_template_rejects_traversal_and_secret_purpose(self):
         with self.assertRaises(ValueError):
             template_files("../evil")

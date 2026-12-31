@@ -2,9 +2,11 @@
 import gzip, hashlib, json, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from .account_sync import default_store, is_account_path
 from .core import Room
 from .hardening import RateLimiter, WebPolicy, verify_github_signature
 from .imports import loads_bounded
+from .downloads import DownloadManager
 from .update_check import UpdateChecker
 
 STATIC = Path(__file__).parent / "static"
@@ -12,10 +14,40 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/account-sync.js": ("account-sync.js", "text/javascript; charset=utf-8"),
     "/listing-pack.js": ("listing-pack.js", "text/javascript; charset=utf-8"),
     "/portable.js": ("portable.js", "text/javascript; charset=utf-8"),
     "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
     "/folderlib.js": ("folderlib.js", "text/javascript; charset=utf-8"),
+    "/control-room.js": ("control-room.js", "text/javascript; charset=utf-8"),
+    "/retention.js": ("retention.js", "text/javascript; charset=utf-8"),
+    "/twins.js": ("twins.js", "text/javascript; charset=utf-8"),
+    "/analytics.js": ("analytics.js", "text/javascript; charset=utf-8"),
+    "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
+    "/toolbox.js": ("toolbox.js", "text/javascript; charset=utf-8"),
+    "/security-desk.js": ("security-desk.js", "text/javascript; charset=utf-8"),
+    "/more.js": ("more.js", "text/javascript; charset=utf-8"),
+    "/bridge.js": ("bridge.js", "text/javascript; charset=utf-8"),
+    "/code.js": ("code.js", "text/javascript; charset=utf-8"),
+    "/seven-layers.js": ("seven-layers.js", "text/javascript; charset=utf-8"),
+    "/stack-desk.js": ("stack-desk.js", "text/javascript; charset=utf-8"),
+    "/agent-guard.js": ("agent-guard.js", "text/javascript; charset=utf-8"),
+    "/key-shield.js": ("key-shield.js", "text/javascript; charset=utf-8"),
+    "/self-improve.js": ("self-improve.js", "text/javascript; charset=utf-8"),
+    "/drift-gates.js": ("drift-gates.js", "text/javascript; charset=utf-8"),
+    "/paved-paths.js": ("paved-paths.js", "text/javascript; charset=utf-8"),
+    "/factory-dispatch.js": ("factory-dispatch.js", "text/javascript; charset=utf-8"),
+    "/fresh-probe.js": ("fresh-probe.js", "text/javascript; charset=utf-8"),
+    "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
+    "/free-shelf.js": ("free-shelf.js", "text/javascript; charset=utf-8"),
+    "/update.js": ("update.js", "text/javascript; charset=utf-8"),
+    "/fonts/AlwaysForeverSans-Regular.woff2": ("fonts/AlwaysForeverSans-Regular.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverSans-Bold.woff2": ("fonts/AlwaysForeverSans-Bold.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverSans-Display.woff2": ("fonts/AlwaysForeverSans-Display.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverMono-Regular.woff2": ("fonts/AlwaysForeverMono-Regular.woff2", "font/woff2"),
+    "/fonts/AlwaysForeverMono-Bold.woff2": ("fonts/AlwaysForeverMono-Bold.woff2", "font/woff2"),
+    "/signal.js": ("signal.js", "text/javascript; charset=utf-8"),
+    "/decisions.js": ("decisions.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
@@ -62,6 +94,18 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "start_run", "update_run", "create_routine", "list_routines",
          "set_routine_enabled", "delete_routine", "run_routine",
          "routines_tick",
+         "twin_snapshot", "twin_counts", "twin_receipt", "twin_contact_add", "twin_deal_add",
+         "twin_deal_move", "twin_account_add", "twin_entry_post",
+         "twin_issue_add", "twin_issue_move", "twin_flow_add", "twin_flow_run",
+         "twin_dictation_insert", "twin_block_add", "twin_block_toggle",
+         "twin_database_view",
+         "la_consent_state", "la_consent_set", "la_capture",
+         "la_error_capture", "la_survey_respond", "la_funnel",
+         "la_flag_set", "la_flag_evaluate", "la_flag_list",
+         "la_flag_delete", "la_snapshot", "la_export", "la_delete",
+         "tip_snapshot", "tip_add", "tip_import_csv", "tip_thanks",
+         "tip_features", "tip_entitlement_create", "tip_check_access",
+         "tip_export_csv", "tip_receipt",
          "tracker_snapshot", "brief_add", "brief_ack", "brief_resend",
          "brief_delete", "ack_routine_add", "ack_routine_set_enabled",
          "ack_routine_delete", "lesson_check_add", "lesson_check_delete",
@@ -131,7 +175,8 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "desk_update_approve_restart",
          "attach_prompt_gate", "validate_prompt_gate", "compile_prompt",
          "teachback_start", "teachback_check", "listing_draft",
-         "listing_repo_metrics", "harness_compare",
+         "listing_repo_metrics", "shorts_check", "shorts_verdict",
+         "harness_compare",
          "harness_one_line", "harness_selection", "harness_dispatch",
          "harness_context", "harness_tool_calls", "harness_usage",
          "harness_review", "harness_board", "harness_dispatch_tasks",
@@ -141,10 +186,24 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "token_issue", "token_rotate", "token_revoke",
          "token_revoke_all", "token_list",
          "factory_start", "factory_submit", "factory_verdict",
-         "factory_escalate", "factory_decide", "factory_job",
+         "factory_fix", "factory_escalate", "factory_decide", "factory_job",
          "factory_board", "factory_export", "factory_failure",
          "factory_ci_record", "factory_lesson_promote",
-         "factory_metrics",
+         "factory_metrics", "factory_video_agent",
+         "factory_video_proof",
+         "self_improve_status", "self_improve_set_enabled",
+         "self_improve_request_disable",
+         "self_improve_decide_disable",
+         "self_improve_register_target", "self_improve_observe",
+         "self_improve_propose", "self_improve_review",
+         "self_improve_fix", "self_improve_prove",
+         "self_improve_apply", "self_improve_rollback",
+         "self_improve_attempt", "self_improve_ledger",
+         "self_improve_export", "self_improve_synthetic_proof",
+         "drift_status", "drift_set_preset", "drift_declare",
+         "drift_check", "drift_advance", "drift_needs_you",
+         "drift_inject_opinion", "drift_summary",
+         "drift_synthetic_proof",
          "council_opinion", "council_challenge", "council_rebut",
          "council_adjudicate", "council_packet", "council_plan",
          "council_escape", "council_escape_close",
@@ -164,19 +223,49 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "session_get", "session_append", "session_compact",
          "session_queue", "session_run_faux", "session_receipt",
          "portable_put", "portable_import", "portable_export",
-         "portable_list", "decision_ask", "decision_answer",
+         "portable_list", "decision_board", "launchpad_create",
+         "launchpad_list", "launchpad_pickup", "launchpad_release",
+         "launchpad_proof", "decision_ask", "decision_answer",
          "decision_withdraw", "decision_asks", "review_record",
          "review_status", "review_resolve_escalation",
+         "fleet_route", "fleet_board",
+         "control_board", "control_session_create",
+         "control_session_transition", "control_session_pin",
+         "control_session_delete", "control_diff_attach",
+         "control_diff_get", "control_diff_included",
+         "control_agent_add", "control_agent_list",
+         "control_agent_remove", "control_agent_test",
+         "control_receipt",
          "workflow_reframe", "workflow_start", "workflow_list",
          "workflow_get", "workflow_fill", "workflow_advance",
          "file_intake_begin", "file_intake_chunk", "file_intake_preview",
          "file_intake_commit", "file_intake_cancel", "file_intake_list",
          "file_intake_get", "file_intake_delete",
-         "file_intake_download", "file_intake_page"]
+         "file_intake_download", "file_intake_page",
+         "toolbox_catalog", "toolbox_run",
+         "security_scan", "security_panel",
+         "guard_state", "guard_risk_map", "guard_scopes",
+         "guard_grant", "guard_revoke", "guard_tool_call",
+         "guard_approval_request", "guard_approval_list",
+         "guard_approval_decide", "guard_receipts", "guard_verify",
+         "guard_alerts", "guard_monitor_disable",
+         "guard_receipts_clear", "guard_trifecta_check",
+         "shelf_catalog", "shelf_qr", "free_shelf_catalog",
+         "key_shield_register", "key_shield_list", "key_shield_send",
+         "key_shield_forget", "key_shield_audit",
+         "seven_layers_plan", "seven_layers_cost_model",
+         "dataset_clean_local", "finetune_dataset_build",
+         "injection_guard_test",
+         "stack_catalog", "stack_pick", "stack_cost", "stack_plan",
+         "factory_skill_plan", "factory_story_shorts",
+         "factory_claim_check",
+         "probe_plan", "probe_report"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
                      "e2ee_status", "export", "presence"}
+PORTABLE_METHODS = {"portable_put", "portable_import",
+                    "portable_export", "portable_list"}
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
@@ -188,10 +277,11 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
         # Bucket by client only: keying on the unauthenticated token would
         # let token rotation mint a fresh bucket per request.
         limiter.check(str(client_key), category)
-    # Dispatch-level locking for E2EE read paths (and bootstrap registration)
-    # so a concurrent revoke/rotation/pause cannot interleave with a read.
+    # Dispatch-level locking for E2EE reads, portable operations and bootstrap
+    # registration, so revoke/rotation/pause cannot interleave with auth and use.
     try:
-        if method in E2EE_READ_METHODS or method == "register_agent":
+        if (method in E2EE_READ_METHODS or method in PORTABLE_METHODS
+                or method in ("register_agent", "signal_receipt")):
             with room.lock:
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
@@ -215,6 +305,22 @@ def _dispatch(room, token, method, args):
                                        args.get("capabilities"), args.get("kind"), args.get("email"))
         return room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
     actor = room.auth(token)
+    # Agent-threat guards run before any handler: fence + trifecta on
+    # external-capable methods, Factory decisions owner-only, both
+    # receipted in the independent monitor (agent_guard.py).
+    __import__("kevoroom.agent_guard", fromlist=["enforce_dispatch"]).enforce_dispatch(room, actor, method, args)
+    # Seven-layers injection guard: after (never instead of) the
+    # agent guard; blocks exfiltration/override content from
+    # non-owner actors on content-bearing methods.
+    __import__("kevoroom.seven_layers", fromlist=["enforce_injection_guard"]).enforce_injection_guard(actor, method, args)
+    if method == "signal_receipt":
+        from .signal_export import receipt
+        # Dispatch holds the room lock across auth, owner recheck and probe.
+        room._require_owner(actor)
+        if args:
+            raise ValueError("signal_receipt takes no arguments")
+        code, _ = health(room)
+        return receipt(code == 200)
     fn = {
         "whoami": lambda: {"agent_id": actor["id"], "name": actor["name"],
                            "role": actor["role"], "kind": actor.get("kind")},
@@ -242,6 +348,8 @@ def _dispatch(room, token, method, args):
         "teachback_check": lambda: __import__("kevoroom.teachback", fromlist=["check"]).check(args.get("source", ""), args.get("explanation", ""), args.get("mode", "anf")),
         "listing_draft": lambda: __import__("kevoroom.listing_draft", fromlist=["build_draft"]).build_draft(args.get("spec") or {}),
         "listing_repo_metrics": lambda: __import__("kevoroom.listing_draft", fromlist=["repo_metrics"]).repo_metrics(args.get("path", "."), args.get("as_of", "")),
+        "shorts_check": lambda: __import__("kevoroom.shorts_desk", fromlist=["check_script"]).check_script(args.get("spec") or {}),
+        "shorts_verdict": lambda: __import__("kevoroom.shorts_desk", fromlist=["metrics_verdict"]).metrics_verdict(args.get("rows") or []),
         "harness_compare": lambda: __import__("kevoroom.harness_runs", fromlist=["compare"]).compare(args.get("runs") or [], args.get("need", "decide-and-prove")),
         "harness_one_line": lambda: __import__("kevoroom.harness_runs", fromlist=["one_line_change"]).one_line_change(args.get("before") or {}, args.get("after") or {}),
         "harness_selection": lambda: __import__("kevoroom.harness_runs", fromlist=["selection_gate"]).selection_gate(args.get("parent") or {}, args.get("candidate") or {}),
@@ -272,6 +380,12 @@ def _dispatch(room, token, method, args):
         "portable_import": lambda: __import__("kevoroom.portable_store", fromlist=["import_bundle"]).import_bundle(room, actor, args["room"], args.get("bundle", "")),
         "portable_export": lambda: __import__("kevoroom.portable_store", fromlist=["export_bundle"]).export_bundle(room, actor, args["room"]),
         "portable_list": lambda: __import__("kevoroom.portable_store", fromlist=["list_records"]).list_records(room, actor, args["room"]),
+        "decision_board": lambda: __import__("kevoroom.human_gate", fromlist=["board"]).board(room, actor, args["room"]),
+        "launchpad_create": lambda: __import__("kevoroom.launchpad", fromlist=["create"]).create(room, actor, args["room"], args["title"], args["check_kind"], args["check_expect"], args.get("gate")),
+        "launchpad_list": lambda: __import__("kevoroom.launchpad", fromlist=["list_cards"]).list_cards(room, actor, args["room"], args.get("state")),
+        "launchpad_pickup": lambda: __import__("kevoroom.launchpad", fromlist=["pickup"]).pickup(room, actor, args["card_id"]),
+        "launchpad_release": lambda: __import__("kevoroom.launchpad", fromlist=["release"]).release(room, actor, args["card_id"]),
+        "launchpad_proof": lambda: __import__("kevoroom.launchpad", fromlist=["submit_proof"]).submit_proof(room, actor, args["card_id"], args["proof"]),
         "decision_ask": lambda: __import__("kevoroom.human_gate", fromlist=["ask"]).ask(room, actor, args["room"], args["workstream"], args["question"], args.get("recommendation", ""), args.get("options")),
         "decision_answer": lambda: __import__("kevoroom.human_gate", fromlist=["answer"]).answer(room, actor, args["ask_id"], args["answer"]),
         "decision_withdraw": lambda: __import__("kevoroom.human_gate", fromlist=["withdraw"]).withdraw(room, actor, args["ask_id"]),
@@ -279,6 +393,21 @@ def _dispatch(room, token, method, args):
         "review_record": lambda: __import__("kevoroom.human_gate", fromlist=["record_review"]).record_review(room, actor, args["room"], args["workstream"], args["head_sha"], args["verdict"]),
         "review_status": lambda: __import__("kevoroom.human_gate", fromlist=["review_status"]).review_status(room, actor, args["room"], args["workstream"], args["current_head_sha"]),
         "review_resolve_escalation": lambda: __import__("kevoroom.human_gate", fromlist=["resolve_escalation"]).resolve_escalation(room, actor, args["room"], args["workstream"], args.get("note", "")),
+        "fleet_route": lambda: __import__("kevoroom.fleet", fromlist=["api_route"]).api_route(actor, args),
+        "control_board": lambda: __import__("kevoroom.control_room", fromlist=["board"]).board(room, actor),
+        "control_session_create": lambda: __import__("kevoroom.control_room", fromlist=["create_session"]).create_session(room, actor, args),
+        "control_session_transition": lambda: __import__("kevoroom.control_room", fromlist=["transition"]).transition(room, actor, args),
+        "control_session_pin": lambda: __import__("kevoroom.control_room", fromlist=["set_pinned"]).set_pinned(room, actor, args),
+        "control_session_delete": lambda: __import__("kevoroom.control_room", fromlist=["delete_session"]).delete_session(room, actor, args),
+        "control_diff_attach": lambda: __import__("kevoroom.control_room", fromlist=["attach_diff"]).attach_diff(room, actor, args),
+        "control_diff_get": lambda: __import__("kevoroom.control_room", fromlist=["session_diff"]).session_diff(room, actor, args),
+        "control_diff_included": lambda: __import__("kevoroom.control_room", fromlist=["set_included"]).set_included(room, actor, args),
+        "control_agent_add": lambda: __import__("kevoroom.control_room", fromlist=["add_agent"]).add_agent(room, actor, args),
+        "control_agent_list": lambda: __import__("kevoroom.control_room", fromlist=["list_agents"]).list_agents(room, actor),
+        "control_agent_remove": lambda: __import__("kevoroom.control_room", fromlist=["remove_agent"]).remove_agent(room, actor, args),
+        "control_agent_test": lambda: __import__("kevoroom.control_room", fromlist=["test_agent"]).test_agent(room, actor, args),
+        "control_receipt": lambda: __import__("kevoroom.control_room", fromlist=["receipt"]).receipt(room, actor, args),
+        "fleet_board": lambda: __import__("kevoroom.fleet", fromlist=["api_board"]).api_board(actor, args),
         "workflow_reframe": lambda: __import__("kevoroom.workflow_files", fromlist=["reframe"]).reframe(args.get("title", ""), args.get("outcome", "")),
         "workflow_start": lambda: __import__("kevoroom.workflow_files", fromlist=["start"]).start(room, actor, args["room"], args.get("title", ""), args.get("outcome", ""), args.get("required"), args.get("provided"), args.get("stages")),
         "workflow_list": lambda: __import__("kevoroom.workflow_files", fromlist=["list_jobs"]).list_jobs(room, actor, args.get("room")),
@@ -295,9 +424,50 @@ def _dispatch(room, token, method, args):
         "file_intake_delete": lambda: __import__("kevoroom.intake", fromlist=["delete_file"]).delete_file(room, actor, args["file_id"]),
         "file_intake_download": lambda: __import__("kevoroom.intake", fromlist=["download_original"]).download_original(room, actor, args["file_id"], args.get("offset", 0), args.get("limit", 262144)),
         "file_intake_page": lambda: __import__("kevoroom.intake", fromlist=["cbz_page"]).cbz_page(room, actor, args["file_id"], args.get("page", 0), args.get("offset", 0), args.get("limit", 262144)),
-        "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private")),
-        "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested")),
-        "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity")),
+        "toolbox_catalog": lambda: __import__("kevoroom.toolbox", fromlist=["catalog"]).catalog(),
+        "toolbox_run": lambda: __import__("kevoroom.toolbox", fromlist=["run"]).run(args.get("tool", ""), args.get("args") or {}),
+        "security_scan": lambda: __import__("kevoroom.security_desk", fromlist=["scan_for_actor"]).scan_for_actor(actor, args.get("path", "")),
+        "security_panel": lambda: __import__("kevoroom.security_desk", fromlist=["panel_snapshot"]).panel_snapshot(),
+        "seven_layers_plan": lambda: __import__("kevoroom.seven_layers", fromlist=["seven_layers_plan"]).seven_layers_plan(args.get("spec") or {}),
+        "seven_layers_cost_model": lambda: __import__("kevoroom.seven_layers", fromlist=["cost_model"]).cost_model(args.get("spec") or {}),
+        "dataset_clean_local": lambda: __import__("kevoroom.seven_layers", fromlist=["dataset_clean_local"]).dataset_clean_local(actor, args.get("chats")),
+        "finetune_dataset_build": lambda: __import__("kevoroom.seven_layers", fromlist=["finetune_dataset_build"]).finetune_dataset_build(actor, args.get("pairs"), args.get("spec") or {}),
+        "injection_guard_test": lambda: __import__("kevoroom.seven_layers", fromlist=["injection_guard_test"]).injection_guard_test(args.get("extra")),
+        "stack_catalog": lambda: __import__("kevoroom.stack_desk", fromlist=["catalog"]).owner_call(actor, "catalog", args.get("spec") or {}),
+        "stack_pick": lambda: __import__("kevoroom.stack_desk", fromlist=["pick"]).owner_call(actor, "pick", args.get("spec") or {}),
+        "stack_cost": lambda: __import__("kevoroom.stack_desk", fromlist=["cost"]).owner_call(actor, "cost", args.get("spec") or {}),
+        "stack_plan": lambda: __import__("kevoroom.stack_desk", fromlist=["plan"]).owner_call(actor, "plan", args.get("spec") or {}),
+        "factory_skill_plan": lambda: __import__("kevoroom.factory_dispatch", fromlist=["skill_mastery_plan"]).skill_mastery_plan(args.get("spec") or {}),
+        "factory_story_shorts": lambda: __import__("kevoroom.factory_dispatch", fromlist=["story_shorts_pack"]).story_shorts_pack(args.get("spec") or {}),
+        "factory_claim_check": lambda: __import__("kevoroom.factory_dispatch", fromlist=["claim_check"]).claim_check(),
+        "probe_plan": lambda: __import__("kevoroom.fresh_probe", fromlist=["plan"]).plan(args.get("spec") or {}),
+        "probe_report": lambda: __import__("kevoroom.fresh_probe", fromlist=["report"]).report(args.get("spec") or {}),
+        "guard_state": lambda: __import__("kevoroom.agent_guard", fromlist=["state"]).state(room, actor),
+        "guard_risk_map": lambda: __import__("kevoroom.agent_guard", fromlist=["risk_map"]).risk_map(room, actor),
+        "guard_scopes": lambda: {"scopes": __import__("kevoroom.agent_guard", fromlist=["scopes"]).scopes(room, actor)},
+        "guard_grant": lambda: __import__("kevoroom.agent_guard", fromlist=["grant"]).grant(room, actor, args["agent_id"], args.get("tool", ""), args.get("action", "")),
+        "guard_revoke": lambda: __import__("kevoroom.agent_guard", fromlist=["revoke"]).revoke(room, actor, args["agent_id"], args.get("tool", ""), args.get("action", "")),
+        "guard_tool_call": lambda: __import__("kevoroom.agent_guard", fromlist=["tool_call"]).tool_call(room, actor, args.get("tool", ""), args.get("action", ""), args.get("payload"), args.get("destination"), args.get("context"), args.get("approval_id")),
+        "guard_approval_request": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_request"]).approval_request(room, actor, args.get("tool", ""), args.get("action", ""), args.get("payload"), args.get("summary", ""), args.get("destination"), args.get("context")),
+        "guard_approval_list": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_list"]).approval_list(room, actor, args.get("status")),
+        "guard_approval_decide": lambda: __import__("kevoroom.agent_guard", fromlist=["approval_decide"]).approval_decide(room, actor, args["approval_id"], bool(args.get("approve"))),
+        "guard_receipts": lambda: {"receipts": __import__("kevoroom.agent_guard", fromlist=["receipts"]).receipts(room, actor, args.get("limit", 100))},
+        "guard_verify": lambda: __import__("kevoroom.agent_guard", fromlist=["verify_receipts"]).verify_receipts(room),
+        "guard_alerts": lambda: {"alerts": __import__("kevoroom.agent_guard", fromlist=["alerts"]).alerts(room, actor)},
+        "guard_monitor_disable": lambda: __import__("kevoroom.agent_guard", fromlist=["monitor_disable"]).monitor_disable(room, actor, "disable"),
+        "guard_receipts_clear": lambda: __import__("kevoroom.agent_guard", fromlist=["monitor_disable"]).monitor_disable(room, actor, "clear_receipts"),
+        "guard_trifecta_check": lambda: __import__("kevoroom.agent_guard", fromlist=["trifecta_check"]).trifecta_check(__import__("kevoroom.agent_guard", fromlist=["trifecta_legs"]).trifecta_legs(__import__("kevoroom.agent_guard", fromlist=["classify_payload"]).classify_payload(args.get("payload")), args.get("action", "read"), args.get("destination"), args.get("context"))),
+        "key_shield_register": lambda: room.key_shield_register(actor, args["name"], args["host"], args["header"], args["secret"], args.get("ttl_seconds", 900), args.get("agents"), args.get("max_uses"), args.get("scheme", "https")),
+        "key_shield_list": lambda: room.key_shield_list(actor),
+        "key_shield_send": lambda: room.key_shield_send(actor, args["name"], args["method"], args["url"], args.get("headers"), args.get("body")),
+        "key_shield_forget": lambda: room.key_shield_forget(actor, args["name"]),
+        "key_shield_audit": lambda: room.key_shield_audit(actor),
+        "shelf_catalog": lambda: __import__("kevoroom.app_shelf", fromlist=["catalog"]).catalog(installed=args.get("installed") or {}),
+        "shelf_qr": lambda: __import__("kevoroom.app_shelf", fromlist=["qr_for"]).qr_for(args.get("app", ""), args.get("asset", ""), args.get("base", "")),
+        "free_shelf_catalog": lambda: __import__("kevoroom.free_shelf", fromlist=["catalog"]).catalog(args.get("query", ""), args.get("category", "")),
+        "factory_start": lambda: room.factory_start(actor, args["task_id"], args.get("surfaces"), args.get("assumptions"), args.get("acceptance_criteria"), args.get("risk", "normal"), args.get("harness"), args.get("identity"), args.get("sensitivity", "private"), args.get("budget")),
+        "factory_submit": lambda: room.factory_submit(actor, args["task_id"], args.get("head_sha"), args.get("checks"), args.get("pr_ref"), args.get("not_tested"), args.get("corrections"), args.get("proof_pack")),
+        "factory_verdict": lambda: room.factory_verdict(actor, args["task_id"], args.get("lens"), args.get("verdict"), args.get("head_sha"), args.get("findings"), args.get("criteria_met"), args.get("criteria_unmet"), args.get("evidence", ""), args.get("identity"), args.get("corrections"), args.get("proof_pack")),
         "council_opinion": lambda: room.council_opinion(actor, args["task_id"], args.get("lens"), args.get("stance"), args.get("head_sha"), findings=args.get("findings"), evidence=args.get("evidence", ""), identity=args.get("identity"), usage=args.get("usage"), blind=bool(args.get("blind"))),
         "council_challenge": lambda: room.council_challenge(actor, args["task_id"], args.get("head_sha"), args.get("findings"), evidence=args.get("evidence", ""), lens=args.get("lens", "general"), identity=args.get("identity"), usage=args.get("usage")),
         "council_rebut": lambda: room.council_rebut(actor, args["task_id"], args.get("parent_id"), evidence=args.get("evidence", ""), findings=args.get("findings"), stance=args.get("stance", "disputes"), identity=args.get("identity"), usage=args.get("usage")),
@@ -306,8 +476,9 @@ def _dispatch(room, token, method, args):
         "council_plan": lambda: room.council_plan(actor, args.get("available_identities"), args.get("risk", "normal"), args.get("sensitivity", "private")),
         "council_escape": lambda: room.council_escape(actor, args["task_id"], args.get("head_sha"), args.get("what"), args.get("evidence", "")),
         "council_escape_close": lambda: room.council_escape_close(actor, args.get("escape_id"), args.get("regression_ref"), args.get("fix_sha")),
+        "factory_fix": lambda: room.factory_fix(actor, args["task_id"], args.get("finding_id"), args.get("summary"), args.get("proof"), args.get("head_sha")),
         "factory_escalate": lambda: room.factory_escalate(actor, args["task_id"], args.get("questions")),
-        "factory_decide": lambda: room.factory_decide(actor, args["task_id"], args.get("action"), args.get("note", "")),
+        "factory_decide": lambda: room.factory_decide(actor, args["task_id"], args.get("action"), args.get("note", ""), args.get("proof_pack")),
         "factory_job": lambda: room.factory_job(actor, args["task_id"]),
         "factory_board": lambda: room.factory_board(actor),
         "factory_export": lambda: room.factory_export(actor, args["task_id"]),
@@ -315,6 +486,33 @@ def _dispatch(room, token, method, args):
         "factory_ci_record": lambda: room.factory_ci_record(actor, args["task_id"], args.get("head_sha"), args.get("result"), args.get("minutes")),
         "factory_lesson_promote": lambda: room.factory_lesson_promote(actor, args.get("lesson_text")),
         "factory_metrics": lambda: room.factory_metrics(actor),
+        "factory_video_agent": lambda: room.factory_video_agent(actor, args["task_id"], args.get("beats"), args.get("skill_md"), args.get("top3"), args.get("source_url", ""), args.get("provider", "local"), args.get("source_visibility")),
+        "factory_video_proof": lambda: room.factory_video_proof(actor, args["task_id"], args.get("command"), args.get("result"), args.get("receipt", ""), args.get("head_sha")),
+        "self_improve_status": lambda: room.self_improve_status(actor),
+        "self_improve_set_enabled": lambda: room.self_improve_set_enabled(actor, args.get("enabled")),
+        "self_improve_request_disable": lambda: room.self_improve_request_disable(actor, args.get("reason", "")),
+        "self_improve_decide_disable": lambda: room.self_improve_decide_disable(actor, args["request_id"], args.get("approve")),
+        "self_improve_register_target": lambda: room.self_improve_register_target(actor, args.get("name"), args.get("value"), args.get("rule")),
+        "self_improve_observe": lambda: room.self_improve_observe(actor),
+        "self_improve_propose": lambda: room.self_improve_propose(actor, args["cycle_id"], args.get("value"), args.get("rationale"), args.get("action", "fix_local"), args.get("flags"), bool(args.get("owner_approved"))),
+        "self_improve_review": lambda: room.self_improve_review(actor, args["cycle_id"], args.get("verdict"), args.get("weakest", ""), args.get("evidence", "")),
+        "self_improve_fix": lambda: room.self_improve_fix(actor, args["cycle_id"], args.get("value"), args.get("summary")),
+        "self_improve_prove": lambda: room.self_improve_prove(actor, args["cycle_id"]),
+        "self_improve_apply": lambda: room.self_improve_apply(actor, args["cycle_id"]),
+        "self_improve_rollback": lambda: room.self_improve_rollback(actor, args["cycle_id"]),
+        "self_improve_attempt": lambda: room.self_improve_attempt(actor, args.get("action"), args.get("flags"), bool(args.get("owner_approved"))),
+        "self_improve_ledger": lambda: room.self_improve_ledger(actor, args.get("limit", 200)),
+        "self_improve_export": lambda: room.self_improve_export(actor),
+        "self_improve_synthetic_proof": lambda: room.self_improve_synthetic_proof(actor),
+        "drift_status": lambda: room.drift_status(actor),
+        "drift_set_preset": lambda: room.drift_set_preset(actor, args.get("preset"), args.get("threshold")),
+        "drift_declare": lambda: room.drift_declare(actor, args["task_id"], args.get("intent")),
+        "drift_check": lambda: room.drift_check(actor, args["task_id"], args.get("stage"), args.get("actual"), args.get("findings"), args.get("danger_flags")),
+        "drift_advance": lambda: room.drift_advance(actor, args["task_id"], args.get("stage")),
+        "drift_needs_you": lambda: room.drift_needs_you(actor),
+        "drift_inject_opinion": lambda: room.drift_inject_opinion(actor, args["check_id"], args.get("action"), args.get("opinion", ""), args.get("new_intent")),
+        "drift_summary": lambda: room.drift_summary(actor, args["task_id"]),
+        "drift_synthetic_proof": lambda: room.drift_synthetic_proof(actor),
         "set_pause": lambda: room.set_pause(actor, args["scope"], args.get("target_id"), args.get("paused", True)),
         "revoke_agent": lambda: room.revoke_agent(actor, args["agent_id"]),
         "token_issue": lambda: room.token_issue(
@@ -398,6 +596,44 @@ def _dispatch(room, token, method, args):
         "delete_routine": lambda: room.delete_routine(actor, args["routine_id"]),
         "run_routine": lambda: room.run_routine(actor, args["routine_id"]),
         "routines_tick": lambda: room.routines_tick(actor),
+        "twin_snapshot": lambda: room.twin_snapshot(actor),
+        "twin_counts": lambda: room.twin_counts(actor),
+        "twin_receipt": lambda: room.twin_receipt(actor),
+        "twin_contact_add": lambda: room.twin_contact_add(actor, args["name"], args.get("email",""), args.get("company","")),
+        "twin_deal_add": lambda: room.twin_deal_add(actor, args["contact_id"], args["title"], args.get("amount_cents",0), args.get("probability",0)),
+        "twin_deal_move": lambda: room.twin_deal_move(actor, args["deal_id"], args["stage"]),
+        "twin_account_add": lambda: room.twin_account_add(actor, args["name"], args.get("kind","asset")),
+        "twin_entry_post": lambda: room.twin_entry_post(actor, args["memo"], args["lines"]),
+        "twin_issue_add": lambda: room.twin_issue_add(actor, args["title"], args.get("cycle",""), args.get("priority",0)),
+        "twin_issue_move": lambda: room.twin_issue_move(actor, args["issue_id"], args["state"]),
+        "twin_flow_add": lambda: room.twin_flow_add(actor, args["name"], args["trigger"], args["steps"]),
+        "twin_flow_run": lambda: room.twin_flow_run(actor, args["flow_id"]),
+        "twin_dictation_insert": lambda: room.twin_dictation_insert(actor, args["target"], args["raw"], args.get("source","device")),
+        "twin_block_add": lambda: room.twin_block_add(actor, args["page"], args["type"], args["text"], args.get("props")),
+        "twin_block_toggle": lambda: room.twin_block_toggle(actor, args["block_id"]),
+        "twin_database_view": lambda: room.twin_database_view(actor, args["page"], args.get("filter_prop",""), args.get("filter_value",""), args.get("sort_prop",""), args.get("group_prop","")),
+        "la_consent_state": lambda: room.la_consent_state(actor),
+        "la_consent_set": lambda: room.la_consent_set(actor, args.get("granted")),
+        "la_capture": lambda: room.la_capture(actor, args.get("name",""), args.get("props")),
+        "la_error_capture": lambda: room.la_error_capture(actor, args.get("kind",""), args.get("message","")),
+        "la_survey_respond": lambda: room.la_survey_respond(actor, args.get("question",""), args.get("answer","")),
+        "la_funnel": lambda: room.la_funnel(actor, args.get("steps")),
+        "la_flag_set": lambda: room.la_flag_set(actor, args.get("key",""), args.get("rollout",0), args.get("enabled",True), args.get("variants")),
+        "la_flag_evaluate": lambda: room.la_flag_evaluate(actor, args.get("key","")),
+        "la_flag_list": lambda: room.la_flag_list(actor),
+        "la_flag_delete": lambda: room.la_flag_delete(actor, args.get("key","")),
+        "la_snapshot": lambda: room.la_snapshot(actor),
+        "la_export": lambda: room.la_export(actor),
+        "la_delete": lambda: room.la_delete(actor),
+        "tip_snapshot": lambda: room.tip_snapshot(actor),
+        "tip_add": lambda: room.tip_add(actor, args["amount_cents"], args.get("supporter",""), args.get("currency","USD"), args.get("source","manual"), args.get("external_ref",""), args.get("note",""), args.get("thanks_opt_in",False), args.get("occurred","")),
+        "tip_import_csv": lambda: room.tip_import_csv(actor, args["csv"]),
+        "tip_thanks": lambda: room.tip_thanks(actor),
+        "tip_features": lambda: room.tip_features(actor),
+        "tip_entitlement_create": lambda: room.tip_entitlement_create(actor, args["name"], args.get("label",""), args.get("access","free"), args.get("requires_tip",False), args.get("price_cents",0)),
+        "tip_check_access": lambda: room.tip_check_access(actor, args["feature"], args.get("has_tipped",False)),
+        "tip_export_csv": lambda: room.tip_export_csv(actor),
+        "tip_receipt": lambda: room.tip_receipt(actor),
         "tracker_snapshot": lambda: room.tracker_snapshot(actor),
         "brief_add": lambda: room.brief_add(
             actor, args["bot"], args["title"], args.get("version", "v1"),
@@ -912,10 +1148,19 @@ def _optimizer_overnight(room, owner, environ=None):
     with room.lock:
         return optimizer_tick(room, owner, sources, safe_keys=safe)
 
-def make_handler(room, limiter=None, policy=None, update_checker=None):
+def make_handler(room, limiter=None, policy=None, update_checker=None,
+                 account_store=None, download_manager=None):
     update_checker = update_checker or UpdateChecker()
+    if download_manager is None:
+        # In-app update downloads land beside the database (on the
+        # phone that is the app's private files folder), never in a
+        # browser download folder the user must go hunting through.
+        base = os.path.dirname(os.path.abspath(
+            getattr(room, "db_path", "kevoroom.db")))
+        download_manager = DownloadManager(os.path.join(base, "downloads"))
     limiter = limiter or RateLimiter()
     policy = policy or WebPolicy()  # bad allowlist config fails at startup
+    accounts = account_store or default_store()
     class H(BaseHTTPRequestHandler):
         # HTTP/1.1 keep-alive (every response carries Content-Length):
         # the default HTTP/1.0 paid a fresh connection per asset and
@@ -969,6 +1214,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 and bool(self.headers.get("Authorization", "")[7:].strip())
             bootstrap = path == "/api/register_agent" and not room.db.execute(
                 "SELECT 1 FROM agents WHERE role='owner'").fetchone()
+            bootstrap = bootstrap or is_account_path(path)
             self._cors_origin = policy.check(
                 method, path, self.headers, has_bearer=bearer,
                 bootstrap_open=bootstrap)
@@ -986,7 +1232,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                     raise PermissionError("origin not allowed")
                 self.send_response(204)
                 self.send_header("Access-Control-Allow-Origin", self._cors_origin)
-                self.send_header("Access-Control-Allow-Methods", "GET, POST")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
                 self.send_header("Access-Control-Allow-Headers",
                                  "Authorization, Content-Type")
                 self.send_header("Access-Control-Max-Age", "600")
@@ -997,6 +1243,18 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 self.end_headers()
             except PermissionError as e:
                 self._send(403, {"error": str(e)})
+        def _owner_ok(self):
+            headers = self.headers.get_all("Authorization") or []
+            token = headers[0][7:].strip() if len(headers) == 1 and \
+                headers[0].startswith("Bearer ") else ""
+            if not token:
+                return False
+            try:
+                with room.lock:
+                    room._require_owner(room.auth(token))
+                return True
+            except PermissionError:
+                return False
         def do_GET(self):
             self._close_if_unread_body()
             path = self.path.split("?", 1)[0]
@@ -1004,7 +1262,30 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 self._check("GET", path)
             except PermissionError as e:
                 self._send(403, {"error": str(e)}); return
-            if path == "/health": self._send(*health(room))
+            if is_account_path(path):
+                status, obj = accounts.handle("GET", path, self.headers)
+                self._send(status, obj)
+            elif path == "/health": self._send(*health(room))
+            elif path in ("/update-download-status",
+                          "/update-download-file"):
+                if not self._owner_ok():
+                    self._send(403, {"error": "not authorized"}); return
+                if path == "/update-download-status":
+                    self._send(200, download_manager.status()); return
+                final = download_manager.final_path()
+                if not final:
+                    self._send(404, {"error": "no finished download"})
+                    return
+                size = os.path.getsize(final)
+                self._headers(200, "application/octet-stream", size,
+                              extra=(("Content-Disposition",
+                                      'attachment; filename="'
+                                      + os.path.basename(final) + '"'),))
+                with open(final, "rb") as f:
+                    while True:
+                        chunk = f.read(262_144)
+                        if not chunk: break
+                        self.wfile.write(chunk)
             elif path == "/update-check":
                 # The notice belongs to the owner-only room dashboard,
                 # not to public room visitors or unauthenticated clients.
@@ -1020,7 +1301,72 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                     self._send(403, {"error": "not authorized"}); return
                 # Release metadata is cached for 6h, but access is checked
                 # on every request before reaching the checker.
-                self._send(200, update_checker.check())
+                self._send(200, update_checker.check(
+                    force="force=1" in self.path))
+            elif path == "/shelf/download":
+                # One click, download starts here: stream our own
+                # release asset through the shelf. Only assets in the
+                # allowlisted repos' latest releases resolve (see
+                # app_shelf.resolve_asset) — no open proxy, and the
+                # user is never rerouted to another site.
+                from urllib.parse import parse_qs, urlparse
+                import urllib.request as _ur
+                try:
+                    limiter.check(self.client_address[0], "shelf_download")
+                except PermissionError as e:
+                    self._send(429, {"error": str(e)}); return
+                q = parse_qs(urlparse(self.path).query)
+                try:
+                    from .app_shelf import resolve_asset
+                    asset, upstream = resolve_asset(
+                        (q.get("app") or [""])[0],
+                        (q.get("asset") or [""])[0])
+                except Exception as e:
+                    self._send(404, {"error": str(e)}); return
+                try:
+                    req = _ur.Request(upstream, headers={
+                        "User-Agent": "AlwaysForever-AppShelf"})
+                    with _ur.urlopen(req, timeout=30) as resp:
+                        length = resp.headers.get("Content-Length")
+                        self.send_response(200)
+                        self.send_header(
+                            "Content-Type", "application/octet-stream")
+                        safe_name = "".join(
+                            c for c in asset["name"]
+                            if c.isalnum() or c in "._-") or "download"
+                        self.send_header(
+                            "Content-Disposition",
+                            'attachment; filename="' + safe_name + '"')
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options",
+                                         "nosniff")
+                        if length:
+                            self.send_header("Content-Length", length)
+                        if asset.get("sha256"):
+                            self.send_header("X-Shelf-SHA256",
+                                             asset["sha256"])
+                        self.end_headers()
+                        import hashlib as _hl
+                        hasher, sent = _hl.sha256(), 0
+                        while True:
+                            chunk = resp.read(262144)
+                            if not chunk:
+                                break
+                            hasher.update(chunk); sent += len(chunk)
+                            self.wfile.write(chunk)
+                        # Receipt in server log only; a mismatch or
+                        # short stream is named, never hidden. The
+                        # panel shows the expected SHA for checking.
+                        if asset.get("sha256") and \
+                                hasher.hexdigest() != asset["sha256"]:
+                            print("shelf download SHA MISMATCH",
+                                  asset["name"], sent, flush=True)
+                        elif asset.get("size") and sent != asset["size"]:
+                            print("shelf download size mismatch",
+                                  asset["name"], sent,
+                                  asset["size"], flush=True)
+                except Exception:
+                    self.close_connection = True
             elif path in STATIC_FILES:
                 name, ctype = STATIC_FILES[path]
                 raw, gz, etag = _static(name)
@@ -1043,7 +1389,49 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
             # would be parsed as the next request, so close.
             self.close_connection = True
             self._send(405, {"error": "method not allowed"})
-        do_PUT = do_PATCH = do_DELETE = _reject_method
+        do_PATCH = _reject_method
+        def _write_account(self, method):
+            # PUT /api/sync/<ns> and DELETE /api/account only; every
+            # other PUT/DELETE stays refused. Same body guards as POST.
+            path = self.path.split("?", 1)[0]
+            if not is_account_path(path):
+                self._reject_method(); return
+            body_read = False
+            try:
+                self._check(method, path)
+                if self.headers.get("Transfer-Encoding"):
+                    raise ValueError("chunked requests not supported")
+                if len(self.headers.get_all("Content-Length") or []) > 1:
+                    raise ValueError("duplicate Content-Length")
+                try:
+                    n = int(self.headers.get("Content-Length", 0))
+                except ValueError:
+                    raise ValueError("bad Content-Length")
+                if n < 0 or n > 16_000_000: raise ValueError("request too large")
+                raw = self._read_body(n); body_read = True
+                client = self.client_address[0] if self.client_address else "local"
+                limiter.check(client, "body")
+                ctype = (self.headers.get("Content-Type") or "")
+                ctype = ctype.split(";", 1)[0].strip().lower()
+                if ctype and ctype != "application/json":
+                    raise ValueError("request body must be application/json")
+                body = loads_bounded(raw or b"{}")
+                if not isinstance(body, dict): raise ValueError("body must be an object")
+                status, obj = accounts.handle(method, path, self.headers, body)
+                if status == 401:
+                    limiter.check(client, "auth_failure")
+                self._send(status, obj)
+            except PermissionError as e:
+                if not body_read:
+                    self.close_connection = True
+                code = 429 if "rate limit" in str(e) else 403
+                self._send(code, {"error": str(e)})
+            except (ValueError, KeyError, TypeError) as e:
+                if not body_read:
+                    self.close_connection = True
+                self._send(400, {"error": str(e) or "bad request"})
+        def do_PUT(self): self._write_account("PUT")
+        def do_DELETE(self): self._write_account("DELETE")
         def _read_body(self, n):
             end = time.monotonic() + self.body_deadline
             chunks, got = [], 0
@@ -1078,7 +1466,8 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                     n = int(self.headers.get("Content-Length", 0))
                 except ValueError:
                     raise ValueError("bad Content-Length")
-                if n < 0 or n > 1_000_000: raise ValueError("request too large")
+                cap = 16_000_000 if is_account_path(self.path) else 1_000_000
+                if n < 0 or n > cap: raise ValueError("request too large")
                 if n and self.path != "/webhooks/github":
                     # JSON only, no uploads: a declared non-JSON type
                     # (multipart, form, octet-stream) is refused. An
@@ -1094,7 +1483,9 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                     limiter.check(client, "webhook")
                     self._send(200, handle_github_webhook(room, raw, self.headers))
                     return
-                if self.path != "/mcp" and not self.path.startswith("/api/"):
+                if self.path not in ("/mcp", "/update-download") and \
+                        not self.path.startswith(
+                            ("/api/", "/update-download/")):
                     self._send(404, {"error": "not found"}); return
                 # Throttle and (when a Bearer is presented) authenticate
                 # BEFORE parsing: an unauthenticated 1 MB body used to
@@ -1120,7 +1511,7 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                     limiter.check(client, "intake_body")
                 else:
                     limiter.check(client, "body")
-                    if bearer and not bootstrap:
+                    if bearer and not bootstrap and not is_account_path(self.path):
                         try:
                             room.auth(bearer)
                         except PermissionError as e:
@@ -1130,6 +1521,13 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                 body = loads_bounded(raw or b"{}")
                 if not isinstance(body, dict): raise ValueError("body must be an object")
                 token = bearer or body.get("token")
+                account_path = self.path.split("?", 1)[0]
+                if is_account_path(account_path):
+                    status, obj = accounts.handle("POST", account_path,
+                                                  self.headers, body)
+                    if status == 401:
+                        limiter.check(client, "auth_failure")
+                    self._send(status, obj); return
                 if self.path == "/mcp":
                     m, p = body.get("method"), body.get("params") or {}
                     if not isinstance(p, dict): raise ValueError("params must be an object")
@@ -1141,6 +1539,40 @@ def make_handler(room, limiter=None, policy=None, update_checker=None):
                                           limiter=limiter, client_key=client)
                     else: raise ValueError(f"unknown mcp method {m}")
                     self._send(200, {"jsonrpc": "2.0", "id": body.get("id"), "result": result})
+                elif self.path.startswith("/api/update_download") or \
+                        self.path == "/update-download" or \
+                        self.path.startswith("/update-download/"):
+                    # One-tap in-app update download (POST
+                    # /update-download; /api/update_download* kept as
+                    # the older alias). The client names an asset
+                    # from the server's own release metadata; it
+                    # never supplies a URL (no SSRF, no reroute).
+                    with room.lock:
+                        room._require_owner(room.auth(token))
+                    seg = self.path.rsplit("/", 1)[-1]
+                    action = "" if seg in ("update_download",
+                                           "update-download") \
+                        else "_" + seg.rsplit("_", 1)[-1]
+                    args = body.get("args", body)
+                    if action == "":
+                        info = update_checker.check()
+                        asset = next((a for a in info.get("assets", [])
+                                      if a.get("name")
+                                      == args.get("name")), None)
+                        if not info.get("available") or asset is None:
+                            raise ValueError(
+                                "that update file is not on offer; "
+                                "check for updates again")
+                        self._send(200, download_manager.start(
+                            asset, info.get("checksums_url")))
+                    elif action == "_pause":
+                        self._send(200, download_manager.pause())
+                    elif action in ("_resume", "_retry"):
+                        self._send(200, download_manager.resume())
+                    elif action == "_cancel":
+                        self._send(200, download_manager.cancel())
+                    else:
+                        self._send(404, {"error": "not found"})
                 elif self.path.startswith("/api/"):
                     self._send(200, dispatch(room, token, self.path[5:],
                                              body.get("args", body),

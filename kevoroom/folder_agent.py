@@ -87,14 +87,19 @@ exist for the next agent.
 """
 
 
-def template_files(name, purpose="", shelves=None):
-    """Return {relative_path: content} for a new folder agent. Pure."""
-    name = _clean_name(name)
+def _clean_purpose(name, purpose):
     purpose = (purpose or "Describe the one job of this folder.").strip()
     if len(purpose) > 500 or "\n" in purpose:
         raise ValueError("purpose must be one line, max 500 chars")
     if SECRET_RE.search(purpose) or SECRET_RE.search(name):
         raise ValueError("secret-like string blocked; never put secrets in a folder agent")
+    return purpose
+
+
+def template_files(name, purpose="", shelves=None):
+    """Return {relative_path: content} for a new folder agent. Pure."""
+    name = _clean_name(name)
+    purpose = _clean_purpose(name, purpose)
     shelves = _clean_shelves(shelves)
     map_rows = "\n".join(
         f"| [{s}/]({s}/CONTEXT.md) | shelf |" for s in shelves)
@@ -140,8 +145,8 @@ def inject_agents(existing_text, name, purpose="", shelves=None):
     """Insert or replace the marker block in AGENTS.md text. Idempotent."""
     if not isinstance(existing_text, str):
         raise ValueError("existing_text must be a string")
-    block = agents_block(_clean_name(name),
-                         (purpose or "Describe the one job of this folder.").strip(),
+    name = _clean_name(name)
+    block = agents_block(name, _clean_purpose(name, purpose),
                          _clean_shelves(shelves))
     start, end = existing_text.find(BEGIN), existing_text.find(END)
     if start != -1 and end != -1 and end > start:
@@ -164,6 +169,14 @@ def write_template(root, name, purpose="", shelves=None):
     existing = [rel for rel in files if os.path.exists(os.path.join(root, rel))]
     if existing:
         raise ValueError(f"refusing to overwrite existing files: {', '.join(sorted(existing))}")
+    # A pre-existing symlinked shelf dir would redirect writes outside
+    # root even though root itself is not a symlink.
+    for rel in files:
+        parent = os.path.dirname(os.path.join(root, rel))
+        while parent != root and parent.startswith(root):
+            if os.path.islink(parent):
+                raise ValueError("refusing to write through a symlinked shelf folder")
+            parent = os.path.dirname(parent)
     written = []
     for rel, content in sorted(files.items()):
         path = os.path.join(root, rel)

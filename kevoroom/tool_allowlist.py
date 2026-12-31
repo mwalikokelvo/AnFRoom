@@ -33,8 +33,15 @@ CREATE TABLE IF NOT EXISTS tool_call_audit(
 
 
 def _ensure(room):
-    room.db.executescript(SCHEMA)
-    room.db.commit()
+    # check_tool_call runs on every non-owner dispatch: once the tables
+    # exist this must be a plain read -- executescript implicitly
+    # commits any pending transaction on the shared connection.
+    have = {r[0] for r in room.db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN"
+        " ('member_tool_pins','member_tool_allowlist','tool_call_audit')")}
+    if len(have) < 3:
+        room.db.executescript(SCHEMA)
+        room.db.commit()
 
 
 def _audit(room, agent_id, tool, decision, reason):

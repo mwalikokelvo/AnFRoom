@@ -1,6 +1,6 @@
 "use strict";
-// Folder agents + tool allowlists + prompt library. Deferred so the
-// shell stays in budget; form built here, handlers below. Text only
+// Folder agents + tool allowlists + prompt library. Lazy on first
+// More open so the shell stays in budget; form built here, handlers below. Text only
 // (textContent), swap-ins highlighted with <mark>.
 function flField(box, id, label, kind, opts) {
   const lab = el("label", label); lab.htmlFor = id; box.append(lab);
@@ -18,15 +18,21 @@ function flRow(box, buttons) {
 }
 function buildFolderLib() {
   if ($("folder-lint")) return;
-  const section = document.createElement("section");
-  section.setAttribute("aria-labelledby", "folderlib-h");
-  const heading = el("h2", "Folder agents, tool allowlists & prompt library");
-  heading.id = "folderlib-h"; section.append(heading);
-  const box = el("div"); box.id = "folderlib-form"; section.append(box);
-  const anchor = $("moderation-h");
-  if (anchor && anchor.closest("section"))
-    anchor.closest("section").before(section);
-  else document.querySelector("main").append(section);
+  // Host section ships in index.html; build into it (no duplicate
+  // heading). Fallback creates the section if the host is absent.
+  let box = $("folderlib-form");
+  if (box) box.textContent = "";
+  else {
+    const section = document.createElement("section");
+    section.setAttribute("aria-labelledby", "folderlib-h");
+    const heading = el("h2", "Folder agents, tool allowlists & prompt library");
+    heading.id = "folderlib-h"; section.append(heading);
+    box = el("div"); box.id = "folderlib-form"; section.append(box);
+    const anchor = $("moderation-h");
+    if (anchor && anchor.closest("section"))
+      anchor.closest("section").before(section);
+    else document.querySelector("main").append(section);
+  }
   box.append(el("p", "Folder-as-agent: plain files (AGENTS.md injection " +
     "block + MAP.md navigation map) an agent picks up cold. Lint really " +
     "checks a folder on this computer \u2014 missing AGENTS.md, broken " +

@@ -110,3 +110,88 @@ class ReviewFixTest(unittest.TestCase):
         fit = fit_verdict(model, machine)
         self.assertEqual(fit["verdict"], "tight")
         self.assertTrue(any("offload" in r for r in fit["reasons"]))
+
+class EvidenceBoundaryTest(unittest.TestCase):
+    def test_beats_requires_named_benchmark_and_two_finite_numeric_scores(self):
+        for ev in (
+            {"shared_benchmark": "SWE"},
+            {"shared_benchmark": "SWE", "score": 75},
+            {"shared_benchmark": "SWE", "score": True, "rival_score": 0},
+            {"shared_benchmark": "SWE", "score": float("nan"), "rival_score": 1},
+            {"shared_benchmark": "SWE", "score": float("inf"), "rival_score": 1},
+            {"shared_benchmark": "SWE", "score": "90", "rival_score": 1},
+            {"shared_benchmark": " ", "score": 90, "rival_score": 1},
+            {"shared_benchmark": True, "score": 90, "rival_score": 1},
+        ):
+            with self.subTest(ev=ev):
+                self.assertEqual(claim_audit(QWEN, [{"kind": "beats", "evidence": ev}])[0]["verdict"], "unverified")
+
+    def test_finite_total_parameters(self):
+        for params in (True, float("nan"), float("inf"), -1, "4"):
+            with self.subTest(params=params), self.assertRaises(ValueError):
+                weights_gb(params)
+
+    def test_bad_fit_inputs_are_unverified(self):
+        for model, machine in (
+            ({}, LAPTOP_8GB),
+            ({"weights_gb": -1}, LAPTOP_8GB),
+            ({"weights_gb": float("nan")}, LAPTOP_8GB),
+            ({"weights_gb": True}, LAPTOP_8GB),
+            ({"total_params_b": 4, "quant": "unknown"}, LAPTOP_8GB),
+            (QWEN, {}),
+            (QWEN, {"ram_gb": float("inf")}),
+            (QWEN, {"ram_gb": 8, "reserve_gb": -10}),
+            (QWEN, {"ram_gb": 8, "vram_gb": -1}),
+            (QWEN, {"ram_gb": 8, "vram_gb": "8"}),
+            (QWEN, {"ram_gb": 8, "vram_gb": True}),
+        ):
+            with self.subTest(model=model, machine=machine):
+                self.assertEqual(fit_verdict(model, machine)["verdict"], "unverified")
+                self.assertEqual(claim_audit(model, [{"kind":"runs-on-laptop"}], machine)[0]["verdict"], "unverified")
+
+    def test_fit_is_not_device_proof(self):
+        rows = claim_audit(QWEN, [{"kind": "runs-on-laptop"}], LAPTOP_8GB)
+        self.assertEqual(rows[0]["verdict"], "unverified")
+        self.assertIn("device", rows[0]["why"].lower())
+        self.assertEqual(fit_verdict(QWEN, LAPTOP_8GB)["verdict"], "fits")
+
+    def test_explicit_weight_size_without_param_count_is_valid(self):
+        self.assertEqual(fit_verdict({"weights_gb": 2, "active_params_b": 1}, LAPTOP_8GB)["verdict"], "fits")
+
+    def test_compare_direction_and_ties(self):
+        for score, rival, direction, expected in (
+            (90, 80, "higher", "supported"), (80, 80, "higher", "false"),
+            (2, 3, "lower", "supported"), (3, 2, "lower", "false"),
+            (90, 80, "unknown", "unverified"),
+        ):
+            with self.subTest(direction=direction, score=score):
+                ev = {"shared_benchmark":"same benchmark", "score":score, "rival_score":rival, "direction":direction}
+                self.assertEqual(claim_audit(QWEN, [{"kind":"beats","evidence":ev}])[0]["verdict"],expected)
+
+    def test_vram_overhead_not_weight_overflow(self):
+        fit = fit_verdict({"weights_gb": 7.9}, {"ram_gb": 16, "vram_gb": 8})
+        self.assertEqual(fit["verdict"], "tight")
+        self.assertIn("insufficient", fit["reasons"][0])
+        self.assertNotIn("exceed VRAM", fit["reasons"][0])
+
+    def test_fit_uses_raw_size_and_headroom(self):
+        self.assertEqual(fit_verdict({"total_params_b": 0.02}, {"ram_gb": 1, "reserve_gb": 0})["verdict"], "fits")
+        fit = fit_verdict({"weights_gb": 0.08}, {"ram_gb": 0.09, "reserve_gb": 0})
+        self.assertEqual(fit["verdict"], "tight")
+        self.assertEqual(fit_verdict({"weights_gb": 0.091}, {"ram_gb": 0.09, "reserve_gb": 0})["verdict"], "no-fit")
+
+    def test_local_model_requires_weight_evidence(self):
+        for model in ({"weights_gb": True}, {"weights_gb": -1},
+                      {"total_params_b": "4"}, {"weights_gb": float("inf")},
+                      {"total_params_b": float("nan")}):
+            with self.subTest(model=model):
+                self.assertEqual(claim_audit(model,[{"kind":"local-model"}])[0]["verdict"],"unverified")
+        self.assertEqual(claim_audit(QWEN,[{"kind":"local-model"}])[0]["verdict"],"supported")
+
+    def test_independent_benchmark_requires_numeric_named_evidence(self):
+        for ev in (True, {"foo":1}, {"vendor_reported":"false"}, {"vendor_reported":False,"score":42},
+                   {"vendor_reported":False,"benchmark":"Test","score":float("inf")}):
+            with self.subTest(ev=ev):
+                self.assertEqual(claim_audit(QWEN,[{"kind":"benchmark","evidence":ev}])[0]["verdict"],"unverified")
+        valid = {"vendor_reported":False,"benchmark":"Test","score":42}
+        self.assertEqual(claim_audit(QWEN,[{"kind":"benchmark","evidence":valid}])[0]["verdict"],"supported")
