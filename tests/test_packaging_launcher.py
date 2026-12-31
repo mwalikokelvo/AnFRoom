@@ -194,11 +194,13 @@ class VerifyApkTest(unittest.TestCase):
     def test_nested_chaquopy_contents_accepted(self):
         apk = self._apk(["roomhost.pyc", "kevoroom/server.pyc",
                          "kevoroom/static/index.html",
-                         "kevoroom/static/app.js"])
+                         "kevoroom/static/app.js",
+                         "kevoroom/static/update.js"])
         self.assertEqual(self._verify().missing(apk), [])
 
     def test_missing_static_named(self):
         apk = self._apk(["roomhost.pyc", "kevoroom/server.pyc"])
         self.assertEqual(self._verify().missing(apk),
                          ["kevoroom/static/index.html",
-                          "kevoroom/static/app.js"])
+                          "kevoroom/static/app.js",
+                          "kevoroom/static/update.js"])

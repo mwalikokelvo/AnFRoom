@@ -106,7 +106,7 @@ class Button(unittest.TestCase):
         self.assertFalse(b.start(300))
         v = b.view(900)
         self.assertTrue(v["morphed"])           # proven long (>600ms)
-        self.assertGreaterEqual(v["hit_px"], 44)
+        self.assertGreaterEqual(v["hit_px"], 48)
         self.assertTrue(v["label_visible"])     # words never eaten
         self.assertTrue(b.view(4000)["cancel_offered"])
         with self.assertRaises(ValueError):     # unverified check refused
@@ -324,7 +324,7 @@ def good_proof():
             "reduced_motion_proof": True, "ab_same_fixture": True,
             "action_runs": 2, "cancel_path_shown": True, "cursor_shown": True,
             "muted_legible": True, "one_hero_at_a_time": True,
-            "hit_area_during_px": 44, "stagger_total_ms": 500,
+            "hit_area_during_px": 48, "stagger_total_ms": 500,
             "time_to_readable_outcome_ms": 0, "check_hold_ms": 300,
             "state_colours": [["#ffffff", "#166534"]],
             "post_state": {"expected": {"count": 4}, "observed": {"count": 4}}}
@@ -345,7 +345,7 @@ class Gate(unittest.TestCase):
         p["post_state"] = {"expected": {"count": 4}, "observed": {"count": 6}}
         p["check_hold_ms"] = 550
         problems = " ".join(check_motion_proof(p))
-        for word in ("44px", "600ms", "latency", "AA", "data was not", "theatre"):
+        for word in ("48px", "600ms", "latency", "AA", "data was not", "theatre"):
             self.assertIn(word, problems)
 
     def test_entry_without_exit_blur_blocking(self):
@@ -375,7 +375,7 @@ class Assets(unittest.TestCase):
         self.assertNotIn("blur", js.split("*/", 1)[1])
         self.assertNotIn("blur(", css)
         self.assertIn("tabular-nums", css)
-        self.assertIn("min-height:44px", css)
+        self.assertIn("min-height:48px", css)
         audit = scan_css(css)
         self.assertTrue(audit["reduced_motion"] and audit["focus_visible"])
         self.assertFalse(audit["fonts_over_ceiling"])
