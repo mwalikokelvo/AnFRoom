@@ -617,6 +617,8 @@ class NodeRegistry:
         for rec in data["nodes"]:
             if not isinstance(rec, dict):
                 raise ValueError("node record must be an object")
+            if not isinstance(rec.get("projects", []), list):
+                raise ValueError("projects must be a list of strings")
             last_seen = rec.get("last_seen")
             machine = Machine(
                 id=rec.get("id"), role=rec.get("role", "worker"),

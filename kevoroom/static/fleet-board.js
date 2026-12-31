@@ -94,7 +94,11 @@
       const machines = JSON.parse(registry.value).map((m) => {
         const copy = Object.assign({}, m);
         if (copy.last_seen_minutes_ago !== undefined) {
-          copy.last_seen = now - Number(copy.last_seen_minutes_ago) * 60;
+          const ago = Number(copy.last_seen_minutes_ago);
+          if (!Number.isFinite(ago) || ago < 0) {
+            throw new Error("last_seen_minutes_ago must be a number >= 0");
+          }
+          copy.last_seen = now - ago * 60;
           delete copy.last_seen_minutes_ago;
         }
         return copy;
@@ -126,6 +130,8 @@
           : "")
         + (health ? "\n" + health : "")
         + "\n" + r.note;
+      approveBtn.textContent = d.access === "full"
+        ? "Approve full access" : "Approve controller read";
       approveBtn.hidden = d.status !== "awaiting-approval";
     } catch (e) { out.textContent = "Fleet Board: " + e.message; }
   });
