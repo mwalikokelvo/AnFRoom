@@ -1,15 +1,22 @@
 "use strict";
 /* Fleet Board, lazy on first More open. Owner-only fleet_route decides
    placement; this panel only collects the registry + one thread and
-   shows the decision. Last-seen is typed by hand (minutes ago) and is
-   labelled manual everywhere — no live heartbeat is claimed, nothing
-   is dispatched, and approving here records your tap on this device
-   only; a real runner must still enforce it. */
+   shows the decision. The registry starts empty (every install starts
+   empty); sample machines load only on an explicit tap. Last-seen is
+   typed by hand and labelled manual everywhere — no live heartbeat is
+   claimed, nothing is dispatched, and approving here records your tap
+   on this device only; a real runner must still enforce it. A typed
+   last_seen_minutes_ago is converted once to an absolute last_seen
+   timestamp and persisted, so it ages honestly instead of refreshing
+   on every route or reopen. */
 (function fleetBoard() {
   const host = $("fleet-app");
-  if (!host || host.firstChild) return;
+  // Retry after a failed lazy load: the loader leaves a "could not
+  // load" text node in the host; that is not an initialized panel.
+  if (!host || host.querySelector("#fleet-registry")) return;
+  host.textContent = "";
   const KEY = "kevoroom-fleet-registry";
-  const example = [
+  const sample = [
     {id: "laptop", role: "controller", os: "windows", awake: false,
      capabilities: ["agent-thread"], projects: ["KevoRoom"],
      last_seen_minutes_ago: 5},
@@ -39,23 +46,35 @@
     values.forEach((v) => {
       const option = el("option", v); option.value = v; input.append(option);
     });
+    input.value = values[0];
     return input;
   }
   const note = el("p",
-    "Registry (JSON, saved on this device only). Per machine: role, "
-    + "always_on, capabilities (ci / linux-vm / windows-vm / ios-build / "
+    "Bedroom datacenter pattern. Machine registry + thread routing "
+    + "(prefer / normal / manual pin) + capability and project match. "
+    + "Full access waits for your approval; read-only does not, unless "
+    + "it must read the controller. Placement only: nothing is "
+    + "dispatched, no tunnel is opened, and no private-network app is "
+    + "installed from here. Device UNVERIFIED. Registry (JSON, saved "
+    + "on this device only) starts empty — add your own machines, or "
+    + "load the sample explicitly. Per machine: role, always_on, "
+    + "capabilities (ci / linux-vm / windows-vm / ios-build / "
     + "macos-vm / agent-thread), projects it has checked out, and "
-    + "last_seen_minutes_ago typed by hand — manual entry, not a live "
-    + "heartbeat. Over 15 minutes old counts stale and gets zero jobs.",
+    + "last_seen_minutes_ago typed by hand — manual entry — not a live heartbeat. "
+    + "On Route it becomes an absolute last_seen timestamp that is "
+    + "saved and ages from then; it is never refreshed by routing or "
+    + "reopening. Over 15 minutes old counts stale and gets zero jobs.",
     "meta");
   const registry = el("textarea");
   registry.id = "fleet-registry"; registry.rows = 12;
-  registry.value = localStorage.getItem(KEY)
-    || JSON.stringify(example, null, 2);
+  registry.value = localStorage.getItem(KEY) || "[]";
   const registryLabel = el("label", "Machine registry");
   registryLabel.htmlFor = "fleet-registry";
+  const sampleBtn = el("button", "Load sample machines (example only)",
+    "secondary");
+  sampleBtn.type = "button";
   const threadId = text("fleet-thread", "thread-1");
-  const project = text("fleet-project", "KevoRoom");
+  const project = text("fleet-project", "");
   const kind = select("fleet-kind",
     ["agent-thread", "ci", "linux-vm", "windows-vm", "ios-build",
      "macos-build", "macos-vm", "local-model", "overflow-compute"]);
@@ -72,13 +91,20 @@
   const approveBtn = el("button", "Approve full access", "secondary");
   approveBtn.type = "button";
   approveBtn.hidden = true;
-  host.append(note, registryLabel, registry,
+  host.append(note, registryLabel, registry, sampleBtn,
     field("Thread", threadId), field("Project", project),
     field("Kind", kind), field("Routing (prefer/normal/manual)", mode),
     field("Preferred / pinned machine", target),
     field("Access", access),
     field("Must read the controller", needsData),
     routeBtn, approveBtn, out);
+
+  sampleBtn.addEventListener("click", () => {
+    registry.value = JSON.stringify(sample, null, 2);
+    out.textContent = "Sample machines loaded as an example only — "
+      + "edit them into your real machines before routing. Nothing "
+      + "is saved until you route.";
+  });
 
   approveBtn.addEventListener("click", () => {
     approveBtn.hidden = true;
@@ -91,18 +117,26 @@
     approveBtn.hidden = true;
     try {
       const now = Date.now() / 1000;
-      const machines = JSON.parse(registry.value).map((m) => {
+      const parsed = JSON.parse(registry.value);
+      if (!Array.isArray(parsed)) {
+        throw new Error("registry must be a JSON array of machines");
+      }
+      const machines = parsed.map((m) => {
         const copy = Object.assign({}, m);
         if (copy.last_seen_minutes_ago !== undefined) {
           const ago = Number(copy.last_seen_minutes_ago);
           if (!Number.isFinite(ago) || ago < 0) {
             throw new Error("last_seen_minutes_ago must be a number >= 0");
           }
+          // Convert the hand-typed observation once, to an absolute
+          // timestamp, and persist it below: later routes/reopens
+          // reuse it unchanged, so the entry goes stale honestly.
           copy.last_seen = now - ago * 60;
           delete copy.last_seen_minutes_ago;
         }
         return copy;
       });
+      registry.value = JSON.stringify(machines, null, 2);
       localStorage.setItem(KEY, registry.value);
       const job = {id: threadId.value.trim(), kind: kind.value,
         project: project.value.trim(), routing_mode: mode.value,

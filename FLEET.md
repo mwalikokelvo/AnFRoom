@@ -108,12 +108,14 @@ device judgement remain UNVERIFIED.
 ## Fleet Board (Dec 31): thread routing modes + manual last-seen
 
 The board is now in the room UI (More → Fleet Board, lazy
-`fleet-board.js`): edit the machine registry (role, always-on,
-capabilities VM/CI/mac, project checkouts, hand-typed
-`last_seen_minutes_ago`; saved on that device only), declare one
-thread (project, kind, access), and route it through the owner-only
-`fleet_route` tool. The decision, reasons, passed-over machines and
-health labels render from the server reply; nothing is dispatched.
+`fleet-board.js`): the registry starts empty (every install starts
+empty — sample machines load only on the explicit "Load sample"
+tap, never preloaded), edit it (role, always-on, capabilities
+VM/CI/mac, project checkouts, hand-typed `last_seen_minutes_ago`;
+saved on that device only), declare one thread (project, kind,
+access), and route it through the owner-only `fleet_route` tool.
+The decision, reasons, passed-over machines and health labels
+render from the server reply; nothing is dispatched.
 
 - **Routing modes** — `normal`: best eligible (worker, always-on,
   least loaded). `prefer`: the named machine first when eligible,
@@ -136,7 +138,11 @@ health labels render from the server reply; nothing is dispatched.
   (`health`), the board HTML and the panel. Fresh ≤15 min counts
   online, ≤1 h stale, older offline, future unknown; anything but
   online gets zero jobs, like a sleeper. A manual `last_seen`
-  without `now` is refused rather than guessed.
+  without `now` is refused rather than guessed. A typed
+  `last_seen_minutes_ago` is converted once, on Route, to an
+  absolute `last_seen` timestamp that is written back and saved —
+  routing again or reopening never refreshes it, so the entry
+  goes stale/offline honestly.
 - **Network pattern, not an install** — this adopts the bedroom-
   datacenter pattern (private network of named machines, threads
   routed to any machine/project, work on always-on workers) in
