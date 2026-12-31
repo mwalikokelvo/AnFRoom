@@ -40,4 +40,6 @@ jobs:
         run: |
           added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD || true)
           python tools/correction_to_check.py --added $added
+      - name: UI proof pack (gesture alternative, radius, tap targets, QC manifest)
+        run: python tools/ui_proofpack_check.py
       - run: python -m unittest discover -s tests -v

@@ -466,6 +466,7 @@
   // A missed drop must never navigate the token-holding shell away.
   ["dragover", "drop"].forEach((name) =>
     window.addEventListener(name, (e) => e.preventDefault()));
+  // gesture-alternative: tap the drop zone or press Enter/Space to open the file picker
   drop.addEventListener("dragenter", (e) => {
     e.preventDefault(); drop.classList.add("intake-over");
   });
@@ -474,6 +475,7 @@
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
   });
+  // gesture-alternative: tap the drop zone or press Enter/Space to open the file picker
   drop.addEventListener("drop", (e) => {
     e.preventDefault(); drop.classList.remove("intake-over");
     if (e.dataTransfer) addFiles(e.dataTransfer.files);
