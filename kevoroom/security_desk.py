@@ -35,7 +35,9 @@ TEXT_SUFFIXES = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx",
                  ".xml", ".gradle", ".properties", ".lock", ""}
 MAX_FILE_BYTES = 512_000
 MAX_FILES = 4000
-DENY_ROOTS = ("/etc", "/proc", "/sys", "/dev", "/boot")
+# /private/etc: on macOS /etc is a symlink there, so resolve() lands
+# outside "/etc" and the refusal below never fired (macOS CI, #181).
+DENY_ROOTS = ("/etc", "/private/etc", "/proc", "/sys", "/dev", "/boot")
 
 MANIFESTS = {"package.json", "requirements.txt", "pyproject.toml",
              "Pipfile", "Gemfile", "go.mod", "Cargo.toml",
