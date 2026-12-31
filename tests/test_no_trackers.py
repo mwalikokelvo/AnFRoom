@@ -50,7 +50,7 @@ PY_LOADS = [
 class NoTrackersTest(unittest.TestCase):
     def test_shipped_bundle_has_no_trackers(self):
         scanned = 0
-        for base in (ROOT / "kevoroom", ROOT / "packaging"):
+        for base in (ROOT / "anfroom", ROOT / "packaging"):
             for path in sorted(base.rglob("*")):
                 if not path.is_file() or path.suffix not in EXTS:
                     continue
@@ -103,11 +103,11 @@ class NoTrackersTest(unittest.TestCase):
                 f"ban-list/citation wrongly flagged: {sample}")
 
     def test_pwa_shell_and_csp_are_same_origin(self):
-        static = ROOT / "kevoroom" / "static"
+        static = ROOT / "anfroom" / "static"
         sw = (static / "sw.js").read_text(encoding="utf-8")
         self.assertNotIn("http://", sw)
         self.assertNotIn("https://", sw)
-        server = (ROOT / "kevoroom" / "server.py").read_text(encoding="utf-8")
+        server = (ROOT / "anfroom" / "server.py").read_text(encoding="utf-8")
         self.assertIn("default-src 'self'", server)
         self.assertIn("script-src 'self'", server)
         self.assertIn("connect-src 'self'", server)

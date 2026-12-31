@@ -24,7 +24,7 @@ Examples: graph payload + customization in tests.
 ## Verified claims (Dec 16, 2026)
 - Hermes Agent (Nous Research): MIT, free software; model/hosting
   still costs (Portal tiers from $20/mo or own provider). Not adopted:
-  AnF/KevoRoom already own this lane.
+  AnF/AnFRoom already own this lane.
 - Honcho (Plastic Labs): AGPL-3.0 self-host (Postgres+pgvector, own
   model key); cloud $2/1M tokens stored, reasoning $0.001-$0.50/query,
   $5 credit. Not adopted: copyleft + paid cloud vs local memory.
@@ -34,6 +34,6 @@ Examples: graph payload + customization in tests.
 - "Not that hard to build": true for the dashboard core, false for
   the whole stack free — model, memory reasoning and voice each bill.
 
-Allocation: KevoRoom shared core now; AnF primary UI later (render
+Allocation: AnFRoom shared core now; AnF primary UI later (render
 payload, presence, voice); AnFBooks/AnFSpanish reject (no agent map
 needed). Device/UI render UNVERIFIED.

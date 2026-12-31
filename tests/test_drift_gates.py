@@ -1,9 +1,9 @@
 import unittest
 from pathlib import Path
 
-from kevoroom import Room
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import TOOLS, dispatch
+from anfroom import Room
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import TOOLS, dispatch
 
 INTENT = {"plan": ["spec", "criteria"],
           "build": ["parser", "tests", "docs"],
@@ -29,7 +29,7 @@ class DriftGatesTest(unittest.TestCase):
 
     def make_job(self, title):
         t = self.r.create_task(self.owner, "ops", title,
-                               repo="KevoRoom", gate=GATE)
+                               repo="AnFRoom", gate=GATE)
         self.r.claim_task(self.builder, t["task_id"])
         self.r.factory_start(self.builder, t["task_id"], ["parser"],
                              ["local only"], ["parses the file"],
@@ -197,7 +197,7 @@ class DriftGatesTest(unittest.TestCase):
             self.assertIn(name, TOOLS)
         out = dispatch(self.r, self.owner_tok, "drift_status", {})
         self.assertIn("needs_you", out)
-        static = Path(__file__).parent.parent / "kevoroom" / "static"
+        static = Path(__file__).parent.parent / "anfroom" / "static"
         js = (static / "drift-gates.js").read_text()
         self.assertIn("48px", js)
         self.assertIn("#0b3d2e", js)  # house deep green

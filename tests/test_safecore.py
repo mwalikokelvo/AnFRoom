@@ -1,8 +1,8 @@
 import unittest
 
-from kevoroom.desk import classify_step
-from kevoroom.foldmap import check_typed_ports
-from kevoroom.safecore import (
+from anfroom.desk import classify_step
+from anfroom.foldmap import check_typed_ports
+from anfroom.safecore import (
     BudgetPause, ChallengePause, RateLedger, action_speed,
     cart_confirmation, catalog_staleness, consent, delete_plan,
     form_readback, launched_app_identity, license_entry, masking_plan,

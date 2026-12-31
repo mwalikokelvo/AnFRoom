@@ -1,5 +1,5 @@
 import unittest
-from kevoroom import honest_choice as h
+from anfroom import honest_choice as h
 class T(unittest.TestCase):
  def test_motion(self):
   self.assertEqual(h.motion_plan("theme_wipe_circular","dark")["duration_ms"],320)
@@ -44,7 +44,7 @@ class T(unittest.TestCase):
   s=h.subscription_stack([{"name":"A","job":"chat","monthly_usd":20},{"name":"B","job":"Chat","monthly_usd":10}])
   self.assertEqual(s["annual_usd"],360); self.assertIn("chat",s["overlaps"])
  def test_thread_etc(self):
-  self.assertIn("us only",h.thread_entry("private_note","n","kevo")["visible_to"])
+  self.assertIn("us only",h.thread_entry("private_note","n","anf")["visible_to"])
   self.assertEqual(len(h.unattended([{"status":"ready"},{"owner":"a"}])),1)
   with self.assertRaises(ValueError): h.briefing_receipts({},[],[])
   f=h.sort_findings([h.audit_finding("low","a",9,"fix",["x"]),h.audit_finding("critical","b",1,"fix",["y"])])

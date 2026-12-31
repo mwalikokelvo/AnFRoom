@@ -55,7 +55,7 @@ fit a pre-revenue project at all. The fit check says so per venue.
 Local counts from this repo folder via `listing_repo_metrics`,
 labelled `local_count`, as of 2026-12-26: 251 files, 72 test files,
 about 59k lines of code/docs counted. GitHub API the same day (public
-repo facts, self-reported here): KevoRoom created 2026-12-12, 0
+repo facts, self-reported here): AnFRoom created 2026-12-12, 0
 stars, 0 forks, latest release v0.1.1. No revenue, no users claimed —
 none invented. A pre-revenue pack like this fits SideProjectors
 showcase/co-founder today and no revenue venue; that is the honest

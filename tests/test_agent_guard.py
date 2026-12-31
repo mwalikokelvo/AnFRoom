@@ -4,9 +4,9 @@ disguised secret exfiltration, default-deny. All through dispatch."""
 import base64
 import unittest
 
-from kevoroom import agent_guard as ag
-from kevoroom.core import Room
-from kevoroom.server import TOOLS, dispatch
+from anfroom import agent_guard as ag
+from anfroom.core import Room
+from anfroom.server import TOOLS, dispatch
 
 SECRET = "sk-" + "A" * 24  # synthetic shape, not a real credential
 

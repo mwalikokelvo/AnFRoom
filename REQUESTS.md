@@ -16,7 +16,7 @@ reel shows a local prototype and a docs walkthrough; a deployed bot
 is UNVERIFIED, and a local test proves flagging logic only. The
 load-bearing inputs here are the honest parts (ready vs needs-details,
 no guessing, no auto-reply, a specific+vague fixture pair) and our own
-codebase audit: KevoRoom main through #100, full tree, alwayson/core/
+codebase audit: AnFRoom main through #100, full tree, alwayson/core/
 prompting/honest_choice/work/gate/automation/github_sync/public_rooms/
 email_norm/server read, registry checked (182 entries, no request
 queue), other apps' issue templates and feedback links read.
@@ -34,7 +34,7 @@ queue), other apps' issue templates and feedback links read.
 | Email normalization | `email_norm` | Reused for the sender key; the original reply-to is untouched |
 | Outside request record, ready/needs-details, missing list, draft-reply flow | nothing, in any app (feedback is outbound links and templates only) | Built here once, not per app |
 
-## Built: `kevoroom/requests.py` (+ Room facade, reserved outbox path)
+## Built: `anfroom/requests.py` (+ Room facade, reserved outbox path)
 
 Library only, the #99 precedent: no server route, UI, channel adapter,
 sender, or model call. Today's real channels are GitHub issues and

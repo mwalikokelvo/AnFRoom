@@ -1,9 +1,9 @@
 import unittest
 
-from kevoroom import Room
-from kevoroom.factory import route_lenses
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import TOOLS, dispatch
+from anfroom import Room
+from anfroom.factory import route_lenses
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import TOOLS, dispatch
 
 PASS = {"command": "python -m unittest", "result": "pass",
         "guard": "pass"}
@@ -38,7 +38,7 @@ class FactoryTest(unittest.TestCase):
         self.n += 1
         t = self.r.create_task(self.owner, "ops",
                                title or f"Job {self.n}",
-                               repo="KevoRoom", gate=GATE)
+                               repo="AnFRoom", gate=GATE)
         self.r.claim_task(self.builder, t["task_id"])
         self.r.factory_start(self.builder, t["task_id"], list(surfaces),
                              ["local only"], list(criteria), risk)

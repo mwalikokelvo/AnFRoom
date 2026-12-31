@@ -1,12 +1,12 @@
 import unittest
 
-from kevoroom.hands_free import parse_spoken_command, spoken_summary
+from anfroom.hands_free import parse_spoken_command, spoken_summary
 
 
 class ParseSpokenCommand(unittest.TestCase):
     def test_vision_sentence_splits_task_and_wake(self):
         got = parse_spoken_command(
-            "Kevo, tell Muse to build the next Spanish slice and wake me at 7")
+            "AnF, tell Muse to build the next Spanish slice and wake me at 7")
         self.assertEqual(got["kind"], "queue_task")
         self.assertEqual(got["target"], "muse")
         self.assertEqual(got["title"], "build the next Spanish slice")

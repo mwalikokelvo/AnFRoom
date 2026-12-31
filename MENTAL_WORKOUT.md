@@ -22,7 +22,7 @@ nothing copied, no medical or intelligence claims.
   rest instead of pushing through.
 
 ## Allocation (shared core once, each app its slice)
-- KevoRoom: this shared core (`kevoroom/mental_workout.py`) + catalogue.
+- AnFRoom: this shared core (`anfroom/mental_workout.py`) + catalogue.
 - AnF: daily prompt in the morning brief, session timer, rest guard
   before late-night nudges. Queued.
 - AnFBooks: reading block from the current book, handwriting prompt

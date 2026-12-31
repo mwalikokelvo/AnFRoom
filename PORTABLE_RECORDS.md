@@ -4,8 +4,8 @@ Outcome: partner agents share context, talk, and track work through
 records the user owns and can carry between providers — no agent silo,
 no re-teaching a new agent from zero.
 
-Provider-neutral core (`kevoroom/portable_records.py`) plus a
-functioning store (`kevoroom/portable_store.py`) wired into dispatch
+Provider-neutral core (`anfroom/portable_records.py`) plus a
+functioning store (`anfroom/portable_store.py`) wired into dispatch
 and the Portable context panel: `portable_put`, `portable_export`
 (downloads a bundle file), `portable_import`, `portable_list` —
 each returning a receipt (counts, per-record content hashes, bundle
@@ -18,7 +18,7 @@ refuse incompatible stored records without rewriting them. No account, no
 network: the bundle file is the transport until the user chooses a
 live one.
 
-## Record kinds (`kevoroom.record.<kind>/1`)
+## Record kinds (`anfroom.record.<kind>/1`)
 
 - `context` — shared or per-agent context document
 - `chat` — need-driven agent message (`ask` / `report` / `blocked` /

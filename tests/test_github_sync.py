@@ -1,8 +1,8 @@
 import unittest
-from kevoroom.core import Room
-from kevoroom.github_sync import parse_coordination
-from kevoroom.server import dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.core import Room
+from anfroom.github_sync import parse_coordination
+from anfroom.server import dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 MD = """# COORDINATION
 ## Queued (full-in, phased)
@@ -20,9 +20,9 @@ MD = """# COORDINATION
 
 def pr_payload(action="opened", merged=False, number=7, title="GitHub sync"):
     return {"action": action,
-            "repository": {"full_name": "mwalikokelvo/KevoRoom"},
+            "repository": {"full_name": "mwalikokelvo/AnFRoom"},
             "pull_request": {"number": number, "title": title, "merged": merged,
-                             "html_url": f"https://github.com/mwalikokelvo/KevoRoom/pull/{number}"}}
+                             "html_url": f"https://github.com/mwalikokelvo/AnFRoom/pull/{number}"}}
 
 class GitHubSyncTest(unittest.TestCase):
     def setUp(self):
@@ -38,14 +38,14 @@ class GitHubSyncTest(unittest.TestCase):
         self.assertNotIn("Not imported.", [i["title"] for i in items])
 
     def test_import_tasks_decision_provenance_idempotent(self):
-        r = self.room.github_import_coordination(self.owner, self.rm, "mwalikokelvo/KevoRoom", MD)
+        r = self.room.github_import_coordination(self.owner, self.rm, "mwalikokelvo/AnFRoom", MD)
         self.assertEqual((r["created"], r["conflicts"]), (5, []))
         tasks = {t["title"]: t for t in self.room.list_tasks(self.owner, self.rm)}
         self.assertEqual(tasks["User PWA."]["status"], "Queued")
-        self.assertIn("github.com/mwalikokelvo/kevoroom/blob/main/COORDINATION.md",
+        self.assertIn("github.com/mwalikokelvo/anfroom/blob/main/COORDINATION.md",
                       tasks["User PWA."]["evidence"])
         self.assertEqual(len(self.room.inbox(self.owner)["decisions"]), 1)
-        again = self.room.github_import_coordination(self.owner, self.rm, "mwalikokelvo/KevoRoom", MD)
+        again = self.room.github_import_coordination(self.owner, self.rm, "mwalikokelvo/AnFRoom", MD)
         self.assertEqual((again["created"], again["skipped"]), (0, 5))
 
     def test_import_moves_status_and_protects_claimed(self):
@@ -79,9 +79,9 @@ class GitHubSyncTest(unittest.TestCase):
         self.assertEqual(self.room._task(tid)["status"], "In review")
         dup = self.room.github_event(self.owner, self.rm, "pull_request", pr_payload(), "d1")
         self.assertTrue(dup["duplicate"])
-        fail = {"action": "completed", "repository": {"full_name": "mwalikokelvo/KevoRoom"},
+        fail = {"action": "completed", "repository": {"full_name": "mwalikokelvo/AnFRoom"},
                 "check_run": {"name": "test", "conclusion": "failure",
-                              "html_url": "https://github.com/mwalikokelvo/KevoRoom/actions/1",
+                              "html_url": "https://github.com/mwalikokelvo/AnFRoom/actions/1",
                               "pull_requests": [{"number": 7}]}}
         self.room.github_event(self.owner, self.rm, "check_run", fail, "d2")
         self.assertEqual(self.room._task(tid)["status"], "Blocked")
@@ -97,7 +97,7 @@ class GitHubSyncTest(unittest.TestCase):
     def test_polling_stub_with_injected_fetcher(self):
         events = [("pull_request", pr_payload(number=9), "p1"),
                   ("pull_request", pr_payload(number=9), "p1")]
-        r = self.room.github_poll(self.owner, self.rm, "mwalikokelvo/KevoRoom",
+        r = self.room.github_poll(self.owner, self.rm, "mwalikokelvo/AnFRoom",
                                   lambda repo: events)
         self.assertEqual((r["events"], r["duplicates"]), (2, 1))
 
@@ -105,7 +105,7 @@ class GitHubSyncTest(unittest.TestCase):
         p = self.room.propose_writeback(self.owner, self.rm, "o/r", "Move task",
                                         "- User PWA. -> Done", "queue_hygiene")
         self.assertFalse(p["direct_main_write"])
-        self.assertTrue(p["branch"].startswith("kevo/coordination-"))
+        self.assertTrue(p["branch"].startswith("anf/coordination-"))
         agent = self.room.register_agent("codex", "builder", ["read", "post", "claim"])
         codex = self.room.auth(agent["token"])
         self.room.add_member(self.owner, self.rm, codex["id"])
@@ -187,7 +187,7 @@ class ReviewRegressionTest(unittest.TestCase):
                                   lambda repo: [("pull_request", pr_payload(), "z1")])
 
     def test_event_does_not_regress_claimed(self):
-        t = self.room.create_task(self.codex, self.rm, "Work #7", repo="mwalikokelvo/KevoRoom", gate=GATE)
+        t = self.room.create_task(self.codex, self.rm, "Work #7", repo="mwalikokelvo/AnFRoom", gate=GATE)
         self.room.claim_task(self.codex, t["task_id"])
         self.room.github_event(self.codex, self.rm, "pull_request", pr_payload(), "c1")
         self.assertEqual(self.room._task(t["task_id"])["status"], "Claimed")
@@ -211,7 +211,7 @@ class Round2RegressionTest(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.room.verify_task(self.grok, t["id"])
         # PR-event path
-        self.room.github_import_coordination(self.codex, self.rm, "mwalikokelvo/KevoRoom",
+        self.room.github_import_coordination(self.codex, self.rm, "mwalikokelvo/AnFRoom",
                                              "## Queued\n- Work #7\n")
         r = self.room.github_event(self.grok, self.rm, "pull_request",
                                    pr_payload("closed", merged=True), "r2a")
@@ -220,7 +220,7 @@ class Round2RegressionTest(unittest.TestCase):
         self.assertEqual(self.room.verify_task(self.owner, r["task_id"])["status"], "Done")
 
     def test_null_owner_link_and_done_alias_and_ref_scan(self):
-        t = self.room.create_task(self.codex, self.rm, "Work #7", repo="mwalikokelvo/KevoRoom", gate=GATE)
+        t = self.room.create_task(self.codex, self.rm, "Work #7", repo="mwalikokelvo/AnFRoom", gate=GATE)
         r = self.room.github_event(self.codex, self.rm, "pull_request",
                                    pr_payload("closed", merged=True), "r2b")
         self.assertEqual(self.room._task(r["task_id"])["owner_id"], self.codex["id"])
@@ -236,8 +236,8 @@ class Round2RegressionTest(unittest.TestCase):
                                                  "## Queued\n- X\n", ref="ghp_" + "A" * 30)
 
     def test_ambiguous_and_evidence_boundary_and_check_create(self):
-        self.room.create_task(self.codex, self.rm, "A #7", repo="mwalikokelvo/KevoRoom", gate=GATE)
-        self.room.create_task(self.codex, self.rm, "B #7", repo="mwalikokelvo/KevoRoom", gate=GATE)
+        self.room.create_task(self.codex, self.rm, "A #7", repo="mwalikokelvo/AnFRoom", gate=GATE)
+        self.room.create_task(self.codex, self.rm, "B #7", repo="mwalikokelvo/AnFRoom", gate=GATE)
         r = self.room.github_event(self.codex, self.rm, "pull_request", pr_payload(), "r2c")
         self.assertIsNone(r["task_id"])
         self.assertTrue(self.room.github_conflicts(self.owner, self.rm))
@@ -257,12 +257,12 @@ class Round3RegressionTest(unittest.TestCase):
         grok = room.auth(room.register_agent("grok", "builder", ["read", "post", "claim", "verify"])["token"])
         rm = room.create_room(owner, "ops")["room_id"]
         for a in (codex, grok): room.add_member(owner, rm, a["id"])
-        t = room.create_task(codex, rm, "Work #7", repo="mwalikokelvo/KevoRoom", gate=GATE)
+        t = room.create_task(codex, rm, "Work #7", repo="mwalikokelvo/AnFRoom", gate=GATE)
         room.claim_task(codex, t["task_id"])
         room.complete_task(codex, t["task_id"], evidence="real proof")
-        fail = {"action": "completed", "repository": {"full_name": "mwalikokelvo/KevoRoom"},
+        fail = {"action": "completed", "repository": {"full_name": "mwalikokelvo/AnFRoom"},
                 "check_run": {"name": "test", "conclusion": "failure",
-                              "html_url": "https://github.com/mwalikokelvo/KevoRoom/actions/1",
+                              "html_url": "https://github.com/mwalikokelvo/AnFRoom/actions/1",
                               "pull_requests": [{"number": 7}]}}
         room.github_event(grok, rm, "check_run", fail, "r3a")
         task = room._task(t["task_id"])
@@ -285,7 +285,7 @@ class Round4RegressionTest(unittest.TestCase):
         grok = room.auth(room.register_agent("grok", "builder", ["read", "post", "claim", "verify"])["token"])
         rm = room.create_room(owner, "ops")["room_id"]
         for a in (codex, grok): room.add_member(owner, rm, a["id"])
-        t = room.create_task(codex, rm, "Work #7", repo="mwalikokelvo/KevoRoom", gate=GATE)
+        t = room.create_task(codex, rm, "Work #7", repo="mwalikokelvo/AnFRoom", gate=GATE)
         room.claim_task(codex, t["task_id"])
         room.complete_task(codex, t["task_id"], evidence="real proof")
         room.verify_task(owner, t["task_id"], approve=False)  # Blocked

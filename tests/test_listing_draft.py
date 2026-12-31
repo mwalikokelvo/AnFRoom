@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-from kevoroom.listing_draft import (
+from anfroom.listing_draft import (
     MARKETPLACES, build_draft, render_preview_html, repo_metrics)
 
 FULL = {
@@ -180,12 +180,12 @@ class ListingPackTests(unittest.TestCase):
         # section -> Build button -> api("listing_draft") -> result +
         # copyable Markdown. Static proof; device UNVERIFIED.
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(here, "kevoroom/static/index.html")) as fh:
+        with open(os.path.join(here, "anfroom/static/index.html")) as fh:
             page = fh.read()
-        with open(os.path.join(here, "kevoroom/static/app.js")) as fh:
+        with open(os.path.join(here, "anfroom/static/app.js")) as fh:
             js = fh.read()
         with open(os.path.join(here,
-                               "kevoroom/static/listing-pack.js")) as fh:
+                               "anfroom/static/listing-pack.js")) as fh:
             pack = fh.read()
         self.assertNotIn('src="/listing-pack.js"', page)  # lazy, not deferred
         self.assertIn('lazy("listing-pack.js","lp-form"', js)
@@ -243,7 +243,7 @@ class ListingPackTests(unittest.TestCase):
 
     def test_forget_resets_listing_selects_to_defaults(self):
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(here, "kevoroom/static/app.js")) as fh:
+        with open(os.path.join(here, "anfroom/static/app.js")) as fh:
             js = fh.read()
         clear = js[js.index("function clearDashboard"):]
         clear = clear[:clear.index("\n}", clear.index("lp-")) + 2] \
@@ -257,7 +257,7 @@ class ListingPackTests(unittest.TestCase):
             self.skipTest("node unavailable")
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(
-                here, "kevoroom/static/listing-pack.js")) as fh:
+                here, "anfroom/static/listing-pack.js")) as fh:
             pack = fh.read()
         harness = """
 const byId=new Map();
@@ -304,9 +304,9 @@ console.log('form ok',ids.length);
 const assert = require("assert");
 const fs = require("fs");
 const path = process.argv[1];
-const app = fs.readFileSync(path+"/kevoroom/static/app.js","utf8");
-const listing = fs.readFileSync(path+"/kevoroom/static/listing-pack.js","utf8");
-const code = fs.readFileSync(path+"/kevoroom/static/code.js","utf8");
+const app = fs.readFileSync(path+"/anfroom/static/app.js","utf8");
+const listing = fs.readFileSync(path+"/anfroom/static/listing-pack.js","utf8");
+const code = fs.readFileSync(path+"/anfroom/static/code.js","utf8");
 const cutCode=(start,end)=>code.slice(code.indexOf(start),code.indexOf(end,code.indexOf(start)));
 const cut=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
 const harness = `
@@ -397,8 +397,8 @@ eval(harness);
 const assert = require("assert");
 const fs = require("fs");
 const path = process.argv[1];
-const app = fs.readFileSync(path+"/kevoroom/static/app.js","utf8");
-const more = fs.readFileSync(path+"/kevoroom/static/more.js","utf8");
+const app = fs.readFileSync(path+"/anfroom/static/app.js","utf8");
+const more = fs.readFileSync(path+"/anfroom/static/more.js","utf8");
 assert.equal((app.match(/let replayId = null, replayView = null;/g)||[]).length, 1,
              "shell app.js declares replay state exactly once");
 assert.ok(!/let replayId/.test(more),
@@ -410,7 +410,7 @@ const assert=require('assert');
 const nodes=new Map();
 const document={getElementById(id){if(!nodes.has(id))nodes.set(id,{id,value:"",textContent:"",disabled:false,children:[],hidden:false,remove(){},replaceChildren(){this.children=[];this.textContent=""},addEventListener(event,fn){this[event]=fn}});return nodes.get(id)},querySelectorAll(){return []},dispatchEvent(){return true}};
 global.document=document;
-const store=new Map([["kevoroom-owner-token","fixture-A"]]);
+const store=new Map([["anfroom-owner-token","fixture-A"]]);
 const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
 `+app.slice(0,app.indexOf("const reducedMotion"))+`
 let botTemplates=[1],botsKilled=true,pillGen=0,pillTimer=null,pillTalkPending=false;

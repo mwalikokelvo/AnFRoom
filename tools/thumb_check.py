@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thumb-test checker gate for the KevoRoom web UI (static half).
+"""Thumb-test checker gate for the AnFRoom web UI (static half).
 
 Rule (user video, Dec 28 2026): a 24px icon fails the thumb test.
 Thumb pad is ~7mm; WCAG 2.2 minimum is 24 CSS px, Apple asks 44pt,
@@ -28,7 +28,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-STATIC = ROOT / "kevoroom" / "static"
+STATIC = ROOT / "anfroom" / "static"
 CSS_FILES = ("styles.css", "motion.css")
 FLOOR_PX = 44
 TARGET_PX = 48
@@ -155,7 +155,7 @@ def audit_js(js_by_name):
 
 
 def audit(root=ROOT):
-    static = pathlib.Path(root) / "kevoroom" / "static"
+    static = pathlib.Path(root) / "anfroom" / "static"
     css = {n: (static / n).read_text(encoding="utf-8")
            for n in CSS_FILES if (static / n).exists()}
     js = {p.name: p.read_text(encoding="utf-8")

@@ -1,6 +1,6 @@
-# CONTEXT — KevoRoom (root)
+# CONTEXT — AnFRoom (root)
 
-Hierarchy: this file governs the repo; `kevoroom/CONTEXT.md`,
+Hierarchy: this file governs the repo; `anfroom/CONTEXT.md`,
 `tests/CONTEXT.md` and `guard/CONTEXT.md` narrow it for their trees.
 Deeper file wins on detail; nothing deeper may loosen a root rule.
 AGENTS.md holds the working rules; COORDINATION.md the live queue;

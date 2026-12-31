@@ -1,7 +1,7 @@
 import unittest
 from datetime import date, timedelta
 
-from kevoroom.mental_workout import (daily_prompt, level, media_diet,
+from anfroom.mental_workout import (daily_prompt, level, media_diet,
                                      rest_guard, session_plan, streak,
                                      timer_state)
 

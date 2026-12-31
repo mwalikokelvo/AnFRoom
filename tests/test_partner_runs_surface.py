@@ -10,9 +10,9 @@ import re
 import unittest
 from pathlib import Path
 
-from kevoroom.design_gate import contrast
+from anfroom.design_gate import contrast
 
-STATIC = Path(__file__).resolve().parent.parent / "kevoroom" / "static"
+STATIC = Path(__file__).resolve().parent.parent / "anfroom" / "static"
 CSS = (STATIC / "styles.css").read_text()
 JS = (STATIC / "partner-runs.js").read_text()
 HTML = (STATIC / "index.html").read_text()

@@ -1,7 +1,7 @@
 # Blunt tone mode
 
 Toggleable partner tone: `neutral` (default), `polite`, `blunt`.
-Module: `kevoroom/blunt_tone.py`. Original implementation.
+Module: `anfroom/blunt_tone.py`. Original implementation.
 
 ## Contract
 
@@ -19,7 +19,7 @@ Blunt = answer first, tell it straight:
 ## Use
 
 ```python
-from kevoroom.blunt_tone import apply_instruction, toggle, lint_reply
+from anfroom.blunt_tone import apply_instruction, toggle, lint_reply
 
 mode = toggle("neutral")            # -> "blunt"; toggle again -> "neutral"
 prompt = apply_instruction(base_prompt, mode)
@@ -27,10 +27,10 @@ issues = lint_reply(reply, mode)    # filler / empty_hedge / rude flags
 ```
 
 ```bash
-python -m kevoroom.blunt_tone --mode blunt
-python -m kevoroom.blunt_tone --lint "Great question! ..."   # exit 1 if flagged
-python -m kevoroom.blunt_tone --ab --json
-python -m kevoroom.blunt_tone --ab --html blunt-tone.html
+python -m anfroom.blunt_tone --mode blunt
+python -m anfroom.blunt_tone --lint "Great question! ..."   # exit 1 if flagged
+python -m anfroom.blunt_tone --ab --json
+python -m anfroom.blunt_tone --ab --html blunt-tone.html
 ```
 
 ## Synthetic A/B receipt

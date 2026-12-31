@@ -2,16 +2,16 @@
 import hashlib
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.human_gate import (answer, ask, board, record_review,
+from anfroom.core import Room
+from anfroom.human_gate import (answer, ask, board, record_review,
                                  withdraw)
-from kevoroom.launchpad import (create, list_cards, pickup, release,
+from anfroom.launchpad import (create, list_cards, pickup, release,
                                 run_check, submit_proof, validate_check)
-from kevoroom.server import dispatch
+from anfroom.server import dispatch
 
 GATE = {"outcome": "Reader slice finished and proven",
         "check": "python -m unittest tests.test_idea_rescue passes",
-        "research": ["kevoroom/launchpad.py done-check rules"],
+        "research": ["anfroom/launchpad.py done-check rules"],
         "interview": {"status": "clear", "note": "directed slice"},
         "examples": ["existing gated task claim path"]}
 

@@ -19,7 +19,7 @@ only, original code, nothing installed, no code or text copied.
   Size honesty belongs in the picker, before download, not in a
   crash after it.
 
-## Built (`kevoroom/swarm.py`)
+## Built (`anfroom/swarm.py`)
 
 - `LocalEndpoint`: loopback literal only (127.0.0.1 / ::1;
   `localhost` refused because a resolver can point it elsewhere),
@@ -53,7 +53,7 @@ only, original code, nothing installed, no code or text copied.
   carry a budget object or they do not start.
 - Inbox / market: room inbox and private marketplace exist; no
   second copy.
-- Read-aloud: AnFBooks narration and AnF voice own this; KevoRoom
+- Read-aloud: AnFBooks narration and AnF voice own this; AnFRoom
   ships no speech engine.
 
 ## Queued gated
