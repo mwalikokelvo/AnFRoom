@@ -121,6 +121,10 @@
       if (!Array.isArray(parsed)) {
         throw new Error("registry must be a JSON array of machines");
       }
+      if (!parsed.length) {
+        throw new Error("registry is empty — add your machines "
+          + "first, or load the sample to see the shape");
+      }
       const machines = parsed.map((m) => {
         const copy = Object.assign({}, m);
         if (copy.last_seen_minutes_ago !== undefined) {

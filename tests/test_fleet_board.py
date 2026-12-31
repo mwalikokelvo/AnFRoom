@@ -251,6 +251,10 @@ function run(host, ls) {
   a.ok(host.textContent.includes(
     "manual entry — not a live heartbeat"), "rendered heartbeat label");
   a.ok(!registry.value.includes("linux-box"), "no example fleet");
+  await host.button("Route thread").listeners.click();
+  a.ok(host.textContent.includes("registry is empty"),
+    "empty route explains itself, no fake placement");
+  a.equal(payloads.length, 0, "empty registry never routed");
   host.button("Load sample").listeners.click();
   a.ok(registry.value.includes("linux-box"), "sample on explicit tap");
   a.equal(ls._m.size, 0, "sample not saved until route");
