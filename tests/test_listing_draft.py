@@ -187,7 +187,8 @@ class ListingPackTests(unittest.TestCase):
         with open(os.path.join(here,
                                "kevoroom/static/listing-pack.js")) as fh:
             pack = fh.read()
-        self.assertIn("/listing-pack.js", page)
+        self.assertNotIn('src="/listing-pack.js"', page)  # lazy, not deferred
+        self.assertIn('lazy("listing-pack.js","lp-form"', js)
         self.assertIn('id="listing-h"', page)
         self.assertIn('id="lp-form"', page)
         for marker in ('"lp-build"', '"lp-copy"', '"lp-markdown"',
@@ -266,7 +267,7 @@ function mk(tag){return{tag,children:[],value:'',textContent:'',
    (k&&k.children||[]).forEach(c=>{if(c.id)byId.set(c.id,c)});});},
  setAttribute(k,v){this[k]=v},addEventListener(){},replaceChildren(){}};}
 const form=mk('div');form.id='lp-form';byId.set('lp-form',form);
-global.document={getElementById:id=>byId.get(id)||null,
+global.document={readyState:'complete',getElementById:id=>byId.get(id)||null,
  createElement:mk,createTextNode:t=>({textContent:t,children:[]}),
  addEventListener:(ev,fn)=>{global.__ready=fn}};
 global.$=id=>document.getElementById(id);
@@ -274,7 +275,6 @@ global.el=(tag,text,cls)=>{const n=mk(tag);if(text)n.textContent=text;
  if(cls)n.className=cls;return n};
 let generation=0;
 """ + pack + """
-__ready();
 const ids=['lp-intent','lp-name','lp-pitch','lp-desc','lp-works',
  'lp-notworks','lp-transfers','lp-stack','lp-handover','lp-shots',
  'lp-demo','lp-metric-label','lp-metric-value','lp-metric-source',
@@ -294,6 +294,160 @@ console.log('form ok',ids.length);
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("form ok", result.stdout)
+
+
+    def test_owner_replacement_fences_listing_and_auth_attempts(self):
+        if not shutil.which("node"):
+            self.skipTest("node unavailable")
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        harness = r"""
+const assert = require("assert");
+const fs = require("fs");
+const path = process.argv[1];
+const app = fs.readFileSync(path+"/kevoroom/static/app.js","utf8");
+const listing = fs.readFileSync(path+"/kevoroom/static/listing-pack.js","utf8");
+const code = fs.readFileSync(path+"/kevoroom/static/code.js","utf8");
+const cutCode=(start,end)=>code.slice(code.indexOf(start),code.indexOf(end,code.indexOf(start)));
+const cut=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+const harness = `
+const assert=require('assert');
+const nodes=new Map();
+function $(id){if(!nodes.has(id))nodes.set(id,{id,value:"",textContent:"",disabled:false,children:[],dataset:{},setAttribute(){},focus(){},append(...a){this.children.push(...a)},replaceChildren(){this.children=[];this.textContent=""},remove(){},select(){this.selected=true},addEventListener(event,fn){this[event]=fn}});return nodes.get(id)}
+function el(tag,text){return {tag,textContent:text,children:[],append(){},addEventListener(){}}}
+const document={readyState:"loading",querySelectorAll(selector){if(selector==="[id^=lp-]")return [...nodes.values()].filter(n=>n.id.startsWith("lp-"));return []},addEventListener(event,fn){this.ready=fn},dispatchEvent(){return true}};
+global.document=document;const tokenKey="fixture-owner-key";
+const store=new Map([[tokenKey,"fixture-A"]]);
+const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+let generation=0,pendingOwner=null,paused=null,publicPaused=null,lastDashboard=null,activeView="all",askQuery="",activeAsk="";
+let replayId="fixture-A-recording",replayView={},activeRepo="fixture-A-repo",botTemplates=[1],botsKilled=true,pillGen=0,pillTimer=null,pillTalkPending=false,pillState="idle",pillRecognition=null;
+let renderedReplay=0;const renderReplay=()=>{renderedReplay++};const fill=()=>{},renderGitRepos=()=>{},scrollToId=()=>{};
+let timerCalls=[];const setTimeout=fn=>{timerCalls.push(fn);return fn};const clearTimeout=()=>{};
+const renderViews=()=>{};
+const loads=[];
+const load=async()=>{loads.push(localStorage.getItem(tokenKey));};
+const setStatus=t=>{$("status").textContent=t;};
+const fieldError=(n,m)=>setStatus(m);
+let calls=[];
+const fetch=(url,opts)=>new Promise((resolve,reject)=>{calls.push({url,owner:opts.headers.Authorization,ok:data=>resolve({ok:true,json:async()=>data}),fail:message=>reject(new Error(message))})});
+let clipboard;
+const navigator={clipboard:{writeText:()=>new Promise((resolve,reject)=>{clipboard={resolve,reject}})}};
+`+cut("async function api(", "function taskCard(")+cut("function clearDashboard()", "async function decide(")+cut("async function loadReplay(", '$("replay-capture").addEventListener')+cutCode("async function loadLanes(", "async function loadCommit(")+cutCode("async function loadCommit(", '$("repo-register")')+cut("function renderPill(", "async function pillCall(")+cut("async function pillCall(", '$("pill-go").addEventListener')+cut('$("save").addEventListener', '$("refresh").addEventListener')+listing.slice(listing.indexOf("function lpLines"),listing.indexOf("let lpWired"))+listing.slice(listing.indexOf("let lpWired")).replace("  buildListingForm();","")+ `
+(async()=>{
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+for(const id of ['lp-intent','lp-name','lp-pitch','lp-desc','lp-works','lp-notworks','lp-transfers','lp-stack','lp-handover','lp-shots','lp-demo','lp-metric-label','lp-metric-value','lp-metric-source','lp-metric-provider','lp-metric-asof','lp-revenue','lp-revmonths','lp-age','lp-markdown','lp-result','lp-copy','lp-build'])$(id);
+document.ready();
+$("lp-name").value="synthetic A project"; $("lp-markdown").value="synthetic A old pack";$("lp-copy").disabled=false;
+for(const id of ["bots","desk-first-run","desk-what-leaves","ack-counts","commit-detail","replay-meta","replay-blueprint-out","pill-text","pill-lanes"])$(id).textContent="synthetic A panel";
+const oldBuild=buildListingPack();const oldCall=calls.shift();
+const oldGit=loadLanes("fixture-A-repo"),git=calls.shift();
+const oldCommit=loadCommit("fixture-A-repo","synthetic-sha"),commit=calls.shift();
+const oldReplay=loadReplay(null),replay=calls.shift();
+const oldPill=pillSubmit("synthetic A pill"),pill=calls.shift();
+const oldCopy=$("lp-copy").click();
+pillRecognition={stop(){throw Error("synthetic inactive mic")}};
+$("token").value="fixture-B";const switching=$("save").click();
+const B=calls.shift();
+assert.equal(B.owner,"Bearer fixture-B");
+assert.equal(localStorage.getItem(tokenKey),null,"candidate not persisted before owner check");
+assert.equal($("lp-name").value,"");assert.equal($("lp-markdown").value,"");assert($("lp-copy").disabled);
+for(const id of ["bots","desk-first-run","desk-what-leaves","ack-counts","commit-detail","replay-meta","replay-blueprint-out","pill-text","pill-lanes"])assert.notEqual($(id).textContent,"synthetic A panel");
+assert.equal(replayId,null);assert.equal(replayView,null);assert.equal(activeRepo,"");assert.equal(botTemplates.length,0);
+B.ok({role:"owner"});await switching;
+assert.equal(localStorage.getItem(tokenKey),"fixture-B");
+oldCall.ok({markdown:"synthetic A private result",readiness:{ready:true}});
+git.ok({repo:"synthetic A repo"});commit.ok({subject:"synthetic A private commit"});replay.ok({title:"synthetic A recording"});pill.ok({state:"confirm",label:"synthetic A pill",pill:"synthetic A private",lanes:[]});
+await Promise.all([oldGit,oldCommit,oldReplay,oldPill]);
+assert.equal(renderedReplay,0);assert.equal(timerCalls.length,0);assert.equal(calls.length,0);
+assert.equal($("commit-detail").children.length,0);assert.equal($("lanes").children.length,0);assert.notEqual($("pill-text").textContent,"synthetic A private");
+clipboard.reject(new Error("old copy"));await oldBuild;await oldCopy;
+assert.equal($("lp-markdown").value,"");assert($("lp-copy").disabled);assert(!$("lp-markdown").selected);
+assert.notEqual($("status").textContent,"Select and copy the Markdown pack.");
+$("token").value="fixture-C";const C=$("save").click();const c=calls.shift();
+$("token").value="fixture-D";const D=$("save").click();const d=calls.shift();
+c.ok({role:"owner"});await C;assert.equal(localStorage.getItem(tokenKey),null);
+d.fail("synthetic failure");await D;assert.equal(localStorage.getItem(tokenKey),"fixture-B");
+$("token").value="fixture-E";const E=$("save").click();const e=calls.shift();
+$("forget").click(); e.fail("stale failure");await E;assert.equal(localStorage.getItem(tokenKey),null);
+assert.equal($("status").textContent,"Owner token forgotten on this device.");
+$("token").value="fixture-F";const F=$("save").click();const f=calls.shift();
+$("forget").click();f.ok({role:"owner"});await F;assert.equal(localStorage.getItem(tokenKey),null);
+assert.equal($("status").textContent,"Owner token forgotten on this device.");
+console.log("owner switch private boundary PASS");
+})().catch(e=>{console.error(e);process.exitCode=1});
+`;
+eval(harness);
+"""
+        result = subprocess.run(["node", "-e", harness, here],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("owner switch private boundary PASS", result.stdout)
+
+    def test_fresh_overview_save_without_more_open(self):
+        # Regression: replay state was declared only in lazy more.js, so
+        # clearDashboard() on the fresh-overview Save/Forget path (More
+        # never opened) threw ReferenceError in strict mode after the
+        # stored token was removed and before the candidate whoami.
+        # This harness deliberately does NOT stub-declare replay state:
+        # only the app.js shell top-level declarations cut below may
+        # provide it, exactly as in the browser before any lazy load.
+        if not shutil.which("node"):
+            self.skipTest("node unavailable")
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        harness = r"""
+const assert = require("assert");
+const fs = require("fs");
+const path = process.argv[1];
+const app = fs.readFileSync(path+"/kevoroom/static/app.js","utf8");
+const more = fs.readFileSync(path+"/kevoroom/static/more.js","utf8");
+assert.equal((app.match(/let replayId = null, replayView = null;/g)||[]).length, 1,
+             "shell app.js declares replay state exactly once");
+assert.ok(!/let replayId/.test(more),
+          "lazy more.js must not redeclare replay state");
+const cut=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+const harness = `
+"use strict";
+const assert=require('assert');
+const nodes=new Map();
+const document={getElementById(id){if(!nodes.has(id))nodes.set(id,{id,value:"",textContent:"",disabled:false,children:[],hidden:false,remove(){},replaceChildren(){this.children=[];this.textContent=""},addEventListener(event,fn){this[event]=fn}});return nodes.get(id)},querySelectorAll(){return []},dispatchEvent(){return true}};
+global.document=document;
+const store=new Map([["kevoroom-owner-token","fixture-A"]]);
+const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+`+app.slice(0,app.indexOf("const reducedMotion"))+`
+let botTemplates=[1],botsKilled=true,pillGen=0,pillTimer=null,pillTalkPending=false;
+const renderPill=()=>{},renderViews=()=>{};
+const setStatus=t=>{$("status").textContent=t;};
+const fieldError=(n,m)=>setStatus(m);
+let loads=0;const load=async()=>{loads++;};
+let calls=[];
+const fetch=async(url,opts)=>{calls.push({url,owner:opts.headers.Authorization,stored:localStorage.getItem(tokenKey)});return {ok:true,json:async()=>({role:"owner"})};};
+`+cut("async function api(","function taskCard(")+cut("function clearDashboard()","async function decide(")+cut('$("save").addEventListener','$("refresh").addEventListener')+`
+(async()=>{
+for(const id of ["bots","replay-meta","summary"])$(id).textContent="synthetic A panel";
+$("token").value="fixture-B";
+await $("save").click();
+assert.equal(calls.length,1,"candidate whoami reached on fresh overview");
+assert.equal(calls[0].url,"/api/whoami");
+assert.equal(calls[0].owner,"Bearer fixture-B");
+assert.equal(calls[0].stored,null,"candidate not persisted before owner check");
+assert.equal(localStorage.getItem(tokenKey),"fixture-B");
+assert.equal(replayId,null);assert.equal(replayView,null);
+assert.equal($("bots").textContent,"","prior-owner panel cleared");
+assert.equal($("summary").textContent,"Sign in to see what needs you.");
+assert.equal(loads,1);
+replayId="fixture-recording";replayView={};
+$("forget").click();
+assert.equal(replayId,null);assert.equal(replayView,null);
+assert.equal(localStorage.getItem(tokenKey),null);
+assert.equal($("status").textContent,"Owner token forgotten on this device.");
+console.log("fresh overview save PASS");
+})().catch(e=>{console.error(e);process.exitCode=1});
+`;
+eval(harness);
+"""
+        result = subprocess.run(["node", "-e", harness, here],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("fresh overview save PASS", result.stdout)
 
 
 if __name__ == "__main__":

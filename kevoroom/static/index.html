@@ -18,7 +18,7 @@
     <span>Kevo Room<small>Always &amp; Forever</small></span>
   </a>
   <form id="ask-form" class="ask" role="search">
-    <label class="sr-only" for="ask">Ask Kevo Room</label>
+    <label class="field-label-compact" for="ask">Ask</label>
     <span class="ask-mark" aria-hidden="true">&#9884;</span>
     <input id="ask" type="search" autocomplete="off" placeholder="Ask the room &#8212; needs, blocked, partners&#8230;">
     <button type="submit">Ask</button>
@@ -88,10 +88,17 @@
     <p>Your owner token stays on this device only. It is never cached by the offline shell or sent anywhere except this room server.</p>
     <label for="token">Owner token</label>
     <input id="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
-    <div class="row">
-      <button id="save" type="button">Save and load</button>
+    <div class="row form-actions">
+      <button id="save" type="button" class="save-pinned">Save and load</button>
       <button id="forget" type="button" class="secondary">Forget token</button>
     </div>
+  </section>
+
+
+  <section id="account-sync" aria-labelledby="as-h">
+    <h2 id="as-h">Account sync</h2>
+    <div id="as-form"><button id="as-open" type="button" class="secondary">Open account sync</button></div>
+    <noscript><p>Account sync needs JavaScript (encryption happens on this device).</p></noscript>
   </section>
 
   <p id="status" role="status" aria-live="polite"></p>
@@ -120,6 +127,8 @@
     <div id="portable-app"></div>
   </section>
 
+  <section aria-labelledby="decisions-h" class="work-panel"><h2 id="decisions-h">Decision board</h2><div id="decisions-app"></div><div id="launchpad-app"></div></section>
+
   <section aria-labelledby="work-h" class="work-panel">
     <div class="section-head">
       <div><p class="eyebrow">One work state</p><h2 id="work-h">Conversations &amp; runs</h2></div>
@@ -142,6 +151,77 @@
     <input id="routine-interval" type="number" min="15" max="10080" value="1440">
     <label><input id="routine-ask" type="checkbox"> Ask me before each run</label>
     <div class="row"><button id="routine-create" type="button">Create routine</button></div>
+  </section>
+
+
+  <section aria-labelledby="tw-h">
+    <h2 id="tw-h">Open twins</h2>
+    <p>Add contact/issue/note, clean pasted dictation (recognition not
+    claimed; paste elsewhere manual). Deals/ledger/flows: API-only.</p>
+    <p id="tw-counts" class="meta">—</p>
+    <label for="tw-contact">Contact</label><input id="tw-contact" type="text">
+    <button id="tw-contact-add" type="button">Add</button>
+    <label for="tw-issue">Issue</label><input id="tw-issue" type="text">
+    <button id="tw-issue-add" type="button">Add</button>
+    <label for="tw-note">Note block</label><input id="tw-note" type="text">
+    <button id="tw-note-add" type="button">Add</button>
+    <label for="tw-dict">Dictation</label><input id="tw-dict" type="text">
+    <button id="tw-dict-add" type="button">Clean</button>
+    <p id="tw-dict-out" class="meta"></p>
+  </section>
+
+  <section aria-labelledby="tip-h">
+    <h2 id="tip-h">Tip ledger — everything stays free</h2>
+    <p>Tips are voluntary and unlock nothing. Every feature below is
+    free for everyone, tip or no tip. The tip jar opens externally;
+    no payment happens in this app. Records here are owner
+    bookkeeping, not a payment receipt.</p>
+    <p><a href="https://ko-fi.com/alwaysnforever1" target="_blank"
+      rel="noopener noreferrer">Voluntary tip jar (external, unlocks
+      nothing)</a></p>
+    <p id="tip-counts" class="meta">—</p>
+    <p id="tip-features" class="meta"></p>
+    <p id="tip-thanks" class="meta"></p>
+    <label for="tip-supporter">Supporter (optional)</label>
+    <input id="tip-supporter" type="text" autocomplete="off">
+    <label for="tip-amount">Tip amount (USD)</label>
+    <input id="tip-amount" type="number" min="0.01" step="0.01">
+    <label><input id="tip-optin" type="checkbox"> Supporter opted in
+      to the thanks list</label>
+    <button id="tip-add" type="button">Record tip</button>
+    <label for="tip-csv">CSV import/export (occurred,amount_cents,…)</label>
+    <textarea id="tip-csv" rows="4"></textarea>
+    <button id="tip-import" type="button">Import CSV</button>
+    <button id="tip-export" type="button">Export CSV</button>
+  </section>
+
+  <section aria-labelledby="la-h">
+    <h2 id="la-h">Local analytics</h2>
+    <p>Consent-first and on this device only. OFF by default: nothing
+    is recorded before you opt in, revoking deletes your local rows,
+    and no third party is ever contacted. Screen/session recording
+    is NOT built, on purpose: a private room is not watched back.
+    Loading this panel records nothing.</p>
+    <p id="la-state" class="meta">Consent: unknown until sign-in (default OFF).</p>
+    <p id="la-counts" class="meta">—</p>
+    <div class="row">
+      <button id="la-opt-in" type="button">Opt in (local only)</button>
+      <button id="la-revoke" type="button">Revoke + delete my rows</button>
+    </div>
+    <label for="la-funnel-steps">Funnel steps (comma-separated event names)</label>
+    <input id="la-funnel-steps" type="text" autocomplete="off"
+      placeholder="opened_app, started_task, finished_task">
+    <button id="la-funnel-run" type="button">Run funnel</button>
+    <p id="la-funnel-out" class="meta"></p>
+    <label for="la-flag-key">Feature flag key (evaluated locally)</label>
+    <input id="la-flag-key" type="text" autocomplete="off">
+    <button id="la-flag-run" type="button">Evaluate flag</button>
+    <p id="la-flag-out" class="meta"></p>
+    <div class="row">
+      <button id="la-export" type="button">Export my rows</button>
+      <button id="la-delete" type="button">Delete my rows</button>
+    </div>
+    <p id="la-export-out" class="meta"></p>
   </section>
 
   <section aria-labelledby="ack-tracker-h">
@@ -254,18 +334,25 @@
     <div id="replay-latest"></div>
     <div id="replay-notes"></div>
     <div class="row">
+      <label for="replay-note-text">Reviewer note</label>
       <input id="replay-note-text" type="text" autocomplete="off" placeholder="Note at cursor">
-      <select id="replay-note-verdict" aria-label="Reviewer verdict">
+      <label for="replay-note-verdict">Reviewer verdict</label>
+      <select id="replay-note-verdict">
         <option value="note">note</option><option value="pass">pass</option><option value="flag">flag</option>
       </select>
-      <button id="replay-note-add" type="button" class="secondary">Add note</button>
+      <button id="replay-note-add" type="button" class="secondary">Add</button>
       <button id="replay-blueprint" type="button" class="secondary">Shareable blueprint</button>
       <button id="replay-apply-blueprint" type="button" class="secondary">Apply blueprint</button>
     </div>
     <pre id="replay-blueprint-out" class="meta" hidden></pre>
   </section>
 
-  <section aria-labelledby="partner-runs-h" class="work-panel">
+  <section aria-labelledby="control-room-h" class="work-panel">
+    <h2 id="control-room-h">Agent control room</h2>
+    <div id="control-room-app"></div>
+  </section>
+
+  <section aria-labelledby="partner-runs-h" class="work-panel pr-panel">
     <h2 id="partner-runs-h">Partner runs</h2>
     <div id="partner-runs-app"></div>
   </section>
@@ -605,6 +692,15 @@
     deletes, hides, or edits; every fix is reviewed and reversible.</p>
     <div class="row"><button id="doctor-run" type="button">Run Room Doctor</button></div>
     <div id="doctor"></div>
+    <h3>Local signal proof</h3>
+    <p class="meta">Owner only. Self-test: owner access and host database probe.
+      Live partners, soak, journeys and crashes stay UNVERIFIED. No room contents, names or logs.</p>
+    <div class="row form-actions">
+      <button id="signal-prepare" type="button">Prepare signal proof</button>
+      <button id="signal-save" type="button" class="secondary" disabled>Save proof (JSON)</button>
+    </div>
+    <p id="signal-status" role="status" aria-live="polite"></p>
+    <pre id="signal-preview" class="update-notes"></pre>
   </section>
 
   <section aria-labelledby="desk-h">
@@ -616,6 +712,8 @@
     <div id="desk-first-run" class="meta"></div>
     <div id="desk-what-leaves"></div>
   </section>
+
+  <section><h2 id="bridge-h">Bridge</h2><div id="br-app"></div></section>
 
   <section aria-labelledby="stop-h">
     <h2 id="stop-h">Emergency stop</h2>
@@ -636,6 +734,97 @@
     </ul>
     <p class="meta">Receipt gate: <code>render_receipt()</code> in <code>kevoroom/reel_studio.py</code> — plan only, nothing executes or uploads here. Device/render UNVERIFIED.</p>
   </section>
+  <section aria-labelledby="toolbox-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Local-first toolbox</p><h2 id="toolbox-h">Toolbox — 92 tools, honestly labelled</h2></div>
+      <p class="meta">Functioning tools run here; manual = planner/reference only; not built = labelled, never a feature. Nothing leaves the room.</p>
+    </div>
+    <div id="toolbox-app"></div>
+  </section>
+  <section aria-labelledby="app-shelf-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Always&amp;Forever app shelf</p><h2 id="app-shelf-h">Our apps — one click, download starts here</h2></div>
+      <p class="meta">Free and ad-free, nothing locked. Downloads stream from this shelf; you are never rerouted to another site. iPhone free route (AltStore, 7-day refresh) stated honestly on each card.</p>
+    </div>
+    <div id="app-shelf-app"></div>
+  </section>
+  <section aria-labelledby="free-shelf-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Free Shelf</p><h2 id="free-shelf-h">Free resources — official sites, honest labels</h2></div>
+      <p class="meta">Dev, tools, privacy and learning. This shelf downloads nothing itself; each card opens the official site. Verify-on-site means licence and cost must be checked there.</p>
+    </div>
+    <div id="free-shelf-app"></div>
+  </section>
+  <section aria-labelledby="security-desk-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Static scan desk</p><h2 id="security-desk-h">Security scan — static only, not a pentest</h2></div>
+      <p class="meta">Owner only. Reads a local repo path: dependencies and lockfiles, redacted secret shapes, CSP in HTML, tracker hosts. Nothing executes, nothing leaves the room. A clean receipt is not proof of safety.</p>
+    </div>
+    <div id="security-desk-app"></div>
+  </section>
+  <section aria-labelledby="agent-guard-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Agent-threat guards</p><h2 id="agent-guard-h">Connected tools — least privilege, approvals, monitor</h2></div>
+      <p class="meta">Enforced in dispatch before any handler: per-agent tool+action scopes (default-deny), sensitive-data fence, approval for send/delete/publish/spend bound to the exact payload, lethal-trifecta check, and an append-only hash-chained monitor no agent can disable. With no executor wired for a tool, its calls park with a receipt — nothing leaves the room and nothing fakes success.</p>
+    </div>
+    <div id="agent-guard-app"></div>
+  </section>
+  <section aria-labelledby="key-shield-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Key Shield</p><h2 id="key-shield-h">Key Shield — agents hold placeholders, never keys</h2></div>
+      <p class="meta">Owner only. Memory-only on this machine, clears on restart, expires on TTL. Not a vault against local malware; OS keychain self-delete is the desktop side.</p>
+    </div>
+    <div id="key-shield-app"></div>
+  </section>
+  <section aria-labelledby="self-improve-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Granted in the buildup</p><h2 id="self-improve-h">Self-improvement — ON by default</h2></div>
+      <p class="meta">Observe local check failures → propose → fresh hostile review by a different reviewer → fix weakest → proof → apply with rollback snapshot. Hard fences in code: never spends, posts/sends externally, uses secrets, merges, releases or publishes. The loop cannot turn itself off — turning off needs your permission first (agent requests wait for you, never applied alone); off really stops forward steps. Danger-anticipated actions pause and ask you in plain words; safe improvements proceed freely. Honest scope: local targets only, no external AI called, nothing leaves the room.</p>
+    </div>
+    <div id="self-improve-app"></div>
+  </section>
+  <section aria-labelledby="drift-gates-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Slow down to go faster</p><h2 id="drift-gates-h">Drift gates — your opinion along the process</h2></div>
+      <p class="meta">Every factory stage (plan → build → review → fix → proof → land) is measured intended vs actual: drift score and band, early-correction vs restart cost estimate in the receipt. A gate that opens joins ONE numbered needs-you list; only that stage waits, safe parallel work continues. Presets: every stage / drift threshold / danger only / off — off needs your permission, an agent can only tighten gates, and danger still pauses. Drift measures declared intent vs actual; it does not inspect code or call external AI. Device UNVERIFIED.</p>
+    </div>
+    <div id="drift-gates-app"></div>
+  </section>
+  <section aria-labelledby="seven-layers-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Seven-Layers Desk</p><h2 id="seven-layers-h">Company AI in seven layers — plan, clean, guard</h2></div>
+      <p class="meta">Server/partner/factory side: residency, right-sized fine-tuned model, batching + KV cache, quantization, idle/serverless economics, local dataset cleaning, injection guard. Math, cleaning, dataset build and guard run here (owner-only for data); legal sign-off, GPU rental, training run and serving deployment are manual and labelled. Raw chats are never sent out to be cleaned.</p>
+    </div>
+    <div id="seven-layers-app"></div>
+  </section>
+  <section aria-labelledby="stack-desk-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Stack Desk</p><h2 id="stack-desk-h">Good / better / best stack — under house rules</h2></div>
+      <p class="meta">24 platform picks checked against official pricing Dec 28, 2026, filtered by no-spend, tracker-free, local-first, no-card, no-pause; egress/MAU/email/event/fee cost math; ours-map and Cloudflare consolidation plan. Signups, domains, payments and deploys are your taps — the desk creates no accounts.</p>
+    </div>
+    <div id="stack-desk-app"></div>
+  </section>
+  <section aria-labelledby="paved-paths-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Watch people, then pave</p><h2 id="paved-paths-h">Paved Paths — shortcuts learned from use</h2></div>
+      <p class="meta">On-device counts of named places you open only — no content, no network, no trackers. After 3 visits in 14 days a dirt path appears; pave it for a one-tap jump, or dismiss it until use doubles. Manual paths are labelled Manual. Destructive, sending and paying actions are never recorded or paved. Device UNVERIFIED.</p>
+    </div>
+    <div id="paved-paths-app"></div>
+  </section>
+  <section aria-labelledby="fresh-probe-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Fresh-Context Probe</p><h2 id="fresh-probe-h">Plain vs told-test vs persona — before you trust one reply</h2></div>
+      <p class="meta">Isolated one-question prompts, repeated fresh with no history; paste 1-7 answers back (Manual — no model is called), distribution, shift vs plain and effect size computed here. Persona answers are caricatures, not people. Tracker-free, on this device. Device UNVERIFIED.</p>
+    </div>
+    <div id="fresh-probe-app"></div>
+  </section>
+  <section aria-labelledby="factory-dispatch-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Factory Dispatch</p><h2 id="factory-dispatch-h">Skill plans + story Shorts — honestly</h2></div>
+      <p class="meta">30-day practice plan (no mastery/income guarantee) and a story-Shorts pack from your own or licensed footage only — unlicensed pulled footage refused, sound always, word-cued captions. Uploading is your manual tap. Device UNVERIFIED.</p>
+    </div>
+    <div id="factory-dispatch-app"></div>
+  </section>
 </main>
 <div id="pill" data-state="idle" role="region" aria-label="Kevo listening pill">
   <span id="pill-dot" aria-hidden="true"></span>
@@ -645,7 +834,7 @@
     <ul id="pill-lanes" aria-label="Parallel task lanes"></ul>
     <div class="pill-row">
       <button id="pill-talk" type="button" aria-pressed="false">Talk</button>
-      <label class="sr-only" for="pill-input">Type a command</label>
+      <label class="field-label-compact" for="pill-input">Type</label>
       <input id="pill-input" type="text" autocomplete="off"
              placeholder="Talk or type — try: build the app, then play music">
       <button id="pill-go" type="button" class="secondary">Go</button>
@@ -671,8 +860,8 @@
 <script src="/app.js" defer></script>
 <script src="/workflow-files.js" defer></script>
 <script src="/intake.js" defer></script>
-<script src="/listing-pack.js" defer></script>
 <script src="/portable.js" defer></script>
 <script src="/partner-runs.js" defer></script>
+<script src="/twins.js" defer></script>
 </body>
 </html>

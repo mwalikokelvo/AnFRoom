@@ -16,7 +16,7 @@ concurrency:
   group: release-build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
-  APP_VERSION: "0.2.0"
+  APP_VERSION: "0.2.1"
 jobs:
   linux:
     runs-on: ubuntu-latest
