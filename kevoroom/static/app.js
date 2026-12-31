@@ -376,6 +376,9 @@ function renderCounts(d) {
     chip.append(el("strong", String(value)), document.createTextNode(" " + label));
     box.append(chip);
   });
+  const badge=document.querySelector('[data-badge="work"]');
+  if(badge){badge.hidden=!needs; badge.textContent=needs>99?"99+":String(needs);
+    badge.closest("button").setAttribute("aria-label", needs?("Work, "+needs+" need you"):"Work");}
 }
 function renderTableSeats(presence) {
   const box = $("partner-table"); box.replaceChildren();
@@ -713,6 +716,24 @@ function toggle(id, cls, key) {
   });
 }
 toggle("contrast", "contrast", "kevoroom-contrast");
+toggle("dark", "dark", "kevoroom-dark");
+(function navVarieties(){
+  const styles=["bar","overlay","push","reveal","icon","expanding","accordion","two-level","floating"];
+  const sel=$("nav-style"); if(!sel) return;
+  let start="bar"; try{start=localStorage.getItem("kevoroom-nav-style")||"bar";}catch(e){}
+  if(!styles.includes(start)) start="bar";
+  const apply=(v,save)=>{document.body.dataset.nav=styles.includes(v)?v:"bar"; sel.value=document.body.dataset.nav;
+    document.body.classList.remove("nav-open");
+    const t=$("nav-toggle"); if(t)t.setAttribute("aria-expanded","false");
+    if(save){try{localStorage.setItem("kevoroom-nav-style",document.body.dataset.nav);}catch(e){}}};
+  apply(start,false);
+  sel.addEventListener("change",()=>apply(sel.value,true));
+  const tog=$("nav-toggle");
+  if(tog){tog.addEventListener("click",()=>{const open=document.body.classList.toggle("nav-open");
+    tog.setAttribute("aria-expanded",String(open));});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"){document.body.classList.remove("nav-open");
+      tog.setAttribute("aria-expanded","false");}});}
+})();
 toggle("text", "large", "kevoroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 if (localStorage.getItem(tokenKey)) load();
@@ -1891,7 +1912,12 @@ $("backup-create").addEventListener("click", async () => {
   }
   window.showGroup=show;
   window.showGroupFor=(id)=>{const g=owner[id]; if(g) show(g);};
-  document.querySelectorAll(".rail button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.group);window.scrollTo({top:0,behavior:reducedMotion.matches?"auto":"smooth"});}));
+  document.querySelectorAll(".rail button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.group);window.scrollTo({top:0,behavior:reducedMotion.matches?"auto":"smooth"});fillSub(b.dataset.group);}));
+  function fillSub(group){const box=document.getElementById("rail-sub"); if(!box)return; box.replaceChildren();
+    (groups[group]||[]).forEach(id=>{const h=document.getElementById(id); if(!h)return;
+      const a=document.createElement("a"); a.href="#"+id; a.textContent=h.textContent.trim();
+      a.addEventListener("click",()=>{show(group);}); box.append(a);});}
+  fillSub("overview");
   let start="overview"; try{start=localStorage.getItem("kevoroom-ui-group")||"overview";}catch(e){}
   const hashGroup=owner[location.hash.slice(1)];
   if(hashGroup && localStorage.getItem(tokenKey)) start=hashGroup;
