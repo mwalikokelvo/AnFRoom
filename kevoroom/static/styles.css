@@ -657,7 +657,7 @@ body[data-nav="expanding"] .rail:not(:hover):not(:focus-within) button::before{c
 .rail-sub a{min-height:3rem;display:flex;align-items:center;padding:.4rem .7rem;border-radius:.65rem;color:var(--ink)}
 body[data-nav="accordion"] .rail-sub,body[data-nav="two-level"] .rail-sub{display:flex}
 body[data-nav="two-level"] .rail-sub{border-top:1px solid var(--line2);padding-top:.5rem}
-#nav-toggle{display:none;position:fixed;left:.75rem;bottom:6.5rem;z-index:26}
+#nav-toggle{display:none;position:fixed;left:.75rem;bottom:12rem;z-index:45}
 body[data-nav="overlay"] #nav-toggle{display:inline-flex}
 body[data-nav="overlay"]:not(.nav-open) .rail{display:none}
 body[data-nav="reveal"] main{overflow-x:clip}
