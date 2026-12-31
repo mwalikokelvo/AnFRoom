@@ -84,3 +84,4 @@ body.contrast.dark{--paper:#000;--ink:#fff;--muted:#fff;--line2:#fff;background:
 body.contrast.dark :is(input,select,textarea){background:#000;color:#fff;border-color:#fff}
 body.contrast.dark .nav-picker select{background:#000;color:#ffff00}
 body.contrast.dark .nav-picker option{color:#ffff00}
+h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus{outline:none}

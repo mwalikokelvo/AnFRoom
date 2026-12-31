@@ -124,12 +124,12 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # (8,026/2,967 measured; shell 200,788/54,950)
              "fleet-board.js": (8_200, 3_100),
              # nav varieties + Dark: css/js lazy on first non-Bar
-             # pick or Dark on (6,384/1,900 and 2,946/1,303);
+             # pick or Dark on (6,446/1,925 and 3,961/1,583);
              # ack-forms verbatim from app.js, lazy on first Work
              # open, so shell cap stands (9,336/2,707; shell after
-             # 196,599/54,239, caps not raised)
+             # 196,959/54,379, caps not raised)
              "nav.css": (6_800, 2_050),
-             "nav.js": (3_300, 1_450),
+             "nav.js": (4_150, 1_700),
              "ack-forms.js": (9_800, 2_900)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())

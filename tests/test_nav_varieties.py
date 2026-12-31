@@ -122,6 +122,30 @@ class NavVarietiesTests(unittest.TestCase):
         self.assertIn("@media(prefers-reduced-transparency:reduce)", css)
         self.assertIn("@media(forced-colors:active)", css)
 
+    def test_bar_sticky_anchor_and_aria_expanded(self):
+        # Bar rail clears the wrapped topbar; mobile topbar is
+        # static and the rail sticks to the top.
+        self.assertIn(".rail{top:10rem}", self.css)
+        self.assertIn("@media(max-width:820px){.topbar{position:static}"
+                      ".rail{top:.5rem}", self.css)
+        # Anchor targets are headings: scroll margin on headings.
+        self.assertIn("h1[id],h2[id]{scroll-margin-top:10.5rem}",
+                      self.css)
+        self.assertIn("h1[id],h2[id]{scroll-margin-top:5rem}", self.css)
+        # Accordion/two-level expansion is announced, sublist grouped.
+        self.assertIn('role="group"', self.html)
+        self.assertIn('b.setAttribute("aria-expanded"', self.navjs)
+        self.assertIn('b.setAttribute("aria-controls", "rail-sub")',
+                      self.navjs)
+        self.assertIn('attributeFilter: ["data-nav"]', self.navjs)
+        # Sublink click lands focus on the heading, not body.
+        self.assertIn("e.preventDefault()", self.navjs)
+        self.assertIn("h.tabIndex = -1", self.navjs)
+        self.assertIn("h.scrollIntoView", self.navjs)
+        # Outside click dismisses the drawer.
+        self.assertIn('document.addEventListener("click"', self.navjs)
+        self.assertIn("rail.contains(e.target)", self.navjs)
+
     def test_storage_guarded_and_ack_forms_externalized(self):
         self.assertIn('try { on = localStorage.getItem(key) === "1"; }',
                       self.app)

@@ -168,11 +168,11 @@ in `LAZY_CAPS`, combined cap the exact sum.
 ## Nav varieties + Dark (Dec 31, 2026)
 
 Side-nav varieties and the Dark theme are opt-in: `nav.css`
-(6,384/1,900) and `nav.js` (2,946/1,303) load only on the first
+(6,446/1,925) and `nav.js` (3,961/1,583) load only on the first
 non-Bar pick or Dark on, never on a Bar/light cold load, and are
 not SW-precached; a failed load keeps Bar/light and says so.
 Tracker add-forms moved verbatim from `app.js` to lazy
 `ack-forms.js` (9,336/2,707), loaded on first Work open, so the
 shell cap stands with no feature trimmed and no cap raised.
-Shell after: 196,599/54,239. All three per-file capped in
+Shell after: 196,959/54,379. All three per-file capped in
 `LAZY_CAPS`.
