@@ -367,7 +367,7 @@ def pipeline_demo():
     desk = Desk(own_domains=("example.test",))
     for lead in leads:
         if lead.signals:
-            lead.verified = True    # demo only: pretend address checked
+            lead.verified = True  # c2c-allow: C2C-003 synthetic demo, example.test only, no send path
             desk.add(draft_for(lead, "Online booking could fill gaps.",
                                "Always&Forever", "PO Box 1, Example Town"))
     return desk, batch_pack(desk)

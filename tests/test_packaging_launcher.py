@@ -194,14 +194,16 @@ class VerifyApkTest(unittest.TestCase):
     def test_nested_chaquopy_contents_accepted(self):
         apk = self._apk(["roomhost.pyc", "kevoroom/server.pyc",
                          "kevoroom/static/index.html",
-                         "kevoroom/static/app.js"])
+                         "kevoroom/static/app.js",
+                         "kevoroom/static/update.js"])
         self.assertEqual(self._verify().missing(apk), [])
 
     def test_missing_static_named(self):
         apk = self._apk(["roomhost.pyc", "kevoroom/server.pyc"])
         self.assertEqual(self._verify().missing(apk),
                          ["kevoroom/static/index.html",
-                          "kevoroom/static/app.js"])
+                          "kevoroom/static/app.js",
+                          "kevoroom/static/update.js"])
 
 
 class MacPackagingTest(unittest.TestCase):
@@ -215,8 +217,10 @@ class MacPackagingTest(unittest.TestCase):
                      "shasum -a 256", "--self-check",
                      "Contents/MacOS/KevoRoom"):
             self.assertIn(text, wf)
-        mac = wf.split("  macos:", 1)[1]
-        self.assertNotIn("secrets.", mac)
+        mac = wf.split("\n  macos:", 1)[1]
+        # No signing secrets are used; the word in a comment is fine,
+        # a secrets context reference is not.
+        self.assertNotIn("${{ secrets", mac)
         self.assertIn("not notarized", mac)
 
     def test_ci_runs_on_macos(self):
@@ -233,6 +237,9 @@ class MacPackagingTest(unittest.TestCase):
             self.assertIn(text, doc)
 
     def test_update_picker_offers_macos_dmg_not_ios(self):
-        app = (ROOT / "kevoroom/static/app.js").read_text()
-        self.assertIn(r"if (/macintosh/.test(ua))", app)
-        self.assertIn(r"find(/macos.*\.dmg$/i)", app)
+        # Picker moved app.js -> lazy update.js; mac gets the .dmg
+        # in-app, iOS (no build) gets no asset, never a wrong one.
+        upd = (ROOT / "kevoroom/static/update.js").read_text()
+        self.assertIn(r"if (/macintosh|mac os/.test(ua))", upd)
+        self.assertIn(r"find(/\.dmg$/i)", upd)
+        self.assertIn(r"if (/iphone|ipad|ipod/.test(ua)) return null", upd)

@@ -45,20 +45,22 @@
     }
   }
 
+  const kindLabel = el("label", "Attach to");
+  kindLabel.htmlFor = "intake-kind";
   const kindSel = document.createElement("select");
   kindSel.id = "intake-kind";
-  kindSel.setAttribute("aria-label", "Attach to");
   [["room", "Room"], ["task", "Task / errand"],
    ["workflow", "Workflow job"]].forEach(([v, label]) => {
     const o = el("option", label); o.value = v; kindSel.append(o);
   });
+  const targetLabel = el("label", "Room name, or task / workflow id");
+  targetLabel.htmlFor = "intake-target";
   const targetIn = document.createElement("input");
   targetIn.id = "intake-target"; targetIn.type = "text";
   targetIn.autocomplete = "off";
   targetIn.placeholder = "Room name, or task / workflow id";
-  targetIn.setAttribute("aria-label", "Room name, or task / workflow id");
   const targetRow = el("div", "", "row");
-  targetRow.append(kindSel, targetIn);
+  targetRow.append(kindLabel, kindSel, targetLabel, targetIn);
 
   const drop = el("div", "", "intake-drop");
   drop.tabIndex = 0; drop.setAttribute("role", "button");

@@ -39,7 +39,7 @@ slices adopt; device feel is UNVERIFIED.
 | 1 | settle | Gesture things come to rest with physics: stiffness 400, zeta 0.7, serious 1.0, small controls 0.85; interruptible, settle time not duration |
 | 2 | carry | One visual hero becomes the thing opened, 400ms out / 300ms back, exact cell and scroll restored; contract + fallbacks, pilot queued |
 | 3 | make room | Siblings slide (FLIP, transform only), count correct in-beat, undo real, remote rows behind a pill |
-| 4 | async button | Label always readable, 44px always, duplicates blocked in code, cancel past 3s, morph only after 600ms of real work, success only verified, words immediately |
+| 4 | async button | Label always readable, 48px always (44 floor), duplicates blocked in code, cancel past 3s, morph only after 600ms of real work, success only verified, words immediately |
 | 5 | rolling number | Changed digits only, tabular, direction = sign, 250–500ms clamp, final announced once; never clocks, playback or streaming |
 | 6 | stagger | 40ms apart, first 8, total at most 600ms, first paint only, no blur, interactive immediately |
 | 7 | exit | 150ms, faster than entry, committed at the click, pointer/focus off at start, focus home, interruptible |

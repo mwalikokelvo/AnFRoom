@@ -34,7 +34,7 @@ class T(unittest.TestCase):
                    screenshots=[], unknown=["dunno"])
         p = " ".join(check_brief(bad))
         for word in ("problem", "alternatives", "primary", "font", "off scale",
-                     "flow", "unnamed", "states", "contrast", "44px",
+                     "flow", "unnamed", "states", "contrast", "48px",
                      "long", "600ms", "reduced-motion", "screenshot", "test plan"):
             self.assertIn(word, p)
     def test_omission_is_not_a_pass(self):
@@ -46,7 +46,7 @@ class T(unittest.TestCase):
                     long_text_tested=True, screenshots=["desktop", "mobile"])
         p = " ".join(check_brief(thin))
         for word in ("fonts", "colours", "spacing", "type_sizes",
-                     "components", "44px", "flow", "primary"):
+                     "components", "48px", "flow", "primary"):
             self.assertIn(word, p)
         self.assertFalse(ship_check(thin)["pass"])
     def test_malformed_values_are_problems_not_crashes(self):

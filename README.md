@@ -31,7 +31,8 @@ Real downloadable apps are attached to each GitHub release:
 Android APK (on-device room host), Windows portable exe/zip,
 Linux tar.gz/AppImage, and macOS arm64 .dmg (unsigned/ad-hoc,
 not notarized; Gatekeeper steps in the packaging README).
-Install steps, signing honesty, offline truth, and SHA-256 verification: `packaging/README-PACKAGING.md`.
+Install steps, signing honesty, offline truth, and SHA-256
+verification: `packaging/README-PACKAGING.md`.
 Source below remains the developer path.
 
 ## Run

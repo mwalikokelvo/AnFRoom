@@ -118,10 +118,6 @@ any hash checker app before installing.
 - Desktop: `pip install pyinstaller==6.11.1 pillow==11.0.0
   cryptography==44.0.0`, `python packaging/make_icons.py icons`,
   then PyInstaller on `packaging/launcher.py` (see workflow).
-  macOS uses `--windowed` (a real `KevoRoom.app`), an `.icns`
-  built by `iconutil` from the generated PNGs, ad-hoc
-  `codesign --sign -`, and an `hdiutil` .dmg; no Apple
-  Developer account or signing secret is involved.
 - Android: JDK 17 + Android SDK 34 + Gradle 8.7 + Python 3.12,
   `gradle -p packaging/android assembleRelease`. Release signing
   env: `KEVOROOM_KEYSTORE_PATH` (PKCS12 keystore),
