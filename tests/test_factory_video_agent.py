@@ -6,6 +6,9 @@ from kevoroom.server import TOOLS, dispatch
 
 PASS = {"command": "python -m unittest", "result": "pass",
         "guard": "pass"}
+PACK = {"checks_run": ["python -m unittest: all passed"],
+        "skipped": [], "unverified": ["real device"],
+        "artifacts": ["unittest output, exit 0"]}
 SHA, SHA2 = "a" * 40, "b" * 40
 BEATS = [
     {"timestamp": 0, "seen": "terminal opens", "said": "watch this",
@@ -70,7 +73,8 @@ class FactoryVideoAgentTest(unittest.TestCase):
                                evidence="read beats and draft")
         return self.r.factory_verdict(
             self.reviewers[1], self.tid, "security", "PASS", sha,
-            criteria_met=criteria, evidence="Tier B fence held")
+            criteria_met=criteria, evidence="Tier B fence held",
+            proof_pack=PACK)
 
     def test_intake_routes_security_lens_and_records_receipt(self):
         out = self.intake()
@@ -136,7 +140,8 @@ class FactoryVideoAgentTest(unittest.TestCase):
                                    "3 beats reproduced", SHA)
         out = self.r.factory_verdict(
             self.reviewers[1], self.tid, "security", "PASS", SHA,
-            criteria_met=job["criteria"], evidence="fence held")
+            criteria_met=job["criteria"], evidence="fence held",
+            proof_pack=PACK)
         self.assertEqual(out["state"], "passed")
         receipt = self.r.factory_export(self.owner, self.tid)["markdown"]
         self.assertIn("Video agent intake", receipt)

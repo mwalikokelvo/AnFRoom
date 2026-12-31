@@ -79,7 +79,8 @@ class ReleaseInfoTest(unittest.TestCase):
                      "browser_download_url": "https://evil.example/x"}]),
             "0.1.0")
         self.assertTrue(info["available"])  # popup still shows
-        self.assertNotIn("evil.example", info["release_url"])
+        # No release-page route is carried in the payload at all.
+        self.assertNotIn("release_url", info)
         # Hostile asset dropped; pinned source zip is the download.
         self.assertNotIn("evil.example", info["asset"]["url"])
         self.assertEqual(info["asset"]["url"],
@@ -293,11 +294,21 @@ class HttpAndUiTest(unittest.TestCase):
             room.db.close()
         app = (STATIC / "app.js").read_text(encoding="utf-8")
         for text in ("/update-check", "kevoroom-update-skip",
-                     "kevoroom-update-snooze", "21600000",
-                     "Download update in app", "Skip this version", "update-dialog"):
+                     "kevoroom-update-snooze", "21600000", '"/update.js"'):
             self.assertIn(text, app)
+        # Dialog moved verbatim to lazy update.js (shell cap intact).
+        update = (STATIC / "update.js").read_text(encoding="utf-8")
+        for text in ("Download update in app", "Skip this version",
+                     "update-dialog"):
+            self.assertIn(text, update)
         self.assertIn('mode: "same-origin"', app)
         self.assertIn('if (!token || !lastDashboard) return;', app)
+        # Owner-switch fence: a check started for the old owner
+        # must not pop the dialog for the new one.
+        self.assertIn("gen !== generation", app)
+        self.assertIn('"/update-download"', update)
+        self.assertNotIn("/api/update_download", update)
+        self.assertNotIn("release_url", update)
         self.assertIn('headers: {"Authorization": "Bearer " + token}', app)
         self.assertNotIn("innerHTML", app)
         css = (STATIC / "styles.css").read_text(encoding="utf-8")
@@ -307,8 +318,9 @@ class HttpAndUiTest(unittest.TestCase):
         self.assertTrue(parse_semver(__version__))
         # Bump with every release tag, or installs prompt forever
         # for the version they already run (v0.1.1 shipped 0.1.0).
-        self.assertEqual(__version__, "0.2.0")  # = latest release tag
-        self.assertIn("python -m kevoroom", app)
-        self.assertIn("Rollback is the old folder", app)
-        self.assertIn("pickUpdateAsset", app)
-        self.assertIn('"cancel"', app)  # Esc snoozes like Later
+        self.assertEqual(__version__, "0.2.1")  # = latest release tag
+        self.assertIn("python -m kevoroom", update)
+        self.assertIn("Rollback is the old folder", update)
+        self.assertIn("pickUpdateAsset", update)
+        self.assertIn('"cancel"', update)  # Esc snoozes like Later
+        self.assertNotIn("innerHTML", update)

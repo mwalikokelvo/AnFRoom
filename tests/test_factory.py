@@ -7,6 +7,9 @@ from kevoroom.server import TOOLS, dispatch
 
 PASS = {"command": "python -m unittest", "result": "pass",
         "guard": "pass"}
+PACK = {"checks_run": ["python -m unittest: all passed"],
+        "skipped": [], "unverified": ["real device"],
+        "artifacts": ["unittest output, exit 0"]}
 SHA = "a" * 40
 SHA2 = "b" * 40
 CRITERIA = ["parses the file", "no data loss"]
@@ -44,6 +47,8 @@ class FactoryTest(unittest.TestCase):
     def verdict(self, tid, lens, verdict="PASS", sha=SHA, who=0,
                 **kw):
         kw.setdefault("evidence", "read the diff, ran the tests")
+        if verdict == "PASS":  # proof pack before passed
+            kw.setdefault("proof_pack", PACK)
         return self.r.factory_verdict(self.reviewers[who], tid, lens,
                                       verdict, sha, **kw)
 
@@ -186,7 +191,8 @@ class FactoryTest(unittest.TestCase):
                          [{"lens": "security",
                            "finding": "leaks on error",
                            "id": "r1-security-1", "severity": 4,
-                           "evidence": "legacy finding, severity unlabelled"}])
+                           "evidence": "legacy finding, severity unlabelled",
+                           "status": "open", "check": None}])
 
     def test_builder_ask_approve_resumes_no_lens_bypass(self):
         tid = self.job(("auth",))

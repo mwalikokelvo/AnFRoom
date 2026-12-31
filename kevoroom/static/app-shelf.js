@@ -83,7 +83,7 @@
           document.body.appendChild(link);
           link.click();
           link.remove();
-          status.textContent = Download requested from this shelf: " + a.name +
+          status.textContent = "Download requested from this shelf: " + a.name +
             ". Check the SHA-256 below when it finishes.";
         });
         var qrBtn = el("button", "QR for phone");

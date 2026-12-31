@@ -375,3 +375,37 @@ def resolve_escalation(room, actor, room_id, workstream, note=""):
                 "epoch": out["epoch"], "action_executed": False,
                 "next": "fresh epoch; the next head needs its own "
                         "SHA-bound review"}
+
+
+def board(room, actor, room_id):
+    """Decision board (idea-rescue Scout C10): ONLY what needs the
+    user -- pending asks and escalated review streams. Answered and
+    withdrawn history never appears here. The wake notice is
+    content-free by construction: a count and an age, never a
+    question, workstream or answer, so it is safe on a lock screen."""
+    with room.lock:
+        _ensure(room)
+        rm, _, _ = _context(room, actor, room_id)
+        pending = [_public_ask(dict(r)) for r in room.db.execute(
+            "SELECT * FROM decision_asks WHERE room_id=? AND "
+            "state='pending' ORDER BY created", (rm["id"],))]
+        # An escalation surfaces as its pending ask; counting both
+        # would wake the user twice for one decision. Only an
+        # escalation whose ask is already answered (clearing still
+        # owed) stands on its own.
+        pending_ids = {p["id"] for p in pending}
+        escalated = [dict(r) for r in room.db.execute(
+            "SELECT workstream,epoch,ask_id,updated FROM review_streams"
+            " WHERE room_id=? AND state='escalated' ORDER BY updated",
+            (rm["id"],)) if r["ask_id"] not in pending_ids]
+        total = len(pending) + len(escalated)
+        oldest = min([p["created"] for p in pending]
+                     + [e["updated"] for e in escalated], default=None)
+        notice = ("Nothing needs you." if total == 0 else
+                  f"{total} decision{'s' if total != 1 else ''} "
+                  "waiting on you.")
+        return {"pending": pending, "escalated": escalated,
+                "wake_notice": {"count": total, "text": notice,
+                                "oldest_waiting_since": oldest,
+                                "content_free": True},
+                "only_decisions": True}

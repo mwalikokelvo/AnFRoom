@@ -14,9 +14,10 @@ SHA = hashlib.sha256(DATA).hexdigest()
 
 
 class FakeResponse:
-    def __init__(self, data, status=200, gate=None):
+    def __init__(self, data, status=200, gate=None, headers=None):
         self._data, self.status, self._pos = data, status, 0
         self.headers = {"Content-Length": str(len(data))}
+        self.headers.update(headers or {})
         self._gate = gate
 
     def read(self, n=-1):
@@ -44,7 +45,10 @@ def opener_for(data=DATA, seen=None, gate=None, honor_range=True):
         rng = headers.get("Range", "")
         if rng.startswith("bytes=") and honor_range:
             start = int(rng[6:].rstrip("-"))
-            return FakeResponse(data[start:], status=206, gate=gate)
+            return FakeResponse(
+                data[start:], status=206, gate=gate,
+                headers={"Content-Range":
+                         f"bytes {start}-{len(data) - 1}/{len(data)}"})
         return FakeResponse(data, gate=gate)
     return opener
 
@@ -118,10 +122,17 @@ class DownloadManagerTest(unittest.TestCase):
         self.assertIn(st["status"], ("paused", "done"))
         if st["status"] == "paused":
             self.assertGreater(st["downloaded"], 0)
+            partial = st["downloaded"] < len(DATA)
             mgr.resume()
             wait_status(mgr, {"done"})
             ranges = [h.get("Range") for _, h in seen if h.get("Range")]
-            self.assertTrue(ranges, "resume must send a Range header")
+            if partial:
+                self.assertTrue(ranges,
+                                "resume must send a Range header")
+            else:
+                # Paused with a complete .part: resume verifies it
+                # without fetching (no Range, no 416 dead-loop).
+                self.assertEqual(ranges, [])
 
     def test_cancel_removes_partial(self):
         gate = threading.Event()
@@ -134,6 +145,27 @@ class DownloadManagerTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(
             self.dir, self.asset["name"] + ".part")))
         self.assertIsNone(mgr.final_path())
+
+    def test_noop_controls_and_double_start_do_not_deadlock(self):
+        # Regression: status() under a plain Lock deadlocked every
+        # no-op control (owner pause/resume/cancel after done hung
+        # the HTTP handler; Windows CI timeout).
+        mgr = DownloadManager(self.dir, opener=opener_for())
+        self.assertEqual(mgr.pause()["status"], "idle")
+        self.assertEqual(mgr.resume()["status"], "idle")
+        self.assertEqual(mgr.cancel()["status"], "idle")
+        gate = threading.Event()
+        mgr = DownloadManager(self.dir,
+                              opener=opener_for(gate=gate))
+        mgr.start(self.asset)
+        time.sleep(0.05)
+        again = mgr.start(self.asset)  # same asset: no-op, no hang
+        self.assertEqual(again["status"], "downloading")
+        gate.set()
+        wait_status(mgr, {"done"})
+        self.assertEqual(mgr.pause()["status"], "done")
+        self.assertEqual(mgr.resume()["status"], "done")
+        self.assertEqual(mgr.cancel()["status"], "done")
 
     def test_hostile_name_and_url_refused(self):
         mgr = DownloadManager(self.dir, opener=opener_for())
@@ -162,6 +194,86 @@ class DownloadManagerTest(unittest.TestCase):
         again.resume()
         wait_status(again, {"done"})
 
+    def _seed_paused(self, directory, count, size, sha, opener):
+        with open(os.path.join(directory, self.asset["name"] + ".part"),
+                  "wb") as f:
+            f.write(DATA[:count])
+        mgr = DownloadManager(directory, opener=opener)
+        mgr.state = {"status": "paused", "name": self.asset["name"],
+                     "url": URL, "size": size, "downloaded": count,
+                     "error": None, "expected_sha256": sha,
+                     "checksums_url": None}
+        mgr._save_meta()
+        return DownloadManager(directory, opener=opener)
+
+    def test_complete_partial_resume_skips_fetch_no_416_loop(self):
+        # Died after the last byte, before hash/rename: resume must
+        # verify the complete .part, never send Range: bytes=<size>-
+        # (a 416 there dead-looped every retry).
+        calls = []
+
+        def opener(url, headers):
+            calls.append((url, dict(headers)))
+            raise AssertionError("complete partial must not fetch")
+
+        mgr = self._seed_paused(self.dir, len(DATA), len(DATA), SHA,
+                                opener)
+        mgr.resume()
+        st = wait_status(mgr, {"done", "failed"})
+        self.assertEqual(st["status"], "done", st)
+        self.assertTrue(st["verified"])
+        self.assertEqual(calls, [])
+        with open(mgr.final_path(), "rb") as f:
+            self.assertEqual(f.read(), DATA)
+
+    def test_wrong_content_range_restarts_not_splices(self):
+        # Unknown size + SHA (source-zip fallback): a 206 starting
+        # anywhere but the partial offset (or with no Content-Range)
+        # must restart from scratch, never splice onto the partial.
+        for label, headers in (
+                ("wrong-start",
+                 {"Content-Range":
+                  f"bytes 0-{len(DATA) - 1}/{len(DATA)}"}),
+                ("missing", {})):
+            with self.subTest(label=label):
+                seen = []
+
+                def opener(url, hdrs, headers=headers, seen=seen):
+                    seen.append(hdrs.get("Range"))
+                    if hdrs.get("Range"):
+                        return FakeResponse(DATA, status=206,
+                                            headers=headers)
+                    return FakeResponse(DATA)
+
+                mgr = self._seed_paused(tempfile.mkdtemp(), 40_000,
+                                        None, None, opener)
+                mgr.resume()
+                st = wait_status(mgr, {"done", "failed"})
+                self.assertEqual(st["status"], "done", st)
+                self.assertIsNone(st["verified"])  # honest, no SHA
+                self.assertEqual(seen, ["bytes=40000-", None])
+                with open(mgr.final_path(), "rb") as f:
+                    self.assertEqual(f.read(), DATA)  # not 145k splice
+
+    def test_wrong_content_range_twice_fails_never_splices(self):
+        def opener(url, headers):
+            start = 40_000 if not headers.get("Range") else 0
+            return FakeResponse(
+                DATA[start:], status=206,
+                headers={"Content-Range":
+                         f"bytes {start}-{len(DATA) - 1}/{len(DATA)}"})
+
+        mgr = self._seed_paused(self.dir, 40_000, None, None, opener)
+        mgr.resume()
+        st = wait_status(mgr, {"done", "failed"})
+        self.assertEqual(st["status"], "failed", st)
+        self.assertIn("wrong offset", st["error"])
+        self.assertIsNone(mgr.final_path())
+        # Partial untouched: nothing was spliced onto it.
+        self.assertEqual(os.path.getsize(
+            os.path.join(self.dir, self.asset["name"] + ".part")),
+            40_000)
+
     def test_parse_checksums(self):
         got = parse_checksums(f"{SHA}  dir/app.apk\njunk line\n"
                               f"{'0' * 64} *other.zip\n")
@@ -185,24 +297,121 @@ class UpdatePayloadTest(unittest.TestCase):
         info = release_info(payload, "0.2.0")
         self.assertEqual(info["assets"][0]["sha256"], SHA)
         self.assertTrue(info["checksums_url"].endswith("SHA256SUMS.txt"))
+        self.assertNotIn("release_url", info)
         self.assertIn("no licence file", info["licence"])
 
 
 class NoRerouteGuardTest(unittest.TestCase):
     def test_no_external_download_reroute_in_shell(self):
-        for name in ("app.js", "intake.js", "portable.js", "toolbox.js"):
+        for name in ("app.js", "intake.js", "portable.js", "toolbox.js",
+                     "update.js", "app-shelf.js", "more.js",
+                     "account-sync.js"):
             text = (STATIC / name).read_text(encoding="utf-8")
             self.assertNotIn("window.open", text, name)
             self.assertNotIn("huggingface", text.lower(), name)
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        self.assertIn("Download update in app", app)
-        self.assertIn("/api/update_download", app)
-        self.assertNotIn("on the release page", app)
-        self.assertNotIn("Opened the download", app)
+        # Dialog is lazy (shell budget): app.js only loads it.
+        self.assertIn('"/update.js"', app)
+        dialog = (STATIC / "update.js").read_text(encoding="utf-8")
+        self.assertIn("Download update in app", dialog)
+        self.assertIn('"/update-download"', dialog)
+        self.assertIn("/update-download-status", dialog)
+        self.assertNotIn("/api/update_download", dialog)
+        self.assertNotIn("release_url", dialog)
+        self.assertNotIn("releases/tag", dialog)
+        for text in (app, dialog):
+            self.assertNotIn("on the release page", text)
+            self.assertNotIn("Opened the download", text)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class LocalServerResumeTest(unittest.TestCase):
+    """Resume over a real socket: a synthetic local HTTP server
+    honouring (or ignoring) Range, reached through an opener that
+    maps the pinned release URL onto loopback. No fake response
+    objects, so the 206/200 handling is exercised end to end."""
+
+    def _serve(self, honor_range=True):
+        import urllib.request
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        seen_ranges = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                rng = self.headers.get("Range")
+                seen_ranges.append(rng)
+                start = 0
+                if rng and honor_range and rng.startswith("bytes="):
+                    start = int(rng[6:].rstrip("-"))
+                body = DATA[start:]
+                self.send_response(206 if start else 200)
+                if start:
+                    self.send_header(
+                        "Content-Range",
+                        f"bytes {start}-{len(DATA) - 1}/{len(DATA)}")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        worker = threading.Thread(target=srv.serve_forever, daemon=True)
+        worker.start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+        def opener(url, headers):
+            req = urllib.request.Request(base + "/asset.apk",
+                                         headers=headers)
+            return urllib.request.urlopen(req, timeout=5)
+
+        return srv, worker, opener, seen_ranges
+
+    def _seed_partial(self, directory, count, opener):
+        asset = {"name": "KevoRoom-0.3.0-android.apk", "url": URL,
+                 "size": len(DATA), "sha256": SHA}
+        with open(os.path.join(directory, asset["name"] + ".part"),
+                  "wb") as f:
+            f.write(DATA[:count])
+        mgr = DownloadManager(directory, opener=opener)
+        mgr.state = {"status": "paused", "name": asset["name"],
+                     "url": URL, "size": len(DATA),
+                     "downloaded": count, "error": None,
+                     "expected_sha256": SHA, "checksums_url": None}
+        mgr._save_meta()
+        # Fresh manager, as after an app restart mid-download.
+        return DownloadManager(directory, opener=opener)
+
+    def test_resume_partial_over_local_http_range(self):
+        srv, worker, opener, ranges = self._serve(honor_range=True)
+        try:
+            mgr = self._seed_partial(tempfile.mkdtemp(), 40_000, opener)
+            mgr.resume()
+            st = wait_status(mgr, {"done"})
+            self.assertTrue(st["verified"])
+            self.assertEqual(ranges, ["bytes=40000-"])
+            with open(mgr.final_path(), "rb") as f:
+                self.assertEqual(f.read(), DATA)
+        finally:
+            srv.shutdown(); srv.server_close(); worker.join()
+
+    def test_resume_restarts_honestly_when_range_ignored(self):
+        srv, worker, opener, ranges = self._serve(honor_range=False)
+        try:
+            mgr = self._seed_partial(tempfile.mkdtemp(), 40_000, opener)
+            mgr.resume()
+            st = wait_status(mgr, {"done"})
+            self.assertTrue(st["verified"])
+            self.assertEqual(ranges, ["bytes=40000-"])  # asked, ignored
+            with open(mgr.final_path(), "rb") as f:
+                self.assertEqual(f.read(), DATA)  # not partial+full
+        finally:
+            srv.shutdown(); srv.server_close(); worker.join()
 
 
 class HttpDownloadTest(unittest.TestCase):
@@ -248,26 +457,38 @@ class HttpDownloadTest(unittest.TestCase):
         try:
             # Partner and anonymous cannot start or read downloads.
             for token in (None, partner["token"]):
-                code, _ = call("/api/update_download", token,
+                code, _ = call("/update-download", token,
                                {"name": "KevoRoom-0.3.0-android.apk"})
                 self.assertEqual(code, 403)
                 code, _ = call("/update-download-status", token)
                 self.assertEqual(code, 403)
                 code, _ = call("/update-download-file", token)
                 self.assertEqual(code, 403)
-            # A client-supplied URL/name not on offer is refused.
-            code, _ = call("/api/update_download", owner["token"],
-                           {"name": "evil.apk",
-                            "url": "https://evil.example/evil.apk"})
-            self.assertEqual(code, 400)
+            # A client-supplied URL/name not on offer is refused,
+            # on the new route and on the older alias alike.
+            for path in ("/update-download", "/api/update_download"):
+                code, _ = call(path, owner["token"],
+                               {"name": "evil.apk",
+                                "url": "https://evil.example/evil.apk"})
+                self.assertEqual(code, 400, path)
+            # Pause/resume/cancel subpaths are owner-only too.
+            for sub_path in ("pause", "resume", "retry", "cancel"):
+                code, _ = call("/update-download/" + sub_path,
+                               partner["token"], {})
+                self.assertEqual(code, 403, sub_path)
             # Owner one-tap: starts, finishes verified, file served
             # same-origin from the room (no external reroute).
-            code, _ = call("/api/update_download", owner["token"],
+            code, _ = call("/update-download", owner["token"],
                            {"name": "KevoRoom-0.3.0-android.apk"})
             self.assertEqual(code, 200)
             wait_status(mgr, {"done"})
             code, body = call("/update-download-status", owner["token"])
             self.assertTrue(json.loads(body)["verified"])
+            # Owner subpaths route (no-ops once done, never 404).
+            for sub_path in ("pause", "resume", "cancel"):
+                code, _ = call("/update-download/" + sub_path,
+                               owner["token"], {})
+                self.assertEqual(code, 200, sub_path)
             code, body = call("/update-download-file", owner["token"])
             self.assertEqual((code, body), (200, DATA))
         finally:

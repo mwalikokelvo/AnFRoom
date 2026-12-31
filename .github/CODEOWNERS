@@ -1,0 +1,6 @@
+# Ban-config / checker / CI changes need independent review: a check
+# the violating PR can quietly edit is not a check. Convention-only
+# until branch protection requires code-owner review.
+tools/c2c_bans.json @mwalikokelvo
+tools/correction_to_check.py @mwalikokelvo
+.github/workflows/ci.yml @mwalikokelvo

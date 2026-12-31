@@ -40,6 +40,17 @@ class _PinnedRedirects(urllib.request.HTTPRedirectHandler):
                                         newurl)
 
 
+def _content_range_start(resp):
+    """Start offset of a 206 Content-Range, or None if absent/bad."""
+    headers = getattr(resp, "headers", None)
+    value = headers.get("Content-Range") if headers else None
+    m = re.match(r"^bytes (\d+)-(\d+)/(?:\d+|\*)$",
+                 str(value or "").strip())
+    if not m or int(m.group(2)) < int(m.group(1)):
+        return None
+    return int(m.group(1))
+
+
 def _open(url, headers):
     req = urllib.request.Request(url, headers=headers)
     return urllib.request.build_opener(_PinnedRedirects).open(
@@ -67,7 +78,10 @@ class DownloadManager:
     def __init__(self, dest_dir, opener=None):
         self.dest = dest_dir
         self.opener = opener or _open
-        self._lock = threading.Lock()
+        # RLock: status() is called while holding the lock on the
+        # no-op paths (pause/resume/cancel idle or done, start
+        # of the same asset while downloading).
+        self._lock = threading.RLock()
         self._thread = None
         self._stop = threading.Event()   # pause or cancel requested
         self._cancel = False
@@ -242,39 +256,63 @@ class DownloadManager:
             offset = os.path.getsize(part) if os.path.exists(part) else 0
             if st.get("size") is not None and offset > st["size"]:
                 os.remove(part); offset = 0  # stale/corrupt partial
-            headers = {"User-Agent": "KevoRoom"}
-            if offset:
-                headers["Range"] = f"bytes={offset}-"
-            with self.opener(st["url"], headers) as resp:
-                status = getattr(resp, "status", 200)
-                if offset and status != 206:
-                    offset = 0  # server ignored Range: restart honestly
-                total = st.get("size")
-                length = resp.headers.get("Content-Length") \
-                    if getattr(resp, "headers", None) else None
-                if total is None and length and str(length).isdigit():
-                    total = offset + int(length)
-                    if total > MAX_BYTES:
-                        raise ValueError("download exceeds size ceiling")
-                    self._set(size=total)
-                got = offset
-                self._set(downloaded=got)
-                with open(part, "ab" if offset else "wb") as f:
-                    while True:
-                        if self._stop.is_set():
-                            self._set(status="cancelled" if self._cancel
-                                      else "paused", downloaded=got)
-                            return
-                        chunk = resp.read(CHUNK)
-                        if not chunk:
-                            break
-                        got += len(chunk)
-                        if got > MAX_BYTES or (total is not None
-                                               and got > total):
+            if st.get("size") is not None and offset == st["size"]:
+                # Complete partial (died after last byte, before
+                # hash/rename): fetching would draw a 416 and
+                # dead-loop every retry. Go straight to verify.
+                open(part, "ab").close()  # size 0: part may not exist
+                self._set(downloaded=offset)
+                self._finish(st, part, final, offset)
+                return
+            for attempt in (0, 1):
+                headers = {"User-Agent": "KevoRoom"}
+                if offset:
+                    headers["Range"] = f"bytes={offset}-"
+                with self.opener(st["url"], headers) as resp:
+                    status = getattr(resp, "status", 200)
+                    if status == 206 and \
+                            _content_range_start(resp) != offset:
+                        # A 206 starting elsewhere would splice
+                        # wrong bytes onto the partial (silent when
+                        # size/SHA are unknown): restart from
+                        # scratch once, then fail honestly.
+                        if attempt == 0 and offset:
+                            offset = 0
+                            continue
+                        raise ValueError(
+                            "server resumed at the wrong offset")
+                    if offset and status != 206:
+                        offset = 0  # Range ignored: restart honestly
+                    total = st.get("size")
+                    length = resp.headers.get("Content-Length") \
+                        if getattr(resp, "headers", None) else None
+                    if total is None and length \
+                            and str(length).isdigit():
+                        total = offset + int(length)
+                        if total > MAX_BYTES:
                             raise ValueError(
-                                "download larger than published size")
-                        f.write(chunk)
-                        self._set(downloaded=got)
+                                "download exceeds size ceiling")
+                        self._set(size=total)
+                    got = offset
+                    self._set(downloaded=got)
+                    with open(part, "ab" if offset else "wb") as f:
+                        while True:
+                            if self._stop.is_set():
+                                self._set(
+                                    status="cancelled" if self._cancel
+                                    else "paused", downloaded=got)
+                                return
+                            chunk = resp.read(CHUNK)
+                            if not chunk:
+                                break
+                            got += len(chunk)
+                            if got > MAX_BYTES or (total is not None
+                                                   and got > total):
+                                raise ValueError(
+                                    "download larger than published size")
+                            f.write(chunk)
+                            self._set(downloaded=got)
+                break
             if total is not None and got != total:
                 raise ValueError("download ended early; resume to finish")
             self._finish(st, part, final, got)

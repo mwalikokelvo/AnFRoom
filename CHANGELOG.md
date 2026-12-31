@@ -1,6 +1,57 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
+
+Corrective release. Supersedes the v0.2.0 packages, which are on
+install hold: packaged startup could open another local service
+if its own bind failed. 0.2.1 waits for its own bound server and
+fails closed on an occupied port (#164).
+
+- Update detection works end to end: version truth, no-token
+  path, honest status (#151).
+- Plaintext workflows refused in encrypted rooms; imported plans
+  confined to their folder and never trusted as approved (#161).
+- Receiver-acknowledged handoffs with deadline escalation (#167).
+- Project pack UI click-path with honest metric dates/labels;
+  Forget clears the pack fully (#159).
+- Reel Studio readiness tied to preview/source constraints;
+  no false ready (#162).
+- Workflow files UTF-8 on every platform; APK contents verified
+  inside the nested archive (#166).
+- Drag-and-drop intake for documents/media with committed-file
+  preservation (#168, #170); portable record export/import with
+  receipts and consistent permissions (#171, #173); partner runs,
+  edit gate and session receipts wired in (#172); model-claim
+  fit/hype check (#156).
+- One-account app-data sync (#152): account paths handled before
+  download routes, owner/token generation fence on the update
+  dialog; Windows pack manifest keys are POSIX and legacy packs
+  still verify. Two-device proof UNVERIFIED.
+- Signal receipt export (#165), owner-switch private boundary
+  (#169: candidate token never persisted before the owner check,
+  prior-owner panels cleared on switch/Forget), and decision
+  board + launchpad (#179, lazy on Work open, labelled controls).
+  Device/live-partner proof UNVERIFIED.
+
+- Update download route finished: the dialog POSTs same-origin
+  `/update-download` (pause/resume/retry/cancel subpaths; the older
+  `/api/update_download*` alias still works), progress polls
+  `/update-download-status`, and no release-page URL is carried in
+  the update payload at all — there is no route out of the app to
+  fetch an update. Dialog stays lazy `update.js` (loaded only when
+  an update is available, not precached); shell caps unchanged.
+  Resume proven against a synthetic local HTTP server (Range
+  honoured and ignored, wrong-offset 206 never spliced). Device
+  proof UNVERIFIED.
+
+- Fresh-Context Probe: partner/model plain vs told-test vs persona vs reverse-coded prompts, probe_plan/probe_report dispatch, manual answers labelled, shift/effect-size, one-click JSON/CSV. Device UNVERIFIED.
+
+- Process folders: partners share one folder per process instead of an agent per process — `python -m kevoroom.process_folder` init/lint/packet/pack/verify/index, format v1 shared with AnF/Books/Spanish/spine; verify is the room gate for shared packs (zip-slip rejected, hash manifest when present, lint-only receipt for app-made zips, secrets withheld, nothing auto-executed). Folder does not run itself. Tests `tests/test_process_folder.py`. Device UNVERIFIED.
+
+- Stack Desk: 24 good/better/best platform picks claim-checked
+  Dec 28, 2026, rule-filtered picker, egress/MAU/email/fee cost
+  calculator, ours-map + Cloudflare consolidation plan. Signups,
+  domains, payments, deploys are user taps. Device UNVERIFIED.
 
 - Key Shield: owner-only memory-only secret broker — agents hold
   `{{secret:name}}` placeholders, injection only to the approved
@@ -12,6 +63,10 @@
   severe findings block iterate/passed until fix+proof at the new
   head and a fresh review round; receipt in job/export. Device and
   live-partner proof UNVERIFIED.
+
+- Honest limits unchanged: unsigned Windows exe, self-signed
+  APK, E2EE crypto desktop-only, device/live-partner proof
+  UNVERIFIED.
 
 ## 0.2.0
 

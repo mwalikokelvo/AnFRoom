@@ -148,6 +148,14 @@ class Room:
         from .tokens import ensure as _ensure_tokens
         _ensure_tokens(self)
 
+    def close(self):
+        """Release the SQLite handle (Windows cannot delete/move
+        an open db file). Idempotent."""
+        with self.lock:
+            if self.db is not None:
+                self.db.close()
+                self.db = None
+
     # -- helpers ---------------------------------------------------------
     def _audit(self, agent_id, action, detail=""):
         self.db.execute("INSERT INTO audit(agent_id,action,detail,created) VALUES(?,?,?,?)",
@@ -2192,6 +2200,23 @@ class Room:
     def desk_snapshot(self, actor):
         from .desk import snapshot
         with self.lock: return snapshot(self, actor)
+    def bridge_preview(self, actor, schema_text, name="legacy-bridge"):
+        from .bridge_desk import contract_preview
+        with self.lock:
+            self._require_owner(actor)
+            return contract_preview(schema_text, name)
+    def bridge_checklist(self, actor, schema_text, table, op, checked=None):
+        from .bridge_desk import contract_preview, gated_write_checklist
+        with self.lock:
+            self._require_owner(actor)
+            return gated_write_checklist(
+                contract_preview(schema_text), table, op, checked)
+    def bridge_export(self, actor, schema_text, table, op, checked=None):
+        from .bridge_desk import contract_preview, export_checklist
+        with self.lock:
+            self._require_owner(actor)
+            return export_checklist(
+                contract_preview(schema_text), table, op, checked)
     def desk_what_leaves(self, actor, provider=None):
         from .desk import what_leaves_api
         with self.lock: return what_leaves_api(self, actor, provider)
@@ -2345,20 +2370,24 @@ class Room:
                                  assumptions, acceptance_criteria, risk,
                                  harness, identity, sensitivity, budget)
     def factory_submit(self, actor, task_id, head_sha, checks,
-                       pr_ref=None, not_tested=None):
+                       pr_ref=None, not_tested=None,
+                       corrections=None, proof_pack=None):
         from .factory import factory_submit
         with self.lock:
             return factory_submit(self, actor, task_id, head_sha,
-                                  checks, pr_ref, not_tested)
+                                  checks, pr_ref, not_tested,
+                                  corrections, proof_pack)
     def factory_verdict(self, actor, task_id, lens, verdict, head_sha,
                         findings=None, criteria_met=None,
                         criteria_unmet=None, evidence="",
-                        identity=None):
+                        identity=None, corrections=None,
+                        proof_pack=None):
         from .factory import factory_verdict
         with self.lock:
             return factory_verdict(self, actor, task_id, lens, verdict,
                                    head_sha, findings, criteria_met,
-                                   criteria_unmet, evidence, identity)
+                                   criteria_unmet, evidence, identity,
+                                   corrections, proof_pack)
     def _council(self, name, *a, **kw):
         from . import council
         with self.lock:
@@ -2403,10 +2432,12 @@ class Room:
     def factory_escalate(self, actor, task_id, questions):
         from .factory import factory_escalate
         with self.lock: return factory_escalate(self, actor, task_id, questions)
-    def factory_decide(self, actor, task_id, action, note=""):
+    def factory_decide(self, actor, task_id, action, note="",
+                       proof_pack=None):
         from .factory import factory_decide
         with self.lock:
-            return factory_decide(self, actor, task_id, action, note)
+            return factory_decide(self, actor, task_id, action,
+                                  note, proof_pack)
     def factory_job(self, actor, task_id):
         from .factory import factory_job
         with self.lock: return factory_job(self, actor, task_id)
@@ -2448,6 +2479,35 @@ class Room:
             return factory_video_proof(self, actor, task_id,
                                        command, result, receipt,
                                        head_sha)
+
+    # -- drift gates: opinion along the process (drift_gates.py) ---------
+    def _drift(self, name, *a, **kw):
+        from . import drift_gates
+        with self.lock:
+            return getattr(drift_gates, name)(self, *a, **kw)
+    def drift_status(self, actor):
+        return self._drift("status", actor)
+    def drift_set_preset(self, actor, preset, threshold=None):
+        return self._drift("set_preset", actor, preset, threshold)
+    def drift_declare(self, actor, task_id, intent):
+        return self._drift("declare", actor, task_id, intent)
+    def drift_check(self, actor, task_id, stage, actual,
+                    findings=None, danger_flags=None):
+        return self._drift("check", actor, task_id, stage, actual,
+                           findings, danger_flags)
+    def drift_advance(self, actor, task_id, stage):
+        return self._drift("advance", actor, task_id, stage)
+    def drift_needs_you(self, actor):
+        return self._drift("needs_you", actor)
+    def drift_inject_opinion(self, actor, check_id, action, opinion,
+                             new_intent=None):
+        return self._drift("inject_opinion", actor, check_id, action,
+                           opinion, new_intent)
+    def drift_summary(self, actor, task_id):
+        self._require_owner(actor)
+        return self._drift("summary", task_id)
+    def drift_synthetic_proof(self, actor):
+        return self._drift("synthetic_proof", actor)
 
     # -- self-improvement loop, default ON (self_improve.py) --------------
     def _si(self, name, *a, **kw):

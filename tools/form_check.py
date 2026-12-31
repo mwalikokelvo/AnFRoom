@@ -27,7 +27,9 @@ STATIC = ROOT / "kevoroom" / "static"
 # Files with a labelled-field helper; every other JS file builds its
 # controls one-by-one and is audited control-by-control below.
 HELPERS = {"app.js", "partner-runs.js", "workflow-files.js",
-           "listing-pack.js", "key-shield.js"}
+           "listing-pack.js", "key-shield.js", "seven-layers.js",
+           "stack-desk.js", "drift-gates.js", "decisions.js",
+           "control-room.js"}
 
 
 class Page(HTMLParser):
@@ -124,6 +126,25 @@ def audit(root=ROOT):
         r'= field\(', js.get("workflow-files.js", ""))) + 1
     counts["key-shield"] = len(re.findall(
         r'= field\(', js.get("key-shield.js", "")))
+    # seven-layers: field() calls + the chats textarea
+    counts["seven-layers"] = len(re.findall(
+        r'= field\(', js.get("seven-layers.js", ""))) + 1
+    # stack-desk: field()/check() calls; drift-gates: opinion inputs
+    counts["stack-desk"] = len(re.findall(
+        r'= (?:field|check)\(', js.get("stack-desk.js", "")))
+    counts["drift-gates"] = 1
+    # decisions: field() calls (room/answer/title/kind/expect/gate/proof)
+    counts["decisions"] = len(re.findall(r"\bfield\(", js.get("decisions.js", ""))) - 1
+    # control-room: labelled sites (field/select helpers + per-file
+    # include checkbox). Per-session/per-file controls repeat at
+    # runtime from these sites; every site must create its visible
+    # label (checked below), so repeats inherit the label.
+    counts["control-room"] = len(re.findall(
+        r"= (?:field|select)\(", js.get("control-room.js", ""))) + 1
+    if "lab.htmlFor = toggle.id" not in js.get("control-room.js", ""):
+        problems.append(
+            "control-room.js per-file include checkbox lost its "
+            "visible label (lab.htmlFor = toggle.id)")
     for name in sorted(set(js) - HELPERS):
         text = js[name]
         direct = len(re.findall(
@@ -150,7 +171,14 @@ def audit(root=ROOT):
     # files would escape the count above; pin the known sites.
     for name, known in (("app.js", 1), ("partner-runs.js", 1),
                         ("workflow-files.js", 3), ("listing-pack.js", 0),
-                        ("key-shield.js", 1)):
+                        ("key-shield.js", 1),
+                        ("seven-layers.js", 2),
+                        ("stack-desk.js", 2),
+                        ("drift-gates.js", 1), ("decisions.js", 0),
+                        # control-room: field + select helpers +
+                        # per-file include checkbox (visible label
+                        # verified above, outside the summary)
+                        ("control-room.js", 3)):
         direct = len(re.findall(
             r'(?:createElement|el)\((?:"(?:input|textarea|select)"'
             r'|multiline \? "textarea" : "input")', js.get(name, "")))
@@ -170,7 +198,12 @@ def audit(root=ROOT):
             ("listing-pack.js", "lab.htmlFor=id"),
             ("partner-runs.js", "lab.htmlFor = id"),
             ("workflow-files.js", "lab.htmlFor = id"),
-            ("app.js", "lab.htmlFor = id")):
+            ("app.js", "lab.htmlFor = id"),
+            ("seven-layers.js", "wrap.htmlFor = id"),
+            ("stack-desk.js", "wrap.htmlFor = id"),
+            ("drift-gates.js", "opinionLabel.htmlFor = input.id"),
+            ("decisions.js", "lab.htmlFor = id"),
+            ("control-room.js", "lab.htmlFor = input.id")):
         if needle not in js.get(name, ""):
             problems.append(f"{name} labelled-field helper lost {needle!r}")
     for name, text in js.items():

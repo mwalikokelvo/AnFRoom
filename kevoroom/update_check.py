@@ -28,7 +28,6 @@ from . import __version__ as CURRENT_VERSION
 
 RELEASES_API = ("https://api.github.com/repos/mwalikokelvo/KevoRoom"
                 "/releases/latest")
-RELEASE_PAGE = "https://github.com/mwalikokelvo/KevoRoom/releases"
 CACHE_SECONDS = 6 * 60 * 60
 FAILURE_CACHE_SECONDS = 15 * 60
 NOTES_MAX = 600
@@ -86,8 +85,8 @@ def _pick_assets(assets):
     """All downloadable assets (checksum files are not the update);
     name/size/url only, URLs pinned to this repo's release downloads.
     A release ships per-platform builds (Android/Windows/Linux), so
-    the server must not guess: the client picks its own platform, or
-    the release page when none matches. Picking the first asset sent
+    the server must not guess: the client picks its own platform
+    from in-app buttons when none matches. Picking the first asset sent
     desktop owners the Android APK (v0.2.0 asset order)."""
     out = []
     if not isinstance(assets, list):
@@ -164,10 +163,8 @@ def release_info(payload, current=CURRENT_VERSION):
         "name": _clean_text(payload.get("name"), 120),
         "published_at": _clean_text(payload.get("published_at"), 40),
         "notes": _clean_text(payload.get("body"), NOTES_MAX),
-        "release_url": _safe_url(
-            payload.get("html_url"),
-            "https://github.com/mwalikokelvo/KevoRoom/releases/")
-            or RELEASE_PAGE,
+        # No release-page URL is carried at all: there is no route
+        # out of the app to fetch an update (Dec 28 rule).
         # asset only when unambiguous; assets lets the client choose
         # its platform. No asset at all -> pinned source zip.
         "asset": (lambda a: a[0] if len(a) == 1 else
@@ -199,8 +196,8 @@ def _fetch_latest_tag():
     """Rate-limit fallback: github.com/releases/latest redirects to
     the tag page and is not under the 60/hr unauthenticated API cap
     (shared IPs exhaust it; verified live 403). Tag only, pinned
-    host/path; the owner then chooses a download on the release
-    page. Returns the tag string or None."""
+    host/path; the pinned source zip then downloads in-app and the
+    dialog offers an in-app re-check. Returns the tag or None."""
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *a, **k):
             return None
@@ -276,7 +273,6 @@ class UpdateChecker:
                     if tag and parse_semver(tag) is not None:
                         info = release_info(
                             {"tag_name": tag, "draft": False,
-                             "html_url": RELEASE_PAGE + "/tag/" + tag,
                              "assets": []}, self.current)
                         if info.get("available"):
                             # Assets unknown without the API: never

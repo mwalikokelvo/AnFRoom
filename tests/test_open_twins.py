@@ -100,7 +100,7 @@ class OpenTwinsTest(unittest.TestCase):
                                        company="password=hunter2secret")
         with self.assertRaises(ValueError):
             self.room.twin_issue_add(self.owner, "X",
-                                     cycle="sk-1234567890abcdefghij")
+                                     cycle="sk-1234567890abcdefghij")  # guard:allow G01
 
     def test_flow_failure_receipt_and_budget(self):
         f = self.room.twin_flow_add(self.owner, "bad-move", "manual",
