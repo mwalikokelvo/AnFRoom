@@ -17,7 +17,9 @@ const panel=fs.readFileSync(process.argv[1]+"/kevoroom/static/partner-runs.js","
 const nodes=new Map(),calls=[];
 function node(tag,text=""){return {tag,textContent:text,value:"",children:[],style:{},
   append(...items){this.children.push(...items);for(const n of items)if(n.id)nodes.set(n.id,n)},
-  setAttribute(){},replaceChildren(...items){this.children=[];this.append(...items)}}}
+  setAttribute(){},replaceChildren(...items){this.children=[];this.append(...items)},
+  querySelectorAll(tag){const out=[];const walk=n=>{for(const c of n.children){
+    if(c.tag===tag)out.push(c);walk(c)}};walk(this);return out}}}
 const box=node("div");nodes.set("partner-runs-app",box);
 const document={getElementById:id=>nodes.get(id)||null,createElement:node};
 const el=(tag,text)=>node(tag,text);
@@ -63,15 +65,15 @@ const self={addEventListener(name,fn){handlers[name]=fn},
  skipWaiting:()=>Promise.resolve(),clients:{claim:()=>Promise.resolve()}};
 const caches={
  open:async key=>{opened.push(key);return {addAll:async paths=>additions.push(...paths)}},
- keys:async()=>["kevo-room-shell-v8","kevo-room-shell-v10"],
+ keys:async()=>["kevo-room-shell-v17","kevo-room-shell-v18"],
  delete:async key=>deleted.push(key)};
 eval(fs.readFileSync(process.argv[1]+"/kevoroom/static/sw.js","utf8"));
 const emit=async name=>{let pending;handlers[name]({waitUntil:p=>{pending=p}});await pending};
 (async()=>{
  await emit("install");await emit("activate");
- assert.deepEqual(opened,["kevo-room-shell-v10"]);
+ assert.deepEqual(opened,["kevo-room-shell-v18"]);
  assert.ok(additions.includes("/partner-runs.js"));
- assert.deepEqual(deleted,["kevo-room-shell-v8"]);
+ assert.deepEqual(deleted,["kevo-room-shell-v17"]);
 })().catch(e=>{console.error(e);process.exitCode=1});
 """, str(ROOT)], capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)

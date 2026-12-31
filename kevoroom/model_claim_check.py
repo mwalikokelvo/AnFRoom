@@ -29,6 +29,8 @@ model; a fit verdict is arithmetic, not a device proof (UNVERIFIED
 until the model actually runs on the target machine).
 """
 
+import math
+
 __all__ = [
     "weights_gb", "fit_verdict", "claim_audit", "receipt", "CATALOG",
     "LICENCE_KINDS",
@@ -51,14 +53,30 @@ _BITS = {"bf16": 16, "fp16": 16, "fp8": 8, "int8": 8, "q8": 8,
          "q6": 6, "q5": 5, "q4": 4, "q3": 3, "q2": 2}
 
 
-def weights_gb(total_params_b, quant="bf16"):
-    """Checkpoint size in GB. Total params, never active params."""
-    if not isinstance(total_params_b, (int, float)) or total_params_b <= 0:
+def _finite_number(value):
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _raw_weights_gb(total_params_b, quant="bf16"):
+    if not _finite_number(total_params_b) or total_params_b <= 0:
         raise ValueError("total_params_b must be a positive number")
     key = str(quant).lower()
     if key not in _BITS:
         raise ValueError(f"unknown quant {quant!r}; known: {sorted(_BITS)}")
-    return round(total_params_b * _BITS[key] / 8, 1)
+    size = total_params_b * (_BITS[key] / 8)
+    if not _finite_number(size):
+        raise ValueError("checkpoint size must be finite")
+    return size
+
+
+def weights_gb(total_params_b, quant="bf16"):
+    """Checkpoint size in GB (rounded display). Total params, never active."""
+    return round(_raw_weights_gb(total_params_b, quant), 1)
 
 
 def fit_verdict(model, machine):
@@ -68,7 +86,7 @@ def fit_verdict(model, machine):
               weights_gb? (overrides arithmetic), kind?}
     machine: {name, ram_gb, vram_gb? (0/None = integrated/shared),
               reserve_gb? (OS + apps headroom, default 2)}
-    Returns {verdict: fits|tight|no-fit|not-a-model, weights_gb,
+    Returns {verdict: fits|tight|no-fit|not-a-model|unverified, weights_gb,
              usable_gb, reasons[]}.
     """
     if model.get("kind") == "harness":
@@ -76,36 +94,51 @@ def fit_verdict(model, machine):
                 "usable_gb": None,
                 "reasons": ["ships no weights; fit depends on whichever "
                             "model it is pointed at"]}
-    size = model.get("weights_gb")
-    if size is None:
-        size = weights_gb(model["total_params_b"],
-                          model.get("quant", "bf16"))
-    ram = float(machine["ram_gb"])
-    vram = machine.get("vram_gb") or 0
-    reserve = float(machine.get("reserve_gb", 2))
+    try:
+        size = model.get("weights_gb")
+        if size is None:
+            size = _raw_weights_gb(model["total_params_b"],
+                              model.get("quant", "bf16"))
+        ram = machine["ram_gb"]
+        vram = machine.get("vram_gb")
+        if vram is None:
+            vram = 0
+        reserve = machine.get("reserve_gb", 2)
+        if (not _finite_number(size) or size <= 0
+                or not _finite_number(ram) or ram <= 0
+                or not _finite_number(vram) or vram < 0
+                or not _finite_number(reserve) or reserve < 0
+                or not _finite_number(size * 1.15)):
+            raise ValueError("invalid or missing fit evidence")
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return {"verdict": "unverified", "weights_gb": None,
+                "usable_gb": None,
+                "reasons": ["missing or invalid numeric fit evidence"]}
     # Dedicated VRAM holds weights; shared/integrated draws on RAM.
-    usable = round(vram if vram else ram - reserve, 1)
+    usable = vram if vram else ram - reserve
     reasons = []
     active = model.get("active_params_b")
-    if active and active < model["total_params_b"]:
+    total = model.get("total_params_b")
+    if (_finite_number(active) and _finite_number(total)
+            and 0 < active < total):
         reasons.append(
             f"MoE: {active}B active per token decides speed, "
             f"{model['total_params_b']}B total decides memory")
     # KV cache + runtime overhead: require 15% headroom over weights.
-    needed = round(size * 1.15, 1)
+    needed = size * 1.15
     if needed <= usable:
         verdict = "fits"
-        reasons.append(f"weights {size} GB + overhead {needed} GB "
+        reasons.append(f"weights {size} GB with overhead total {needed} GB "
                        f"<= usable {usable} GB")
+    elif size <= usable:
+        verdict = "tight"
+        reasons.append(f"weights {size} GB fit usable {usable} GB but "
+                       f"leave insufficient KV cache/runtime overhead")
     elif vram and size <= ram - reserve:
         verdict = "tight"
         reasons.append(f"weights {size} GB exceed VRAM {vram} GB; "
                        f"partial CPU offload from {ram} GB RAM is "
                        f"possible but slow -- not a native fit")
-    elif size <= usable:
-        verdict = "tight"
-        reasons.append(f"weights {size} GB fit usable {usable} GB but "
-                       f"leave no room for KV cache/runtime overhead")
     else:
         verdict = "no-fit"
         reasons.append(f"weights {size} GB > usable {usable} GB on "
@@ -132,34 +165,36 @@ def claim_audit(model, claims, machine=None):
             else:
                 fit = fit_verdict(model, machine)
                 if fit["verdict"] == "fits":
-                    verdict, why = "supported", "; ".join(fit["reasons"])
+                    verdict = "unverified"
+                    why = ("arithmetic fit only; device run UNVERIFIED; "
+                           + "; ".join(fit["reasons"]))
                 elif fit["verdict"] == "tight":
                     verdict = "overstated"
+                    why = "; ".join(fit["reasons"])
+                elif fit["verdict"] == "unverified":
+                    verdict = "unverified"
                     why = "; ".join(fit["reasons"])
                 else:
                     verdict = "false"
                     why = "; ".join(fit["reasons"])
         elif kind == "beats":
-            if evidence and evidence.get("shared_benchmark"):
-                score, rival = evidence.get("score"), evidence.get("rival_score")
-                if score is not None and rival is not None and score <= rival:
-                    verdict = "false"
-                    why = (f"shared benchmark "
-                           f"{evidence['shared_benchmark']}: {score} does "
-                           f"not beat {rival}")
-                    out.append({"claim": text, "kind": kind,
-                                "verdict": verdict, "why": why})
-                    continue
-                verdict = "supported"
-                why = (f"shared benchmark {evidence['shared_benchmark']}: "
-                       f"{evidence.get('score')} vs "
-                       f"{evidence.get('rival_score')}"
-                       + (" (vendor-reported)"
-                          if evidence.get("vendor_reported") else ""))
+            ev = evidence if isinstance(evidence, dict) else {}
+            benchmark = ev.get("shared_benchmark")
+            score, rival = ev.get("score"), ev.get("rival_score")
+            direction = ev.get("direction", "higher")
+            if (isinstance(benchmark, str) and benchmark.strip()
+                    and _finite_number(score) and _finite_number(rival)
+                    and direction in ("higher", "lower")):
+                wins = score > rival if direction == "higher" else score < rival
+                verdict = "supported" if wins else "false"
+                comparison = "beats" if wins else "does not beat"
+                why = (f"shared benchmark {benchmark}: {score} "
+                       f"{comparison} {rival} ({direction} is better)"
+                       + (" (vendor-reported)" if ev.get("vendor_reported") else ""))
             else:
                 verdict = "unverified"
-                why = ("no shared-benchmark evidence supplied; a peer "
-                       "table without the named rival proves nothing")
+                why = ("requires a named shared benchmark, two finite numeric "
+                       "scores and a known comparison direction")
         elif kind == "open-source":
             licence = str(model.get("licence", "unknown")).lower()
             label = LICENCE_KINDS.get(licence, LICENCE_KINDS["unknown"])
@@ -178,21 +213,33 @@ def claim_audit(model, claims, machine=None):
                 verdict = "false"
                 why = ("a harness with no weights; it runs wherever its "
                        "configured model runs, local or hosted")
-            elif model.get("weights_gb") or model.get("total_params_b"):
-                verdict = "supported"
-                why = "weights are downloadable and runnable locally, " \
-                      "hardware permitting (see fit verdict)"
             else:
-                verdict, why = "unverified", "no weights facts supplied"
+                try:
+                    size = model.get("weights_gb")
+                    if size is None:
+                        size = _raw_weights_gb(model["total_params_b"],
+                                               model.get("quant", "bf16"))
+                    if not _finite_number(size) or size <= 0:
+                        raise ValueError("invalid weight evidence")
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    verdict, why = "unverified", "no valid weight facts supplied"
+                else:
+                    verdict = "supported"
+                    why = "weight facts supplied; local run UNVERIFIED, " \
+                          "hardware permitting (see fit verdict)"
         elif kind == "benchmark":
-            if evidence and evidence.get("vendor_reported"):
+            ev = evidence if isinstance(evidence, dict) else {}
+            benchmark = ev.get("shared_benchmark", ev.get("benchmark"))
+            if ev.get("vendor_reported") is True:
                 verdict = "overstated"
                 why = "score is vendor-reported; independent result " \
                       "UNVERIFIED until reproduced"
-            elif evidence:
+            elif (ev.get("vendor_reported") is False
+                  and isinstance(benchmark, str) and benchmark.strip()
+                  and _finite_number(ev.get("score"))):
                 verdict, why = "supported", "independent evidence supplied"
             else:
-                verdict, why = "unverified", "no evidence supplied"
+                verdict, why = "unverified", "no valid benchmark evidence supplied"
         else:
             verdict, why = "unverified", f"unknown claim kind {kind!r}"
         out.append({"claim": text, "kind": kind,

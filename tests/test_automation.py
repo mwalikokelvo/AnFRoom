@@ -150,10 +150,15 @@ class AutomationTest(unittest.TestCase):
                      "never approve, merge, release, or spend"):
             self.assertIn(text, html)
         app = (STATIC / "app.js").read_text(encoding="utf-8")
+        # Recipes list/create/tick moved verbatim to lazy more.js
+        # (More group, shell cap intact); loader must name it.
+        self.assertIn('"more.js"', app)
+        more = (STATIC / "more.js").read_text(encoding="utf-8")
         for text in ("automation_list", "automation_create", "automation_dry_run",
                      "automation_set_enabled", "automation_tick"):
-            self.assertIn(text, app)
+            self.assertIn(text, more)
         self.assertNotIn("innerHTML", app)
+        self.assertNotIn("innerHTML", more)
 
 if __name__ == "__main__":
     unittest.main()

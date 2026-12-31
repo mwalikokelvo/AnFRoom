@@ -1,7 +1,4 @@
-/* Motion UI tokens + components (MOTION_UI.md). Mirrors
-   kevoroom/motion_ui.py; tests pin the numbers. Transform + opacity
-   only, no blur, nothing under 44px, AA state colours. Original
-   Always&Forever styling on the room's own palette. */
+/* MOTION_UI.md / motion_ui.py: tested tokens, transform+opacity only, >=48px, AA state colours. */
 :root{
   --anf-press:80ms;--anf-exit:150ms;--anf-fade:160ms;--anf-crossfade:180ms;
   --anf-enter:220ms;--anf-reflow:240ms;--anf-roll:350ms;--anf-beat:400ms;
@@ -17,12 +14,11 @@
   animation:anf-spin 800ms linear infinite;
 }
 @keyframes anf-spin{to{transform:rotate(360deg)}}
-/* Morph polish settles the spinner beside the words; the label and
-   the 44px hit area are never eaten. */
-.anf-morphed{min-height:44px;min-width:44px}
-button.anf-pressable{transition:transform var(--anf-press) ease-out;min-height:44px}
+/* Spinner preserves label and 48px hit area. */
+.anf-morphed{min-height:48px;min-width:48px}
+button.anf-pressable{transition:transform var(--anf-press) ease-out;min-height:48px}
 button.anf-pressable:active{transform:scale(.97)}
-/* Reserved before any result exists, so success shifts nothing. */
+/* Reserve result height to prevent shift. */
 .anf-result{min-height:24px;margin:8px 0 0}
 .anf-result[data-anf-state="success"]{
   background:var(--anf-success-bg);color:var(--anf-state-ink);
@@ -36,13 +32,13 @@ button.anf-pressable:active{transform:scale(.97)}
   background:var(--anf-timeout-bg);color:var(--anf-state-ink);
   border-radius:8px;padding:8px 12px;
 }
-.anf-cancel{min-height:44px;margin-top:8px}
+.anf-cancel{min-height:48px;margin-top:8px}
 .anf-roll{font-variant-numeric:tabular-nums;white-space:nowrap}
 .anf-digit{display:inline-block;height:1em;overflow:hidden;vertical-align:baseline}
 .anf-wheel{display:flex;flex-direction:column;line-height:1}
 .anf-wheel>span{height:1em}
 .anf-updates-pill{
-  min-height:44px;border-radius:999px;padding:8px 16px;
+  min-height:48px;border-radius:999px;padding:8px 16px;
   display:inline-flex;align-items:center;gap:8px;
 }
 .anf-scrim{transition:opacity var(--anf-exit) ease-in}
@@ -50,8 +46,7 @@ button.anf-pressable:active{transform:scale(.97)}
 .anf-pressable:focus-visible,.anf-cancel:focus-visible,.anf-updates-pill:focus-visible{
   outline:3px solid var(--accent,#5eead4);outline-offset:2px;
 }
-/* Replacement, not removal: fades stay, travel and loops stop, and
-   the reduced path finishes sooner. */
+/* Reduced motion keeps fades, stops travel and loops. */
 @media (prefers-reduced-motion:reduce){
   .anf-busy::after{animation:none;border-top-color:currentColor;opacity:.6}
   button.anf-pressable{transition:none}
