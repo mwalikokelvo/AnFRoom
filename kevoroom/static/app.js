@@ -1832,7 +1832,7 @@ $("backup-create").addEventListener("click", async () => {
     work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   const lazyDone={};
   function lazy(name,host,label,after){
@@ -1854,6 +1854,7 @@ $("backup-create").addEventListener("click", async () => {
       lazy("agent-guard.js","agent-guard-app","Agent guards");
       lazy("self-improve.js","self-improve-app","Self-improvement");
       lazy("app-shelf.js","app-shelf-app","App shelf");
+      lazy("free-shelf.js","free-shelf-app","Free Shelf");
       lazy("key-shield.js","key-shield-app","Key Shield");
       lazy("seven-layers.js","seven-layers-app","Seven-Layers Desk");
       lazy("stack-desk.js","stack-desk-app","Stack Desk");
