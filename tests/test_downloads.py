@@ -313,7 +313,7 @@ class NoRerouteGuardTest(unittest.TestCase):
         # Dialog is lazy (shell budget): app.js only loads it.
         self.assertIn('"/update.js"', app)
         dialog = (STATIC / "update.js").read_text(encoding="utf-8")
-        self.assertIn("Download update in app", dialog)
+        self.assertIn("Download now", dialog)
         self.assertIn('"/update-download"', dialog)
         self.assertIn("/update-download-status", dialog)
         self.assertNotIn("/api/update_download", dialog)

@@ -288,3 +288,17 @@ function showUpdate(info) {
   now.focus();
 }
 globalThis.showUpdate = showUpdate;
+/* Manual check: honest status, bypasses skip/snooze. */
+globalThis.manualUpdateCheck = function () {
+  const el2 = document.getElementById("update-status");
+  const say = (s) => { if (el2) el2.textContent = s; };
+  say("Checking\u2026");
+  checkForUpdate({manual: true, say: (info) => say(!info
+    ? "Sign in first, or check failed; nothing claimed."
+    : info.available ? "Version " + info.latest + " available."
+    : info.status === "up_to_date"
+    ? "Up to date (" + info.current + ")."
+    : info.status === "disabled"
+    ? "Update checks are off on this host."
+    : "Could not check; nothing claimed.")});
+};

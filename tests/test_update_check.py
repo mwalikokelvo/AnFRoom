@@ -340,7 +340,7 @@ class HttpAndUiTest(unittest.TestCase):
                      "update-dialog"):
             self.assertIn(text, update)
         self.assertIn('mode: "same-origin"', app)
-        self.assertIn('if (!token || !lastDashboard) return;', app)
+        self.assertIn('if (!token || !lastDashboard) {', app)
         # Owner-switch fence: a check started for the old owner
         # must not pop the dialog for the new one.
         self.assertIn("gen !== generation", app)

@@ -156,7 +156,7 @@ class LauncherTest(unittest.TestCase):
         self.assertIsNone(roomhost._thread)
 
     def test_java_uses_returned_url_not_health(self):
-        java = (ROOT / "packaging/android/app/src/main/java/app/anfroom/MainActivity.java").read_text()
+        java = (ROOT / "packaging/android/app/src/main/java/app/kevoroom/MainActivity.java").read_text()
         self.assertNotIn("waitHealthy", java)
         self.assertNotIn("/health", java)
         self.assertNotIn('showWeb("http://127.0.0.1:8765/")', java)

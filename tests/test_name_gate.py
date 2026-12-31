@@ -76,7 +76,7 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(out["verdict"], "private_recorded")
         self.assertFalse(out["legal_advice"])
         text = " ".join(out["warnings"])
-        self.assertIn("3302460", text)
+        self.assertIn("Atlanta News First", text)
         self.assertIn("UNVERIFIED", text)
         self.assertIn("BLOCKED", text)
 

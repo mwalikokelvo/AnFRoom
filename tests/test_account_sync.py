@@ -151,13 +151,13 @@ class AccountSyncTests(unittest.TestCase):
             got = out["records"][0]
             plain = AESGCM(self.key).decrypt(
                 unb64(got["iv"]),
-                unb64(got["ciphertext"]), b"anfroom/identity")
+                unb64(got["ciphertext"]), b"kevoroom/identity")
             self.assertEqual(plain.decode(), MARKER)
             wrong = master_key("wrong password", self.salt)
             with self.assertRaises(InvalidTag):
                 AESGCM(wrong).decrypt(unb64(got["iv"]),
                                       unb64(got["ciphertext"]),
-                                      b"anfroom/identity")
+                                      b"kevoroom/identity")
         tomb = encrypt_record(self.key, "kevoroom", "identity", "",
                               {self.dev_a: 2}, 2000, tombstone=True)
         self.srv.handle("PUT", "/api/sync/kevoroom",

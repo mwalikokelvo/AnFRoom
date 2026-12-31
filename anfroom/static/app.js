@@ -1,20 +1,13 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const tokenKey = "anfroom-owner-token";
-/* Rename migration (Dec 31, 2026): copy legacy storage keys to the
-   current names once, before anything reads them. Legacy values are
-   left in place (dual-read), so a downgrade loses nothing and the
-   owner stays signed in across the rename. */
-for (const key of ["owner-token", "interface", "ui-group", "contrast",
-                   "large-text", "hide-details", "update-skip",
-                   "update-snooze"]) {
-  try {
-    const legacy = localStorage.getItem("kevoroom-" + key);
-    if (legacy !== null &&
-        localStorage.getItem("anfroom-" + key) === null)
-      localStorage.setItem("anfroom-" + key, legacy);
-  } catch (e) { /* storage unavailable: room still loads */ }
-}
+try { for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k?.startsWith("kevoroom-")) {
+    const n = "anfroom-" + k.slice(9);
+    if (!localStorage.getItem(n))
+      localStorage.setItem(n, localStorage.getItem(k));
+  } } } catch (e) {}
 let paused = null;
 let publicPaused = null;
 let generation = 0;
@@ -40,8 +33,7 @@ function el(tag, text, cls) {
   if (cls) n.className = cls;
   return n;
 }
-/* Mobile form UX: plain error under the box; DOB number-pad mask
-   with age echo, never a calendar. Guarded by tools/form_check.py. */
+/* Mobile form UX (tools/form_check.py). */
 function fieldError(input, message) {
   clearFieldError(input);
   const err = el("p", message, "field-error");
@@ -1846,7 +1838,7 @@ $("backup-create").addEventListener("click", async () => {
     work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","bridge-h","fleet-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","update-h","bridge-h","fleet-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   const lazyDone={};
   function lazy(name,host,label,after){
@@ -2052,14 +2044,7 @@ $("pill-talk").addEventListener("click", async () => {
     pillCall("pill_stop_listening");
   }
 });
-/* Auto-update popup: the server checks GitHub (cached 6h); this
-   device only asks the room. Silent offline / no release. Later
-   snoozes 24h, Skip hides that version only -- a newer one pops.
-   One tap downloads the update inside the app with progress,
-   pause/resume, cancel, retry and SHA-256 verification; the user
-   is never rerouted to a release page or browser (Dec 28 rule).
-   Activating is an honest, labelled OS step; nothing installs or
-   restarts itself silently. */
+/* Auto-update popup (lazy dialog in update.js). */
 const updateSkipKey = "anfroom-update-skip";
 const updateSnoozeKey = "anfroom-update-snooze";
 let updateLazyDone = false;
@@ -2072,58 +2057,38 @@ function showUpdateLazy(info) {
   document.body.append(s);
 }
 async function checkForUpdate(opts) {
-  const manual = !!(opts && opts.manual);
-  const statusEl = manual ? document.getElementById("update-status") : null;
-  const say = (text) => { if (statusEl) statusEl.textContent = text; };
+  const say = (opts && opts.say) || (() => {});
   try {
     const token = localStorage.getItem(tokenKey);
-    if (!token || !lastDashboard) {
-      say("Sign in first, then check for a newer release.");
-      return;
-    }
+    if (!token || !lastDashboard) { say(null); return; }
     const gen = generation;
-    if (manual) say("Checking for a newer release\u2026");
-    const r = await fetch("/update-check" + (manual || (opts && opts.close)
-      ? "?force=1" : ""), {
-      cache: "no-store", mode: "same-origin",
-      headers: {"Authorization": "Bearer " + token}
-    });
-    if (!r.ok) { say("Update check failed; nothing claimed."); return; }
+    const r = await fetch("/update-check" + (opts ? "?force=1" : ""),
+      {cache: "no-store", mode: "same-origin",
+       headers: {"Authorization": "Bearer " + token}});
+    if (!r.ok) { say(null); return; }
     const info = await r.json();
-    if (gen !== generation || token !== localStorage.getItem(tokenKey)) return;
-    if (!info || !info.available || !info.latest) {
-      // Honest status: "could not check" is never "up to date".
-      if (info && info.status === "up_to_date")
-        say("Up to date (version " + info.current + ").");
-      else if (info && info.status === "disabled")
-        say("Update checks are turned off on this host.");
-      else
-        say("Could not check for updates right now; nothing claimed.");
+    if (gen !== generation || token !== localStorage.getItem(tokenKey))
       return;
-    }
-    if (!manual) {
-      if (localStorage.getItem(updateSkipKey) === info.latest) return;
-      if (Number(localStorage.getItem(updateSnoozeKey) || 0) > Date.now())
-        return;
-    }
-    say("Version " + info.latest + " is available.");
+    say(info);
+    if (!info?.available || !info.latest) return;
+    if (!opts?.manual
+        && (localStorage.getItem(updateSkipKey) === info.latest
+        || Number(localStorage.getItem(updateSnoozeKey) || 0)
+           > Date.now())) return;
     showUpdateLazy(info);
-  } catch (e) {
-    say("Update check failed (offline?); nothing claimed.");
-    /* auto/close checks stay silent offline; room unaffected */
-  }
+  } catch (e) { say(null); }
 }
-setInterval(checkForUpdate, 21600000);  // every 6 hours
-/* Close check: leaving or backgrounding the app refreshes the
-   release check, so an update found on close prompts on return
-   (and immediately where the page survives). Start check above. */
+setInterval(checkForUpdate, 21600000);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden")
-    checkForUpdate({close: true});
-});
+  if (document.hidden) checkForUpdate({close: true}); });
 window.addEventListener("pagehide", () => checkForUpdate({close: true}));
-document.getElementById("update-check-now")
-  ?.addEventListener("click", () => checkForUpdate({manual: true}));
+document.getElementById("update-check-now")?.addEventListener(
+  "click", () => {
+    if (globalThis.manualUpdateCheck) return manualUpdateCheck();
+    const s = document.createElement("script"); s.src = "/update.js";
+    s.onload = () => globalThis.manualUpdateCheck?.();
+    document.body.append(s);
+  });
 
 
 // Account sync lazy-loads for signed-in devices or on section open,

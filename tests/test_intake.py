@@ -601,7 +601,7 @@ class ReviewRegressions(unittest.TestCase):
     # 9+10: Android + client guards (device/browser UNVERIFIED)
     def test_android_and_client_guards(self):
         java = (STATIC.parent.parent / "packaging" / "android" / "app" /
-                "src" / "main" / "java" / "app" / "anfroom" /
+                "src" / "main" / "java" / "app" / "kevoroom" /
                 "MainActivity.java").read_text()
         self.assertIn("setAllowContentAccess(false)", java)
         self.assertNotIn("setAllowContentAccess(true)", java)

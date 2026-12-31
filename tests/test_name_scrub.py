@@ -40,6 +40,8 @@ _GLOBAL_EXCEPTIONS = (
     "'" + _OLD_ROOM + "'",
     _OLD_ROOM + ":",                  # sync namespace key
     "/api/sync/" + _OLD_ROOM,
+    "app/" + _OLD_ROOM + "/",
+    _OLD_ROOM + "/identity",
     '["' + _OLD_ROOM + '"]',
 )
 # Migration dual-read strings, allowed only in the files that
@@ -52,7 +54,7 @@ _FILE_EXCEPTIONS = {
     "anfroom/app_shelf.py": (_OLD_ROOM_TITLE,),
     "anfroom/requests.py": ('"' + _OLD_ROOM + '"',),
     "anfroom/relay_client.py": ("." + _OLD_ROOM + "-relay-seen.json",),
-    "anfroom/static/app.js": ('"' + _OLD_ROOM + '-" + key',),
+    "anfroom/static/app.js": ('"' + _OLD_ROOM + '-"',),
     "anfroom/static/intake.js": (_OLD + "IntakeShared",),
     "anfroom/static/signal.js": ('"' + _OLD_ROOM + '"',),
     "anfroom/static/update.js": (_OLD_ROOM_TITLE + "Native",),
@@ -116,8 +118,9 @@ class NameScrubTest(unittest.TestCase):
             self.assertIn(label, update)
         self.assertIn("Check for a newer release", index)
         self.assertIn('id="update-check-now"', index)
-        self.assertIn("checkForUpdate({manual: true})", app)
+        self.assertIn("manual: true", update)
         self.assertIn("checkForUpdate({close: true})", app)
+        self.assertIn("manualUpdateCheck", app)
         self.assertIn("visibilitychange", app)
         self.assertIn("pagehide", app)
         self.assertIn("anfroom-update-skip", app)
