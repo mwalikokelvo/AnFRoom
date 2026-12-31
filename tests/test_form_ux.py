@@ -33,13 +33,13 @@ class FormUxTests(unittest.TestCase):
                 encoding="utf-8")
             (static / "styles.css").write_text(
                 "input{font-size:14px}", encoding="utf-8")
-            (static / "app.js").write_text("", encoding="utf-8")
+            (static / "app.js").write_text("alert(\"bad\")", encoding="utf-8")
             _, problems = form_check.audit(tmp)
             joined = "\n".join(problems)
             for needle in ("no visible persistent label",
                            "calendar picker", "inputmode=numeric",
                            ".segmented", "thumb-pinned", ">=16px",
-                           "inline error helper", "DOB number-pad mask"):
+                           "inline error helper", "DOB number-pad mask", "alert()"):
                 self.assertIn(needle, joined)
 
     def test_dob_mask_age_echo_and_field_error(self):
