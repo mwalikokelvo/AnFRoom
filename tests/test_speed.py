@@ -122,7 +122,7 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # fleet-board: lazy on first More open, panel copy
              # externalized from index.html so the shell cap stands
              # (8,026/2,967 measured; shell 200,788/54,950)
-             "fleet-board.js": (9_100, 3_450)  # #224 grew it to 8,830/3,247; cap re-measured,
+             "fleet-board.js": (9_100, 3_450),
              # folderlib (#182 refresh): folder agents + tool
              # allowlists + prompt library, lazy on first More
              # open instead of the branch's deferred+precache
