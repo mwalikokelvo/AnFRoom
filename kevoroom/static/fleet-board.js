@@ -18,9 +18,10 @@
   const KEY = "kevoroom-fleet-registry";
   const sample = [
     {id: "laptop", role: "controller", os: "windows", awake: false,
+     often_offline: true, balance: "manual-only",
      capabilities: ["agent-thread"], projects: ["KevoRoom"],
      last_seen_minutes_ago: 5},
-    {id: "linux-box", always_on: true,
+    {id: "linux-box", always_on: true, balance: "prefer",
      capabilities: ["agent-thread", "ci", "linux-vm", "windows-vm"],
      projects: ["KevoRoom"], last_seen_minutes_ago: 0},
     {id: "mini", os: "macos", arch: "arm64", apple_silicon: true,
@@ -63,7 +64,13 @@
     + "last_seen_minutes_ago typed by hand — manual entry — not a live heartbeat. "
     + "On Route it becomes an absolute last_seen timestamp that is "
     + "saved and ages from then; it is never refreshed by routing or "
-    + "reopening. Over 15 minutes old counts stale and gets zero jobs.",
+    + "reopening. Over 15 minutes old counts stale and gets zero jobs. "
+    + "Optional per machine: balance (prefer / normal / less-often / "
+    + "manual-only — manual-only is never auto-picked, pin it by hand), "
+    + "often_offline (auto routing uses it only when nothing steadier "
+    + "fits), and watts (your declared draw; the board estimates "
+    + "always-on kWh/month from declared watts only, unknown stays "
+    + "unknown).",
     "meta");
   const registry = el("textarea");
   registry.id = "fleet-registry"; registry.rows = 12;
@@ -167,6 +174,14 @@
               .map(([id, why]) => id + " (" + why + ")").join("; ")
           : "")
         + (health ? "\n" + health : "")
+        + (r.summary && r.summary.power
+            && r.summary.power.est_kwh_month !== null
+          ? "\nalways-on power: est. " + r.summary.power.est_kwh_month
+            + " kWh/month from declared watts"
+            + (r.summary.power.partial
+              ? " (partial — some always-on machines declare no watts)"
+              : "")
+          : "")
         + "\n" + r.note;
       approveBtn.textContent = d.access === "full"
         ? "Approve full access" : "Approve controller read";

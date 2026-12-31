@@ -229,6 +229,10 @@ def audit(root=ROOT):
         if needle not in js.get(name, ""):
             problems.append(f"{name} labelled-field helper lost {needle!r}")
     for name, text in js.items():
+        if re.search(r"\balert\s*\(", text):
+            problems.append(
+                f"{name} uses alert(); form errors belong inline "
+                "under the box (.field-error)")
         if re.search(r'type\s*[:=]\s*"radio"', text) \
                 and "segmented" not in text:
             problems.append(f"{name} creates radios outside .segmented")
