@@ -13,12 +13,12 @@ manifest, `examples/` good/bad, `checks/` pass/fail.
 ## Commands
 
 ```bash
-python -m kevoroom.process_folder init <dir> --name "Weekly review"
-python -m kevoroom.process_folder lint <dir>
-python -m kevoroom.process_folder packet <dir> --query "what the AI is about to do"
-python -m kevoroom.process_folder pack <dir> <out.zip>
-python -m kevoroom.process_folder verify <in.zip>
-python -m kevoroom.process_folder index <dir>
+python -m anfroom.process_folder init <dir> --name "Weekly review"
+python -m anfroom.process_folder lint <dir>
+python -m anfroom.process_folder packet <dir> --query "what the AI is about to do"
+python -m anfroom.process_folder pack <dir> <out.zip>
+python -m anfroom.process_folder verify <in.zip>
+python -m anfroom.process_folder index <dir>
 ```
 
 `verify` is the room gate for a shared pack: zip-slip paths rejected,

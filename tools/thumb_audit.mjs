@@ -13,7 +13,7 @@ import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
 import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {extname, join} from 'node:path';
-const root = new URL('../kevoroom/static/', import.meta.url).pathname;
+const root = new URL('../anfroom/static/', import.meta.url).pathname;
 const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript',
   '.svg':'image/svg+xml','.png':'image/png',
   '.webmanifest':'application/manifest+json','.woff2':'font/woff2'};

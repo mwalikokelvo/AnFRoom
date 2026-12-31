@@ -5,7 +5,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from kevoroom import key_shield as ks
+from anfroom import key_shield as ks
 
 FAKE = "fake-test-secret-9f8e7d6c5b4a3210"
 OWNER = {"id": "owner1", "role": "owner"}
@@ -201,7 +201,7 @@ class VaultTest(unittest.TestCase):
         self.assertIn("[redacted]", out)
 
     def test_demo_js_never_registers(self):
-        js = Path(__file__).parent.parent / "kevoroom" / "static" \
+        js = Path(__file__).parent.parent / "anfroom" / "static" \
             / "key-shield.js"
         if not js.exists():
             self.skipTest("panel js not in this tree")
@@ -273,8 +273,8 @@ class RedirectTest(unittest.TestCase):
 
 
 try:
-    from kevoroom.core import Room
-    from kevoroom.server import TOOLS, dispatch
+    from anfroom.core import Room
+    from anfroom.server import TOOLS, dispatch
     HAVE_ROOM = True
 except Exception:
     HAVE_ROOM = False
@@ -364,7 +364,7 @@ class HostileFixTest(unittest.TestCase):
                    FAKE)
         with self.assertRaises(ValueError):
             v.send("local_api", "GET", "http://127.0.0.1:8443/")
-        from kevoroom.key_shield import _redact
+        from anfroom.key_shield import _redact
         for form in (FAKE.encode().hex(), FAKE.encode().hex().upper()):
             self.assertNotIn(form, _redact("x " + form, FAKE))
 

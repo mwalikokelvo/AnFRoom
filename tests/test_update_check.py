@@ -2,10 +2,10 @@ import json, threading, unittest, urllib.error, urllib.request
 from http.server import ThreadingHTTPServer
 from unittest.mock import Mock
 
-from kevoroom import __version__
-from kevoroom.core import Room
-from kevoroom.server import STATIC, make_handler
-from kevoroom.update_check import (CACHE_SECONDS,
+from anfroom import __version__
+from anfroom.core import Room
+from anfroom.server import STATIC, make_handler
+from anfroom.update_check import (CACHE_SECONDS,
                                     FAILURE_CACHE_SECONDS,
                                     UpdateChecker,
                                    is_newer, parse_semver, release_info,
@@ -16,17 +16,17 @@ def payload(tag="v0.2.0", **over):
     base = {"tag_name": tag, "name": "Room 0.2.0", "draft": False,
             "published_at": "2026-12-22T00:00:00Z",
             "body": "Notes <script>alert(1)</script> " + "x" * 900,
-            "html_url": "https://github.com/mwalikokelvo/KevoRoom"
+            "html_url": "https://github.com/mwalikokelvo/AnFRoom"
                         "/releases/tag/v0.2.0",
             "assets": [
                 {"name": "checksums.sha256", "size": 90,
                  "browser_download_url": "https://github.com/"
-                 "mwalikokelvo/KevoRoom/releases/download/v0.2.0/"
+                 "mwalikokelvo/AnFRoom/releases/download/v0.2.0/"
                  "checksums.sha256"},
-                {"name": "kevoroom.zip", "size": 123456,
+                {"name": "anfroom.zip", "size": 123456,
                  "browser_download_url": "https://github.com/"
-                 "mwalikokelvo/KevoRoom/releases/download/v0.2.0/"
-                 "kevoroom.zip"}]}
+                 "mwalikokelvo/AnFRoom/releases/download/v0.2.0/"
+                 "anfroom.zip"}]}
     base.update(over)
     return base
 
@@ -63,7 +63,7 @@ class ReleaseInfoTest(unittest.TestCase):
         self.assertLessEqual(len(info["notes"]), 603)
         self.assertTrue(info["notes"].endswith("..."))
         # Checksum asset skipped; the real asset is offered with size.
-        self.assertEqual(info["asset"]["name"], "kevoroom.zip")
+        self.assertEqual(info["asset"]["name"], "anfroom.zip")
         self.assertEqual(info["asset"]["size"], 123456)
 
     def test_equal_older_draft_and_malformed_are_silent(self):
@@ -84,7 +84,7 @@ class ReleaseInfoTest(unittest.TestCase):
         # Hostile asset dropped; pinned source zip is the download.
         self.assertNotIn("evil.example", info["asset"]["url"])
         self.assertEqual(info["asset"]["url"],
-            "https://github.com/mwalikokelvo/KevoRoom/archive/"
+            "https://github.com/mwalikokelvo/AnFRoom/archive/"
             "refs/tags/v0.2.0.zip")
 
 
@@ -114,25 +114,25 @@ class CheckerTest(unittest.TestCase):
             calls.append((url, headers))
             return 200, json.dumps(payload()).encode()
 
-        checker = self.checker(fetch, {"KEVOROOM_GITHUB_TOKEN": "sekrit"})
+        checker = self.checker(fetch, {"ANFROOM_GITHUB_TOKEN": "sekrit"})
         first = checker.check(now=1000)
         again = checker.check(now=1000 + CACHE_SECONDS - 1)
         self.assertEqual(len(calls), 1)  # clients cannot hammer GitHub
         self.assertEqual(first, again)
         checker.check(now=1000 + CACHE_SECONDS)
         self.assertEqual(len(calls), 2)
-        self.assertIn("/repos/mwalikokelvo/KevoRoom/releases/latest",
+        self.assertIn("/repos/mwalikokelvo/AnFRoom/releases/latest",
                       calls[0][0])
         self.assertNotIn("sekrit", json.dumps(first))
 
     def test_multi_platform_assets_never_guess(self):
         # v0.2.0 order: APK first. A desktop must not be handed it.
-        names = ["KevoRoom-0.2.0-android.apk",
-                 "KevoRoom-0.2.0-windows-x64.exe",
-                 "KevoRoom-0.2.0-linux-x86_64.AppImage",
+        names = ["AnFRoom-0.2.0-android.apk",
+                 "AnFRoom-0.2.0-windows-x64.exe",
+                 "AnFRoom-0.2.0-linux-x86_64.AppImage",
                  "SHA256SUMS.txt"]
         assets = [{"name": n, "size": 10, "browser_download_url":
-                   "https://github.com/mwalikokelvo/KevoRoom/releases/"
+                   "https://github.com/mwalikokelvo/AnFRoom/releases/"
                    "download/v0.2.0/" + n} for n in names]
         info = release_info(payload("v0.2.0", assets=assets), "0.1.1")
         self.assertTrue(info["available"])
@@ -155,7 +155,7 @@ class CheckerTest(unittest.TestCase):
         # Expired token retries once unauthenticated, never leaks.
         seen.clear()
         out = self.checker(
-            fetch, {"KEVOROOM_GITHUB_TOKEN": "expired"}).check(now=1000)
+            fetch, {"ANFROOM_GITHUB_TOKEN": "expired"}).check(now=1000)
         self.assertTrue(out["available"])
         self.assertEqual(len(seen), 2)
         self.assertNotIn("Authorization", seen[1])
@@ -192,9 +192,9 @@ class CheckerTest(unittest.TestCase):
         # the payload is labelled rate_limited for a re-check offer.
         self.assertTrue(out["rate_limited"])
         self.assertEqual(out["asset"]["name"],
-                         "KevoRoom-0.2.0-source.zip")
+                         "AnFRoom-0.2.0-source.zip")
         self.assertTrue(out["asset"]["url"].startswith(
-            "https://github.com/mwalikokelvo/KevoRoom/archive/"))
+            "https://github.com/mwalikokelvo/AnFRoom/archive/"))
         same = UpdateChecker(
             fetcher=lambda u, h: (429, b""), environ={},
             current="0.2.0", tag_fetcher=lambda: "v0.2.0").check(now=1)
@@ -220,10 +220,48 @@ class CheckerTest(unittest.TestCase):
     def test_disabled_never_fetches(self):
         def fetch(url, headers):
             raise AssertionError("must not fetch")
-        out = self.checker(fetch, {"KEVOROOM_UPDATE_CHECK": "off"})
+        out = self.checker(fetch, {"ANFROOM_UPDATE_CHECK": "off"})
         result = out.check(now=1)
         self.assertFalse(result["available"])
         self.assertEqual(result["status"], "disabled")
+
+
+class DualSlugTest(unittest.TestCase):
+    """Repo-rename window: both slugs work, in either order."""
+
+    def checker(self, fetcher, environ=None):
+        return UpdateChecker(fetcher=fetcher, environ=environ or {},
+                             current="0.1.0",
+                             tag_fetcher=lambda: None)
+
+    def test_former_slug_used_until_rename(self):
+        urls = []
+        def fetch(url, headers):
+            urls.append(url)
+            if "/AnFRoom/" in url:
+                return 404, b"{}"
+            return 200, json.dumps(payload()).encode()
+        out = self.checker(fetch).check(now=1000)
+        self.assertTrue(out["available"])
+        self.assertEqual(len(urls), 2)
+        self.assertIn("/KevoRoom/", urls[1])
+
+    def test_assets_under_either_slug_accepted(self):
+        for slug in ("AnFRoom", "KevoRoom"):
+            assets = [{"name": "AnFRoom-0.2.0-android.apk", "size": 10,
+                       "browser_download_url":
+                       "https://github.com/mwalikokelvo/" + slug +
+                       "/releases/download/v0.2.0/"
+                       "AnFRoom-0.2.0-android.apk"}]
+            info = release_info(payload("v0.2.0", assets=assets),
+                                "0.1.1")
+            self.assertEqual(len(info["assets"]), 1, slug)
+
+    def test_legacy_env_names_still_read(self):
+        def fetch(url, headers):
+            raise AssertionError("must not fetch")
+        out = self.checker(fetch, {"KEVOROOM_UPDATE_CHECK": "off"})
+        self.assertEqual(out.check(now=1)["status"], "disabled")
 
 
 class PromptRuleTest(unittest.TestCase):
@@ -293,12 +331,12 @@ class HttpAndUiTest(unittest.TestCase):
             worker.join()
             room.db.close()
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        for text in ("/update-check", "kevoroom-update-skip",
-                     "kevoroom-update-snooze", "21600000", '"/update.js"'):
+        for text in ("/update-check", "anfroom-update-skip",
+                     "anfroom-update-snooze", "21600000", '"/update.js"'):
             self.assertIn(text, app)
         # Dialog moved verbatim to lazy update.js (shell cap intact).
         update = (STATIC / "update.js").read_text(encoding="utf-8")
-        for text in ("Download update in app", "Skip this version",
+        for text in ("Download now", "Remind me later", "Skip version",
                      "update-dialog"):
             self.assertIn(text, update)
         self.assertIn('mode: "same-origin"', app)
@@ -318,9 +356,9 @@ class HttpAndUiTest(unittest.TestCase):
         self.assertTrue(parse_semver(__version__))
         # Bump with every release tag, or installs prompt forever
         # for the version they already run (v0.1.1 shipped 0.1.0).
-        self.assertEqual(__version__, "0.2.1")  # = latest release tag
-        self.assertIn("python -m kevoroom", update)
+        self.assertEqual(__version__, "0.2.2")  # bump with release tag
+        self.assertIn("python -m anfroom", update)
         self.assertIn("Rollback is the old folder", update)
         self.assertIn("pickUpdateAsset", update)
-        self.assertIn('"cancel"', update)  # Esc snoozes like Later
+        self.assertIn('"cancel"', update)  # Esc snoozes like Remind me later
         self.assertNotIn("innerHTML", update)

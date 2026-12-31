@@ -49,11 +49,11 @@ automated branching do not (that is what frameworks/queues are for).
 
 Room tools: `workflow_reframe`, `workflow_start`, `workflow_list`,
 `workflow_get`, `workflow_fill`, `workflow_advance`. Folders live
-under `KEVOROOM_WORKFLOWS_DIR` (default `./workflows`).
+under `ANFROOM_WORKFLOWS_DIR` (default `./workflows`).
 
 ```
-python -m kevoroom.workflow_files walk <folder>
-python -m kevoroom.workflow_files advance <folder> <stage> --output "..."
-python -m kevoroom.workflow_files export <folder> <out.zip>
-python -m kevoroom.workflow_files import <base> <slug> <in.zip>
+python -m anfroom.workflow_files walk <folder>
+python -m anfroom.workflow_files advance <folder> <stage> --output "..."
+python -m anfroom.workflow_files export <folder> <out.zip>
+python -m anfroom.workflow_files import <base> <slug> <in.zip>
 ```

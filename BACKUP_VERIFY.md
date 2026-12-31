@@ -1,8 +1,8 @@
 # Backup verification — functioning honesty
 
-Original local slices: `kevoroom/backup_verify.py` (stdlib-only checks),
-`verify_backup` in `kevoroom/encrypted_backup.py`, wired as
-`python -m kevoroom backup-verify …`. Nothing uploads, syncs or deletes.
+Original local slices: `anfroom/backup_verify.py` (stdlib-only checks),
+`verify_backup` in `anfroom/encrypted_backup.py`, wired as
+`python -m anfroom backup-verify …`. Nothing uploads, syncs or deletes.
 
 Commands (exit 0 pass, 1 ran-but-did-not-pass, 2 input refused):
 
@@ -21,7 +21,7 @@ Commands (exit 0 pass, 1 ran-but-did-not-pass, 2 input refused):
   root are caught. Touches no real data and says so.
 - `check-encrypted FILE` — decrypts an encrypted backup in memory only and
   returns a receipt (container and plaintext fingerprints and sizes); no
-  plaintext is written. Passphrase comes from `KEVOROOM_BACKUP_PASSPHRASE`
+  plaintext is written. Passphrase comes from `ANFROOM_BACKUP_PASSPHRASE`
   or a no-echo prompt, never argv. Needs the `cryptography` package
   (requirements-e2ee.txt); without it the command refuses with that reason.
 - `status COPIES_JSON [--root HEX]` — honest 3-2-1 over copies the user

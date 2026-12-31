@@ -7,10 +7,10 @@ partner-run events land in replay.
 """
 import unittest
 
-from kevoroom import edit_gate, orchestration, partner_runs, replay
-from kevoroom.core import Room
-from kevoroom.server import TOOLS, dispatch
-from kevoroom.session_tree import SessionTree
+from anfroom import edit_gate, orchestration, partner_runs, replay
+from anfroom.core import Room
+from anfroom.server import TOOLS, dispatch
+from anfroom.session_tree import SessionTree
 
 TEAM = [{"role": "coder", "agent": "builder", "model": "model-b"},
         {"role": "reviewer", "agent": "critic", "model": "model-c"}]
@@ -222,7 +222,7 @@ class PartnerRunsTest(unittest.TestCase):
                             "task/t1/sub", "failed")
         replay.record_event(self.room, self.owner, rid,
                             "tool/gh", "failed")
-        bp = {"kind": "kevoroom-replay-blueprint", "version": 1,
+        bp = {"kind": "anfroom-replay-blueprint", "version": 1,
               "timeline": "seq",
               "lanes": [{"kind": "task", "depth": 1}],
               "states": ["failed"], "preset": None, "window": None}

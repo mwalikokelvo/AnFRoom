@@ -1,7 +1,7 @@
 """Paved Paths: dirt paths emerge from use, then get paved."""
 import pathlib
 
-from kevoroom.paved_paths import (
+from anfroom.paved_paths import (
     add_manual, clear_all, create_state, dismiss, export_data, import_data,
     pave, paved_list, record_use, set_recording, suggestions,
     synthetic_proof)
@@ -87,7 +87,7 @@ def test_synthetic_proof_and_tracker_free_static():
     assert proof["paved"] == ["open-room"]
     assert proof["unsafe_recorded"] is False
     assert proof["steps_saved_estimate"] == 6
-    static = pathlib.Path(__file__).parent.parent / "kevoroom" / "static" \
+    static = pathlib.Path(__file__).parent.parent / "anfroom" / "static" \
         / "paved-paths.js"
     src = static.read_text(encoding="utf-8")
     for needle in ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket"):

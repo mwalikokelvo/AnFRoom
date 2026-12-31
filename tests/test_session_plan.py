@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 try:
-    from kevoroom.session_plan import (
+    from anfroom.session_plan import (
         audit_session, plan_session, recents, register_orchestrator,
         session_names, slugify)
 except ImportError:  # synthetic local run before packaging
@@ -15,7 +15,7 @@ except ImportError:  # synthetic local run before packaging
         audit_session, plan_session, recents, register_orchestrator,
         session_names, slugify)
 
-REPOS = ["AnF", "AnFBooks", "AnFSpanish", "KevoRoom"]
+REPOS = ["AnF", "AnFBooks", "AnFSpanish", "AnFRoom"]
 
 
 class Names(unittest.TestCase):
@@ -90,7 +90,7 @@ class Plan(unittest.TestCase):
     def test_missing_repos_named_and_skipped_in_pull(self):
         p = plan_session("X", "/w", REPOS, present_repos=["AnF"])
         self.assertEqual(p["missing_repos"],
-                         ["AnFBooks", "AnFSpanish", "KevoRoom"])
+                         ["AnFBooks", "AnFSpanish", "AnFRoom"])
         self.assertEqual(len(p["pull_first"]), 1)
 
     def test_codex_and_generic_steps(self):

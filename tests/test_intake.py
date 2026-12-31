@@ -2,14 +2,14 @@
 Synthetic fixtures only, generated in-test."""
 import base64, os, unittest
 
-from kevoroom import Room
-from kevoroom import intake as intake_mod
-from kevoroom.intake import (IntakeError, MAX_FILE, begin, cancel,
+from anfroom import Room
+from anfroom import intake as intake_mod
+from anfroom.intake import (IntakeError, MAX_FILE, begin, cancel,
                              cbz_page, chunk, commit, delete_file,
                              download_original, get_file, list_files,
                              parse, preview)
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import STATIC, dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import STATIC, dispatch
 
 import io, struct, zipfile, zlib
 def make_pdf(text="Hello intake world, this is a synthetic PDF page.", title="Synthetic PDF", encrypt=False, compress=True):
@@ -182,7 +182,7 @@ class Journey(unittest.TestCase):
         self.assertEqual(
             len(list_files(self.r, self.owner, "task", task["task_id"])), 1)
         # Workflow target.
-        os.environ["KEVOROOM_WORKFLOWS_DIR"] = self._tmp()
+        os.environ["ANFROOM_WORKFLOWS_DIR"] = self._tmp()
         wf = dispatch(self.r, self.token, "workflow_start",
                       {"room": "ops", "title": "Summarise book",
                        "outcome": "summary", "required": [],
@@ -251,7 +251,7 @@ class Journey(unittest.TestCase):
         self.assertIn('window.addEventListener(name, (e) => e.preventDefault())', js)
         self.assertIn("textContent", js)
         self.assertNotIn("innerHTML", js)
-        self.assertIn("kevoIntakeShared", js)
+        self.assertIn("anfIntakeShared", js)
         index = (STATIC / "index.html").read_text()
         self.assertIn('<script src="/intake.js" defer></script>', index)
 
@@ -384,7 +384,7 @@ class ReviewRegressions(unittest.TestCase):
 
     # 5: rate limiter vs chunked upload
     def test_two_max_uploads_via_dispatch_do_not_429(self):
-        from kevoroom.hardening import RateLimiter
+        from anfroom.hardening import RateLimiter
         limiter = RateLimiter()
         payload = base64.b64encode(b"x" * (256 * 1024)).decode()
         for name in ("big1.txt", "big2.txt"):
@@ -601,7 +601,7 @@ class ReviewRegressions(unittest.TestCase):
     # 9+10: Android + client guards (device/browser UNVERIFIED)
     def test_android_and_client_guards(self):
         java = (STATIC.parent.parent / "packaging" / "android" / "app" /
-                "src" / "main" / "java" / "app" / "kevoroom" /
+                "src" / "main" / "java" / "app" / "anfroom" /
                 "MainActivity.java").read_text()
         self.assertIn("setAllowContentAccess(false)", java)
         self.assertNotIn("setAllowContentAccess(true)", java)
@@ -1009,7 +1009,7 @@ class Lane2bRegressions(unittest.TestCase):
             "another-outside", "builder", ["read", "post"])["token"]
         task = self.r.create_task(self.owner, "ops", "Read", gate=GATE)
         with tempfile.TemporaryDirectory() as tmp, patch.dict(
-                os.environ, {"KEVOROOM_WORKFLOWS_DIR": tmp}):
+                os.environ, {"ANFROOM_WORKFLOWS_DIR": tmp}):
             wf = dispatch(self.r, self.token, "workflow_start",
                           {"room": "ops", "title": "Read documents",
                            "outcome": "notes", "required": [],

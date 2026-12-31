@@ -13,7 +13,7 @@ dependency (stdlib only).
 
 ## What a bot is
 
-A closed form (`kevoroom/bots.py`, "Your bots" in the UI): name, the
+A closed form (`anfroom/bots.py`, "Your bots" in the UI): name, the
 finished job, room, trigger (manual, schedule, or a named room event),
 typed allowlisted tools, model tier (local first; the `safecore`
 tiers), limits, and secret *handles*. There are no code, expression,

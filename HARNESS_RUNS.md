@@ -3,7 +3,7 @@
 The tool around a model decides what it reads first, whether it asks
 before deciding, and whether it proves the work before reporting.
 Comparing tools is only honest on the same task, same prompt and same
-starting commit — `kevoroom/harness_runs.py` refuses anything else.
+starting commit — `anfroom/harness_runs.py` refuses anything else.
 
 - `compare(runs, need)` — needs: `ask-first`, `decide-and-prove`,
   `decide-and-learn`, `fastest-verified`, `cheapest-verified`. A run
@@ -27,7 +27,7 @@ Original implementation; no third-party code or text copied.
 
 ## Workbench (dispatch → parallel → review → winner)
 
-`kevoroom/harness_workbench.py` builds the rest of the harness loop,
+`anfroom/harness_workbench.py` builds the rest of the harness loop,
 original equivalents of the three styles in the study:
 
 - `plan_dispatch(task, start_commit, ...)` — one task to ask-first /

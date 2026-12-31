@@ -21,7 +21,7 @@ The user's gates in code, not just in prose:
   target/pr_ref/payload + profile name) claimed from the queue; the
   runner-side executor (`gate.execute_local`) validates fields and
   constructs argv locally — no shell, no caller argv. Committer
-  identity: host config wins, else a labelled `Kevo Room Gate
+  identity: host config wins, else a labelled `AnFRoom Gate
   <gate@localhost>` (never impersonates User).
 - **Partner assists.** Commit message / PR text / explain diff /
   review / conflict proposal / changelog requests answered by partners.

@@ -4,7 +4,7 @@ or python3 tools/test_process_folder.py from the spine root."""
 import hashlib, json, sys, tempfile, unittest, zipfile
 from pathlib import Path
 
-from kevoroom import process_folder as pf
+from anfroom import process_folder as pf
 
 
 class ProcessFolder(unittest.TestCase):

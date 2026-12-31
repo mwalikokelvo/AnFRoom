@@ -1,9 +1,9 @@
 import calendar
 import unittest
 
-from kevoroom.ack_tracker import next_run, parse_cron
-from kevoroom.core import Room
-from kevoroom.server import TOOLS, dispatch
+from anfroom.ack_tracker import next_run, parse_cron
+from anfroom.core import Room
+from anfroom.server import TOOLS, dispatch
 
 
 def ts(y, m, d, h=0, mi=0):
@@ -251,7 +251,7 @@ class TrackerLedgerTest(unittest.TestCase):
         self.room.tracker_seed_synthetic(self.owner, now=self.now)
         first = self.room.tracker_receipt(self.owner, now=self.now)
         second = self.room.tracker_receipt(self.owner, now=self.now + 60)
-        self.assertEqual(first["kind"], "kevoroom-ack-routine-proof")
+        self.assertEqual(first["kind"], "anfroom-ack-routine-proof")
         self.assertEqual(first["counts"]["briefs"], 13)
         self.assertEqual(first["digest_sha256"], second["digest_sha256"])
         pending = [b for b in first["briefs"] if b["state"] == "pending"][0]

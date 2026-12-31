@@ -8,10 +8,10 @@ try:  # plain Windows has no timezone database; local/UTC must not care
 except Exception:
     HAS_TZDB = False
 
-from kevoroom import alwayson as ao
-from kevoroom import bots as bt
-from kevoroom.core import Room
-from kevoroom.server import dispatch
+from anfroom import alwayson as ao
+from anfroom import bots as bt
+from anfroom.core import Room
+from anfroom.server import dispatch
 
 DEF = {"name": "Morning brief",
        "outcome": "A short brief of what changed in the room, with sources.",

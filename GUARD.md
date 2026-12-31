@@ -1,4 +1,4 @@
-# Guard pilot (KevoRoom first)
+# Guard pilot (AnFRoom first)
 
 Shadow-first guardrails shared by local hooks and CI. Smallest full
 pilot: one manifest, one stdlib checker, reversible installer, PR
@@ -48,13 +48,13 @@ the same files; the manifest hash in metrics proves which rules ran.
 
 ## CONTEXT hierarchy
 
-Four files: `CONTEXT.md` (root) > `kevoroom/CONTEXT.md`,
+Four files: `CONTEXT.md` (root) > `anfroom/CONTEXT.md`,
 `tests/CONTEXT.md`, `guard/CONTEXT.md`. Deeper narrows, never loosens
 root. G25 shadows if any of the four goes missing.
 
 ## Rollout queue (after this pilot proves out)
 
-1. KevoRoom pilot (this PR).
+1. AnFRoom pilot (this PR).
 2. AnFSpanish: same manifest, app-specific rules swapped in.
 3. AnFBooks: same, plus voice-pack/model rules first-class.
 4. AnF: split into audit / dedup / prune / context / hooks / metrics

@@ -1,8 +1,8 @@
 import unittest
 
-from kevoroom import Room
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import TOOLS, dispatch
+from anfroom import Room
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import TOOLS, dispatch
 
 PASS = {"command": "python -m unittest", "result": "pass",
         "guard": "pass"}
@@ -53,7 +53,7 @@ class FactoryVideoAgentTest(unittest.TestCase):
             self.r.add_member(self.owner, "ops", v["agent_id"])
             self.reviewers.append(self.r.auth(v["token"]))
         t = self.r.create_task(self.owner, "ops", "Video agent job",
-                               repo="KevoRoom", gate=GATE)
+                               repo="AnFRoom", gate=GATE)
         self.tid = t["task_id"]
         self.r.claim_task(self.builder, self.tid)
 

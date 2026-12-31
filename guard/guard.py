@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = Path(__file__).resolve().parent / "rules.json"
 CATASTROPHIC = {"G01", "G02", "G03", "G04", "G05", "G06"}
 AUTOFIX = {"G22", "G23", "G24"}
-CONTEXT_FILES = ["CONTEXT.md", "kevoroom/CONTEXT.md",
+CONTEXT_FILES = ["CONTEXT.md", "anfroom/CONTEXT.md",
                  "tests/CONTEXT.md", "guard/CONTEXT.md"]
 TEXT_EXT = {".py", ".js", ".html", ".css", ".md", ".json", ".yml",
             ".yaml", ".txt", ".sh", ".toml", ".cfg", ".ini"}
@@ -136,7 +136,7 @@ class Guard:
     def check_missing_tests(self, changed):
         changed = set(changed)
         for rel in sorted(changed):
-            if rel.startswith("kevoroom/") and rel.endswith(".py") \
+            if rel.startswith("anfroom/") and rel.endswith(".py") \
                     and not rel.endswith("__init__.py"):
                 stem = Path(rel).stem
                 if not any(c.startswith("tests/") and stem in c
@@ -216,7 +216,7 @@ class Guard:
             for rid, (rx, exts) in PATTERNS.items():
                 if exts is not None and ext not in exts:
                     continue
-                if rid == "G11" and not rel.startswith("kevoroom/"):
+                if rid == "G11" and not rel.startswith("anfroom/"):
                     continue
                 if rid not in allowed and rx.search(line):
                     self.add(rid, rel, i, line.strip()[:80])

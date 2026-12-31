@@ -22,7 +22,7 @@ class FormUxTests(unittest.TestCase):
 
     def test_checker_catches_each_rule_break(self):
         with tempfile.TemporaryDirectory() as tmp:
-            static = pathlib.Path(tmp) / "kevoroom" / "static"
+            static = pathlib.Path(tmp) / "anfroom" / "static"
             static.mkdir(parents=True)
             (static / "index.html").write_text(
                 '<input id="a" placeholder="Name only">'
@@ -43,7 +43,7 @@ class FormUxTests(unittest.TestCase):
                 self.assertIn(needle, joined)
 
     def test_dob_mask_age_echo_and_field_error(self):
-        app = (ROOT / "kevoroom" / "static" / "app.js").read_text(
+        app = (ROOT / "anfroom" / "static" / "app.js").read_text(
             encoding="utf-8")
         start = app.index("function fieldError(")
         end = app.index("document.querySelectorAll(\"[data-dob]\")")

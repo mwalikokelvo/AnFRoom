@@ -3,25 +3,25 @@ import io
 import json
 import unittest
 
-from kevoroom import app_shelf
-from kevoroom.qr_svg import qr_matrix, qr_svg
+from anfroom import app_shelf
+from anfroom.qr_svg import qr_matrix, qr_svg
 
 RELEASE = {
     "tag_name": "v0.2.0", "prerelease": False,
     "published_at": "2026-12-27T07:35:51Z", "draft": False,
     "assets": [
-        {"name": "KevoRoom-0.2.0-android.apk", "size": 36843205,
+        {"name": "AnFRoom-0.2.0-android.apk", "size": 36843205,
          "digest": "sha256:" + "a" * 64,
          "browser_download_url":
-             "https://github.com/mwalikokelvo/KevoRoom/releases/"
-             "download/v0.2.0/KevoRoom-0.2.0-android.apk"},
-        {"name": "KevoRoom-0.2.0-windows-x64.exe", "size": 15290565,
+             "https://github.com/mwalikokelvo/AnFRoom/releases/"
+             "download/v0.2.0/AnFRoom-0.2.0-android.apk"},
+        {"name": "AnFRoom-0.2.0-windows-x64.exe", "size": 15290565,
          "browser_download_url":
-             "https://github.com/mwalikokelvo/KevoRoom/releases/"
-             "download/v0.2.0/KevoRoom-0.2.0-windows-x64.exe"},
+             "https://github.com/mwalikokelvo/AnFRoom/releases/"
+             "download/v0.2.0/AnFRoom-0.2.0-windows-x64.exe"},
         {"name": "SHA256SUMS.txt", "size": 491,
          "browser_download_url":
-             "https://github.com/mwalikokelvo/KevoRoom/releases/"
+             "https://github.com/mwalikokelvo/AnFRoom/releases/"
              "download/v0.2.0/SHA256SUMS.txt"},
     ],
 }
@@ -50,7 +50,7 @@ class ShelfTests(unittest.TestCase):
         self.assertEqual(entry["platforms"], ["android", "windows"])
         for a in entry["assets"]:
             self.assertTrue(a["download_path"].startswith(
-                "/shelf/download?app=kevoroom"))
+                "/shelf/download?app=anfroom"))
             self.assertNotIn("github.com", a["download_path"])
 
     def test_update_verdict_honest(self):
@@ -65,14 +65,14 @@ class ShelfTests(unittest.TestCase):
 
     def test_resolve_asset_only_ours(self):
         asset, url = app_shelf.resolve_asset(
-            "kevoroom", "KevoRoom-0.2.0-android.apk",
+            "anfroom", "AnFRoom-0.2.0-android.apk",
             opener=opener_for(RELEASE))
         self.assertEqual(asset["sha256"], "a" * 64)
         with self.assertRaises(ValueError):
-            app_shelf.resolve_asset("kevoroom", "../secret",
+            app_shelf.resolve_asset("anfroom", "../secret",
                                     opener=opener_for(RELEASE))
         with self.assertRaises(ValueError):
-            app_shelf.resolve_asset("kevoroom", "evil.apk",
+            app_shelf.resolve_asset("anfroom", "evil.apk",
                                     opener=opener_for(RELEASE))
         with self.assertRaises(ValueError):
             app_shelf.resolve_asset("spotify", "x.apk",
@@ -104,11 +104,11 @@ class ShelfTests(unittest.TestCase):
 
     def test_qr_for_rejects_bad_base(self):
         with self.assertRaises(ValueError):
-            app_shelf.qr_for("kevoroom", "x.apk",
+            app_shelf.qr_for("anfroom", "x.apk",
                              "https://evil.example/path?x=1")
-        out = app_shelf.qr_for("kevoroom", "x.apk",
+        out = app_shelf.qr_for("anfroom", "x.apk",
                                "http://192.168.1.10:8765")
-        self.assertIn("/shelf/download?app=kevoroom", out["url"])
+        self.assertIn("/shelf/download?app=anfroom", out["url"])
         self.assertIn("<svg", out["svg"])
 
     def test_catalog_offline_labelled(self):

@@ -31,7 +31,7 @@ class RepoGate(unittest.TestCase):
         self.assertTrue(all("label" in r for r in reported))
 
     def test_motion_floor_is_48_not_44(self):
-        css = (ROOT / "kevoroom/static/motion.css").read_text(
+        css = (ROOT / "anfroom/static/motion.css").read_text(
             encoding="utf-8")
         self.assertNotIn("44px", css)
         self.assertIn("min-height:48px", css)

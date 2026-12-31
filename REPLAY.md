@@ -1,6 +1,6 @@
 # Run replay — agent timeline, local-only recording, shareable blueprint
 
-Dec 23, 2026 slice. Original implementation (`kevoroom/replay.py`),
+Dec 23, 2026 slice. Original implementation (`anfroom/replay.py`),
 pattern-inspired by timeline-replay tools in general; no third-party
 code, text or dependencies.
 

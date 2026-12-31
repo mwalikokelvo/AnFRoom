@@ -1,11 +1,11 @@
 import json, os, subprocess, tempfile, unittest
 from pathlib import Path
-from kevoroom import Room
-from kevoroom.runner import (LocalFileLock, PinggyFallbackTransport, RoomClient,
+from anfroom import Room
+from anfroom.runner import (LocalFileLock, PinggyFallbackTransport, RoomClient,
                              RunnerState, SandboxExecutor, StableRelayTransport,
                              WorktreeManager)
-from kevoroom.server import TOOLS, dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import TOOLS, dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 FP = "SHA256:" + "A" * 43
 
@@ -24,19 +24,19 @@ class RunnerServer(unittest.TestCase):
         self.r.add_member(self.owner, "ops", self.runner2_id)
         for aid, name in ((self.runner_id, "laptop"), (self.runner2_id, "laptop2")):
             self.r.runner_register(self.owner, aid, name, "pinggy-fallback",
-                                   ["mwalikokelvo/KevoRoom"],
+                                   ["mwalikokelvo/AnFRoom"],
                                    ["git_status", "python_unittest"], FP)
 
     def test_register_validation_and_owner_only(self):
         with self.assertRaises(PermissionError):
             self.r.runner_register(self.runner, self.runner2_id, "x", "local",
-                                   ["KevoRoom"], ["git_status"])
+                                   ["AnFRoom"], ["git_status"])
         with self.assertRaises(ValueError):  # remote needs pinned fingerprint
             self.r.runner_register(self.owner, self.runner_id, "x",
-                                   "pinggy-fallback", ["KevoRoom"], ["git_status"], "")
+                                   "pinggy-fallback", ["AnFRoom"], ["git_status"], "")
         with self.assertRaises(ValueError):  # no arbitrary commands, ever
             self.r.runner_register(self.owner, self.runner_id, "x", "local",
-                                   ["KevoRoom"], ["rm_rf"])
+                                   ["AnFRoom"], ["rm_rf"])
         with self.assertRaises(ValueError):
             self.r.runner_register(self.owner, self.runner_id, "x", "local",
                                    [], ["git_status"])
@@ -60,7 +60,7 @@ class RunnerServer(unittest.TestCase):
         self.r.runner_set_paused(self.owner, self.runner_id, True)
         h = self.r.runner_heartbeat(self.runner, "online")  # heartbeat still allowed
         self.assertEqual(h["health"], "paused"); self.assertTrue(h["paused"])
-        t = self.r.create_task(self.owner, "ops", "Paused work", repo="KevoRoom", gate=GATE)
+        t = self.r.create_task(self.owner, "ops", "Paused work", repo="AnFRoom", gate=GATE)
         with self.assertRaises(PermissionError):
             self.r.runner_claim(self.runner, t["task_id"])
         self.r.runner_set_paused(self.owner, self.runner_id, False)
@@ -76,10 +76,10 @@ class RunnerServer(unittest.TestCase):
         bad = self.r.create_task(self.owner, "ops", "Other repo", repo="AnF", gate=GATE)
         with self.assertRaises(PermissionError):
             self.r.runner_claim(self.runner, bad["task_id"])
-        t = self.r.create_task(self.owner, "ops", "Fix the thing!", repo="KevoRoom", gate=GATE)
+        t = self.r.create_task(self.owner, "ops", "Fix the thing!", repo="AnFRoom", gate=GATE)
         claim = self.r.runner_claim(self.runner, t["task_id"])
         m = claim["manifest"]
-        self.assertTrue(m["branch"].startswith("kevo/")); self.assertFalse(m["shell"])
+        self.assertTrue(m["branch"].startswith("anf/")); self.assertFalse(m["shell"])
         self.assertFalse(m["network_enforced"])
         self.assertIn("git_status", m["command_profiles"])
         with self.assertRaises(PermissionError):  # profile not allowlisted for runner
@@ -104,22 +104,22 @@ class RunnerServer(unittest.TestCase):
             self.assertIn(expected, actions)
 
     def test_file_locks_conflict_overlap_and_release(self):
-        t1 = self.r.create_task(self.owner, "ops", "One", repo="KevoRoom", gate=GATE)
-        t2 = self.r.create_task(self.owner, "ops", "Two", repo="KevoRoom", gate=GATE)
+        t1 = self.r.create_task(self.owner, "ops", "One", repo="AnFRoom", gate=GATE)
+        t2 = self.r.create_task(self.owner, "ops", "Two", repo="AnFRoom", gate=GATE)
         self.r.runner_claim(self.runner, t1["task_id"])
         self.r.runner_claim(self.runner2, t2["task_id"])
-        self.r.runner_acquire_locks(self.runner, t1["task_id"], ["kevoroom/core.py"])
+        self.r.runner_acquire_locks(self.runner, t1["task_id"], ["anfroom/core.py"])
         with self.assertRaises(PermissionError):  # same file, other claim
-            self.r.runner_acquire_locks(self.runner2, t2["task_id"], ["kevoroom/core.py"])
+            self.r.runner_acquire_locks(self.runner2, t2["task_id"], ["anfroom/core.py"])
         with self.assertRaises(PermissionError):  # parent dir overlaps child lock
-            self.r.runner_acquire_locks(self.runner2, t2["task_id"], ["kevoroom"])
+            self.r.runner_acquire_locks(self.runner2, t2["task_id"], ["anfroom"])
         self.r.runner_acquire_locks(self.runner2, t2["task_id"], ["tests/test_runner.py"])
         for bad_path in ("../escape.py", "/abs.py", ".git/config", "C:/win.py"):
             with self.assertRaises(ValueError):
                 self.r.runner_acquire_locks(self.runner, t1["task_id"], [bad_path])
         self.r.runner_release_locks(self.runner, t1["task_id"])
         self.assertTrue(self.r.runner_acquire_locks(
-            self.runner2, t2["task_id"], ["kevoroom/core.py"])["ok"])
+            self.runner2, t2["task_id"], ["anfroom/core.py"])["ok"])
 
     def test_dispatch_dashboard_export(self):
         self.assertIn("runner_claim", TOOLS)
@@ -152,7 +152,7 @@ class RunnerLocal(unittest.TestCase):
             wm = WorktreeManager(repo, Path(td) / "worktrees")
             made = wm.create("abcdef123456", "Fix Thing")
             self.assertTrue(Path(made["path"]).is_dir())
-            self.assertTrue(made["branch"].startswith("kevo/abcdef12-"))
+            self.assertTrue(made["branch"].startswith("anf/abcdef12-"))
             with self.assertRaises(PermissionError):  # no reuse of a live worktree
                 wm.create("abcdef123456", "Fix Thing")
             state = RunnerState(Path(td) / "state.json")
@@ -181,16 +181,16 @@ class RunnerLocal(unittest.TestCase):
 
     def test_local_file_lock_expiry_and_token(self):
         with tempfile.TemporaryDirectory() as td:
-            a = LocalFileLock(td, "KevoRoom", "kevoroom/core.py", "a", "t1")
+            a = LocalFileLock(td, "AnFRoom", "anfroom/core.py", "a", "t1")
             a.acquire()
-            b = LocalFileLock(td, "KevoRoom", "kevoroom/core.py", "b", "t2")
+            b = LocalFileLock(td, "AnFRoom", "anfroom/core.py", "b", "t2")
             with self.assertRaises(PermissionError):
                 b.acquire()
             self.assertFalse(b.release())  # cannot release another owner's lock
             a.release(); b.acquire(); b.release()
-            stale = LocalFileLock(td, "KevoRoom", "x.py", "a", "t1", ttl_seconds=-1)
+            stale = LocalFileLock(td, "AnFRoom", "x.py", "a", "t1", ttl_seconds=-1)
             stale.acquire()
-            fresh = LocalFileLock(td, "KevoRoom", "x.py", "b", "t2")
+            fresh = LocalFileLock(td, "AnFRoom", "x.py", "b", "t2")
             fresh.acquire(); fresh.release()  # expired lock stealable
 
     def test_transports_and_client_rules(self):
@@ -225,7 +225,7 @@ class RunnerReviewFixes(unittest.TestCase):
         self.r.add_member(self.owner, "ops", self.runner2_id)
         for aid in (self.runner_id, self.runner2_id):
             self.r.runner_register(self.owner, aid, "laptop", "local",
-                                   ["mwalikokelvo/KevoRoom"], ["git_status"])
+                                   ["mwalikokelvo/AnFRoom"], ["git_status"])
 
     def test_generic_claim_cannot_bypass_allowlist_or_pause(self):
         t = self.r.create_task(self.owner, "ops", "Other", repo="AnF", gate=GATE)
@@ -233,29 +233,29 @@ class RunnerReviewFixes(unittest.TestCase):
         with self.assertRaises(PermissionError):  # ...but run start re-checks repo
             self.r.runner_start_run(self.runner, t["task_id"], "git_status")
         self.r.runner_set_paused(self.owner, self.runner_id, True)
-        t2 = self.r.create_task(self.owner, "ops", "Paused", repo="KevoRoom", gate=GATE)
+        t2 = self.r.create_task(self.owner, "ops", "Paused", repo="AnFRoom", gate=GATE)
         with self.assertRaises(PermissionError):  # runner pause blocks generic claim
             self.r.claim_task(self.runner, t2["task_id"])
         with self.assertRaises(PermissionError):  # and generic completion
             self.r.complete_task(self.runner, t["task_id"], evidence="x")
         # re-register while paused must not silently unpause
         self.r.runner_register(self.owner, self.runner_id, "laptop", "local",
-                               ["mwalikokelvo/KevoRoom"], ["git_status", "node_test"])
+                               ["mwalikokelvo/AnFRoom"], ["git_status", "node_test"])
         self.assertTrue(self.r.runner_list(self.owner)[0]["paused"])
 
     def test_lock_namespace_canonical(self):
-        t1 = self.r.create_task(self.owner, "ops", "One", repo="KevoRoom", gate=GATE)
-        t2 = self.r.create_task(self.owner, "ops", "Two", repo="mwalikokelvo/KevoRoom", gate=GATE)
+        t1 = self.r.create_task(self.owner, "ops", "One", repo="AnFRoom", gate=GATE)
+        t2 = self.r.create_task(self.owner, "ops", "Two", repo="mwalikokelvo/AnFRoom", gate=GATE)
         self.r.runner_claim(self.runner, t1["task_id"])
         self.r.runner_claim(self.runner2, t2["task_id"])
-        self.r.runner_acquire_locks(self.runner, t1["task_id"], ["KevoRoom/Core.py"])
+        self.r.runner_acquire_locks(self.runner, t1["task_id"], ["AnFRoom/Core.py"])
         with self.assertRaises(PermissionError):  # repo spelling + case variant
-            self.r.runner_acquire_locks(self.runner2, t2["task_id"], ["kevoroom/core.py"])
+            self.r.runner_acquire_locks(self.runner2, t2["task_id"], ["anfroom/core.py"])
         with self.assertRaises(ValueError):  # nested .git rejected
             self.r.runner_acquire_locks(self.runner, t1["task_id"], ["sub/.git/config"])
 
     def test_generic_revoke_cleans_runner_state(self):
-        t = self.r.create_task(self.owner, "ops", "Work", repo="KevoRoom", gate=GATE)
+        t = self.r.create_task(self.owner, "ops", "Work", repo="AnFRoom", gate=GATE)
         self.r.runner_claim(self.runner, t["task_id"])
         self.r.runner_acquire_locks(self.runner, t["task_id"], ["a.py"])
         self.r.runner_start_run(self.runner, t["task_id"], "git_status")
@@ -273,8 +273,8 @@ class RunnerReviewFixes(unittest.TestCase):
             self.assertTrue(state.status()["revoked"])
             with self.assertRaises(PermissionError):
                 state.assert_can_execute()
-            a = LocalFileLock(td, "KevoRoom", "kevoroom", "a", "t1"); a.acquire()
-            b = LocalFileLock(td, "mwalikokelvo/KevoRoom", "kevoroom/core.py", "b", "t2")
+            a = LocalFileLock(td, "AnFRoom", "anfroom", "a", "t1"); a.acquire()
+            b = LocalFileLock(td, "mwalikokelvo/AnFRoom", "anfroom/core.py", "b", "t2")
             with self.assertRaises(PermissionError):  # parent/child overlap locally
                 b.acquire()
             a.release()
@@ -288,10 +288,10 @@ class RunnerBlockerFixes(unittest.TestCase):
         self.r.create_room(self.owner, "ops")
         self.r.add_member(self.owner, "ops", self.runner_id)
         self.r.runner_register(self.owner, self.runner_id, "laptop", "local",
-                               ["KevoRoom"], ["git_status"])
+                               ["AnFRoom"], ["git_status"])
 
     def test_unpause_and_global_pause_never_allow_completed(self):
-        t = self.r.create_task(self.owner, "ops", "Work", repo="KevoRoom", gate=GATE)
+        t = self.r.create_task(self.owner, "ops", "Work", repo="AnFRoom", gate=GATE)
         self.r.runner_claim(self.runner, t["task_id"])
         run = self.r.runner_start_run(self.runner, t["task_id"], "git_status")
         self.r.runner_set_paused(self.owner, self.runner_id, True)
@@ -300,7 +300,7 @@ class RunnerBlockerFixes(unittest.TestCase):
             self.r.runner_finish_run(self.runner, run["run_id"], "completed", 0)
         self.assertEqual(self.r.runner_finish_run(
             self.runner, run["run_id"], "aborted", -1)["status"], "aborted")
-        t2 = self.r.create_task(self.owner, "ops", "Work2", repo="KevoRoom", gate=GATE)
+        t2 = self.r.create_task(self.owner, "ops", "Work2", repo="AnFRoom", gate=GATE)
         self.r.runner_claim(self.runner, t2["task_id"])
         run2 = self.r.runner_start_run(self.runner, t2["task_id"], "git_status")
         self.r.set_pause(self.owner, "global", None, True)
@@ -309,14 +309,14 @@ class RunnerBlockerFixes(unittest.TestCase):
 
     def test_local_lock_canonical_and_corrupt_fail_closed(self):
         with tempfile.TemporaryDirectory() as td:
-            a = LocalFileLock(td, "KevoRoom", "a.py", "a", "t1"); a.acquire()
-            b = LocalFileLock(td, "mwalikokelvo/KevoRoom", "a.py", "b", "t2")
+            a = LocalFileLock(td, "AnFRoom", "a.py", "a", "t1"); a.acquire()
+            b = LocalFileLock(td, "mwalikokelvo/AnFRoom", "a.py", "b", "t2")
             self.assertEqual(a.file, b.file)  # same canonical lock file
             with self.assertRaises(PermissionError):
                 b.acquire()
             a.release()
             Path(td, "deadbeef.lock").write_text("{corrupt")
-            c = LocalFileLock(td, "KevoRoom", "b.py", "c", "t3")
+            c = LocalFileLock(td, "AnFRoom", "b.py", "c", "t3")
             with self.assertRaises(PermissionError):  # corrupt lock fails closed
                 c.acquire()
 
@@ -333,7 +333,7 @@ class RunnerBlockerFixes(unittest.TestCase):
 
 class RunnerFinalFixes(unittest.TestCase):
     def test_empty_run_id_rejected_before_execution(self):
-        from kevoroom.runner import main
+        from anfroom.runner import main
         with tempfile.TemporaryDirectory() as td:
             manifest = Path(td) / "m.json"; manifest.write_text("{}")
             with self.assertRaises(ValueError):
@@ -342,9 +342,9 @@ class RunnerFinalFixes(unittest.TestCase):
 
     def test_mutex_release_only_own_token(self):
         with tempfile.TemporaryDirectory() as td:
-            a = LocalFileLock(td, "KevoRoom", "a.py", "a", "t1")
+            a = LocalFileLock(td, "AnFRoom", "a.py", "a", "t1")
             mutex = a._mutex()
-            b = LocalFileLock(td, "KevoRoom", "b.py", "b", "t2")
+            b = LocalFileLock(td, "AnFRoom", "b.py", "b", "t2")
             b._mutex_token = "not-the-owner"
             b._release_mutex(mutex)
             self.assertTrue(mutex.exists())  # cannot delete another holder's mutex

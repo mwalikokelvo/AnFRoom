@@ -3,10 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from kevoroom.core import Room
-from kevoroom.security_desk import (LABEL, main, panel_snapshot,
+from anfroom.core import Room
+from anfroom.security_desk import (LABEL, main, panel_snapshot,
                                     receipt_md, scan_for_actor, scan_repo)
-from kevoroom.server import TOOLS, dispatch
+from anfroom.server import TOOLS, dispatch
 
 
 def write(root, rel, text):

@@ -25,11 +25,11 @@ sentence where the cursor already is. No cloud, no uploads, no account.
 
 ## Audit — what already exists (AnF, main)
 
-- `windows/src-tauri/src/kevo_ears.rs`: local sherpa-onnx pipeline —
-  cpal 16 kHz mono capture → Silero VAD → keyword spotter ("Kevo") →
+- `windows/src-tauri/src/anf_ears.rs`: local sherpa-onnx pipeline —
+  cpal 16 kHz mono capture → Silero VAD → keyword spotter ("AnF") →
   streaming zipformer ASR (English, int8). Models pinned with SHA-256,
   first-use download, total < 100 MB (ASR encoder ~71 MB). Feature
-  `kevo-ears`; commands start/stop/mute/status/install-models.
+  `anf-ears`; commands start/stop/mute/status/install-models.
   This is whisper-class local STT already — no new engine needed.
 - `companion.rs`: Windows `SendInput` exists, media keys only.
 - Gaps: no hold-to-talk dictation mode, no global hotkey, no filler

@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.shorts_desk import (check_script, export_json,
+from anfroom.shorts_desk import (check_script, export_json,
                                   metrics_verdict, render_html)
 
 GOOD = {

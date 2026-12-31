@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.explore import ExploreGallery
+from anfroom.explore import ExploreGallery
 
 MEMBERS = {"partner-a", "partner-b", "partner-c", "owner"}
 

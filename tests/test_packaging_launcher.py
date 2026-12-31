@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch, Mock
 
-from kevoroom import server
+from anfroom import server
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -25,7 +25,7 @@ roomhost = load("kr_roomhost", "packaging/android/app/src/main/python/roomhost.p
 class LauncherTest(unittest.TestCase):
     def test_data_dir_is_per_user_and_named(self):
         folder = launcher.data_dir()
-        self.assertIn("kevoroom", str(folder).lower())
+        self.assertIn("anfroom", str(folder).lower())
         self.assertTrue(folder.is_absolute())
 
     def test_version_flag(self):
@@ -39,7 +39,7 @@ class LauncherTest(unittest.TestCase):
         bound = Mock()
         with patch.object(server, "Room"), patch.object(server, "make_handler"), \
              patch.object(server, "BoundedThreadingHTTPServer", return_value=mock_server) as create, \
-             patch.dict(server.os.environ, {"KEVOROOM_AUTOMATION_TICK_SECONDS": ""}):
+             patch.dict(server.os.environ, {"ANFROOM_AUTOMATION_TICK_SECONDS": ""}):
             server.serve("synthetic", port=0, on_bound=bound)
         self.assertEqual(create.call_args.args[0], ("127.0.0.1", 0))
         bound.assert_called_once_with(("127.0.0.1", 34567))
@@ -117,7 +117,7 @@ class LauncherTest(unittest.TestCase):
         with patch.object(server, "Room"), patch.object(server, "make_handler"), \
              patch.object(server, "BoundedThreadingHTTPServer", return_value=fake), \
              patch.object(server, "start_scheduler") as scheduler, \
-             patch.dict(server.os.environ, {"KEVOROOM_AUTOMATION_TICK_SECONDS": "60"}):
+             patch.dict(server.os.environ, {"ANFROOM_AUTOMATION_TICK_SECONDS": "60"}):
             with self.assertRaisesRegex(RuntimeError, "abandoned"):
                 server.serve("synthetic", port=8765, on_bound=refused)
             scheduler.assert_not_called()
@@ -156,7 +156,7 @@ class LauncherTest(unittest.TestCase):
         self.assertIsNone(roomhost._thread)
 
     def test_java_uses_returned_url_not_health(self):
-        java = (ROOT / "packaging/android/app/src/main/java/app/kevoroom/MainActivity.java").read_text()
+        java = (ROOT / "packaging/android/app/src/main/java/app/anfroom/MainActivity.java").read_text()
         self.assertNotIn("waitHealthy", java)
         self.assertNotIn("/health", java)
         self.assertNotIn('showWeb("http://127.0.0.1:8765/")', java)
@@ -192,18 +192,18 @@ class VerifyApkTest(unittest.TestCase):
         return module
 
     def test_nested_chaquopy_contents_accepted(self):
-        apk = self._apk(["roomhost.pyc", "kevoroom/server.pyc",
-                         "kevoroom/static/index.html",
-                         "kevoroom/static/app.js",
-                         "kevoroom/static/update.js"])
+        apk = self._apk(["roomhost.pyc", "anfroom/server.pyc",
+                         "anfroom/static/index.html",
+                         "anfroom/static/app.js",
+                         "anfroom/static/update.js"])
         self.assertEqual(self._verify().missing(apk), [])
 
     def test_missing_static_named(self):
-        apk = self._apk(["roomhost.pyc", "kevoroom/server.pyc"])
+        apk = self._apk(["roomhost.pyc", "anfroom/server.pyc"])
         self.assertEqual(self._verify().missing(apk),
-                         ["kevoroom/static/index.html",
-                          "kevoroom/static/app.js",
-                          "kevoroom/static/update.js"])
+                         ["anfroom/static/index.html",
+                          "anfroom/static/app.js",
+                          "anfroom/static/update.js"])
 
 
 class MacPackagingTest(unittest.TestCase):
@@ -215,7 +215,7 @@ class MacPackagingTest(unittest.TestCase):
                      "iconutil -c icns", "codesign --force --deep --sign -",
                      "hdiutil create", "macos-arm64.dmg",
                      "shasum -a 256", "--self-check",
-                     "Contents/MacOS/KevoRoom"):
+                     "Contents/MacOS/AnFRoom"):
             self.assertIn(text, wf)
         mac = wf.split("\n  macos:", 1)[1]
         # No signing secrets are used; the word in a comment is fine,
@@ -232,14 +232,14 @@ class MacPackagingTest(unittest.TestCase):
         for text in ("macos-arm64.dmg", "Apple Silicon",
                      "no Developer ID", "notarization",
                      "Open Anyway", "com.apple.quarantine",
-                     "Application Support/KevoRoom",
+                     "Application Support/AnFRoom",
                      "will not run on an Intel Mac"):
             self.assertIn(text, doc)
 
     def test_update_picker_offers_macos_dmg_not_ios(self):
         # Picker moved app.js -> lazy update.js; mac gets the .dmg
         # in-app, iOS (no build) gets no asset, never a wrong one.
-        upd = (ROOT / "kevoroom/static/update.js").read_text()
+        upd = (ROOT / "anfroom/static/update.js").read_text()
         self.assertIn(r"if (/macintosh|mac os/.test(ua))", upd)
         self.assertIn(r"find(/\.dmg$/i)", upd)
         self.assertIn(r"if (/iphone|ipad|ipod/.test(ua)) return null", upd)

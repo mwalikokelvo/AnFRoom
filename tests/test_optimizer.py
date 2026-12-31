@@ -1,5 +1,5 @@
 import unittest
-from kevoroom.optimizer import review, apply_safe, classify
+from anfroom.optimizer import review, apply_safe, classify
 
 TEXT = """# Bot instructions
 model: old-model
@@ -57,7 +57,7 @@ if __name__ == "__main__":
 
 class OptimizerRemainderTest(unittest.TestCase):
     def setUp(self):
-        from kevoroom.core import Room
+        from anfroom.core import Room
         self.room = Room(":memory:")
         self.owner = self.room.register_agent("Owner", "owner")
         self.actor = self.room._agent(self.owner["agent_id"])
@@ -97,7 +97,7 @@ class OptimizerRemainderTest(unittest.TestCase):
         self.assertTrue(any(a["action"] == "proposal_approved" for a in audit))
 
     def test_canonical_corrections_threshold_and_tick(self):
-        from kevoroom.optimizer import canonical_from_corrections, should_run
+        from anfroom.optimizer import canonical_from_corrections, should_run
         from datetime import datetime
         canon = canonical_from_corrections(
             [{"key": "tone", "value": "short", "count": 3},
@@ -110,7 +110,7 @@ class OptimizerRemainderTest(unittest.TestCase):
 
 class OptimizerReviewFixTest(unittest.TestCase):
     def test_redaction_shapes(self):
-        from kevoroom.optimizer import redact
+        from anfroom.optimizer import redact
         for line in ("access_token: abc123", "client_secret: xyz",
                      "private_key: -----", "password is hunter2",
                      "deadbeef" * 5, "DEADBEEF" * 5,
@@ -119,7 +119,7 @@ class OptimizerReviewFixTest(unittest.TestCase):
             for secret in ("abc123", "xyz", "hunter2", "deadbeef", "DEADBEEF"):
                 self.assertNotIn(secret, out, line)
     def test_string_corrections_below_threshold_ignored(self):
-        from kevoroom.optimizer import canonical_from_corrections
+        from anfroom.optimizer import canonical_from_corrections
         self.assertEqual(canonical_from_corrections(["tone: short"]), {})
         with self.assertRaises(ValueError):
             canonical_from_corrections({"tone": "short"})

@@ -1,6 +1,6 @@
 # Human gate — decision asks and SHA-bound review
 
-Original implementation (`kevoroom/human_gate.py`); patterns only
+Original implementation (`anfroom/human_gate.py`); patterns only
 from public studies of loop boards / command centers, no code or
 text copied.
 

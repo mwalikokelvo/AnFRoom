@@ -3,13 +3,13 @@ resume, cancel, retry, SHA-256 verify, honest activate — and never
 a reroute to a release page, HuggingFace, or a browser."""
 import hashlib, os, tempfile, threading, time, unittest
 
-from kevoroom.downloads import DownloadManager, parse_checksums
-from kevoroom.server import STATIC
-from kevoroom.update_check import release_info
+from anfroom.downloads import DownloadManager, parse_checksums
+from anfroom.server import STATIC
+from anfroom.update_check import release_info
 
-URL = ("https://github.com/mwalikokelvo/KevoRoom/releases/download/"
-       "v0.3.0/KevoRoom-0.3.0-android.apk")
-DATA = b"kevoroom-update-bytes" * 5000
+URL = ("https://github.com/mwalikokelvo/AnFRoom/releases/download/"
+       "v0.3.0/AnFRoom-0.3.0-android.apk")
+DATA = b"anfroom-update-bytes" * 5000
 SHA = hashlib.sha256(DATA).hexdigest()
 
 
@@ -39,7 +39,7 @@ def opener_for(data=DATA, seen=None, gate=None, honor_range=True):
         if seen is not None:
             seen.append((url, dict(headers)))
         if url.endswith("SHA256SUMS.txt"):
-            body = f"{SHA}  KevoRoom-0.3.0-android.apk\n".encode()
+            body = f"{SHA}  AnFRoom-0.3.0-android.apk\n".encode()
             return FakeResponse(body)
         start = 0
         rng = headers.get("Range", "")
@@ -65,7 +65,7 @@ def wait_status(mgr, want, timeout=5):
 class DownloadManagerTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
-        self.asset = {"name": "KevoRoom-0.3.0-android.apk", "url": URL,
+        self.asset = {"name": "AnFRoom-0.3.0-android.apk", "url": URL,
                       "size": len(DATA), "sha256": SHA}
 
     def test_one_tap_downloads_verifies_and_activates(self):
@@ -286,9 +286,9 @@ class UpdatePayloadTest(unittest.TestCase):
         payload = {"tag_name": "v0.3.0", "draft": False, "name": "x",
                    "published_at": "2026-12-28T00:00:00Z", "body": "",
                    "html_url": "https://github.com/mwalikokelvo/"
-                               "KevoRoom/releases/tag/v0.3.0",
+                               "AnFRoom/releases/tag/v0.3.0",
                    "assets": [
-                       {"name": "KevoRoom-0.3.0-android.apk",
+                       {"name": "AnFRoom-0.3.0-android.apk",
                         "size": len(DATA), "digest": "sha256:" + SHA,
                         "browser_download_url": URL},
                        {"name": "SHA256SUMS.txt", "size": 90,
@@ -373,7 +373,7 @@ class LocalServerResumeTest(unittest.TestCase):
         return srv, worker, opener, seen_ranges
 
     def _seed_partial(self, directory, count, opener):
-        asset = {"name": "KevoRoom-0.3.0-android.apk", "url": URL,
+        asset = {"name": "AnFRoom-0.3.0-android.apk", "url": URL,
                  "size": len(DATA), "sha256": SHA}
         with open(os.path.join(directory, asset["name"] + ".part"),
                   "wb") as f:
@@ -419,8 +419,8 @@ class HttpDownloadTest(unittest.TestCase):
         import json, urllib.error, urllib.request
         from http.server import ThreadingHTTPServer
         from unittest.mock import Mock
-        from kevoroom.core import Room
-        from kevoroom.server import make_handler
+        from anfroom.core import Room
+        from anfroom.server import make_handler
 
         room = Room(":memory:")
         owner = room.register_agent("fixture owner", role="owner")
@@ -429,7 +429,7 @@ class HttpDownloadTest(unittest.TestCase):
         checker.check.return_value = {
             "available": True, "latest": "0.3.0",
             "checksums_url": None,
-            "assets": [{"name": "KevoRoom-0.3.0-android.apk",
+            "assets": [{"name": "AnFRoom-0.3.0-android.apk",
                         "url": URL, "size": len(DATA), "sha256": SHA}]}
         mgr = DownloadManager(tempfile.mkdtemp(), opener=opener_for())
         srv = ThreadingHTTPServer(
@@ -458,7 +458,7 @@ class HttpDownloadTest(unittest.TestCase):
             # Partner and anonymous cannot start or read downloads.
             for token in (None, partner["token"]):
                 code, _ = call("/update-download", token,
-                               {"name": "KevoRoom-0.3.0-android.apk"})
+                               {"name": "AnFRoom-0.3.0-android.apk"})
                 self.assertEqual(code, 403)
                 code, _ = call("/update-download-status", token)
                 self.assertEqual(code, 403)
@@ -479,7 +479,7 @@ class HttpDownloadTest(unittest.TestCase):
             # Owner one-tap: starts, finishes verified, file served
             # same-origin from the room (no external reroute).
             code, _ = call("/update-download", owner["token"],
-                           {"name": "KevoRoom-0.3.0-android.apk"})
+                           {"name": "AnFRoom-0.3.0-android.apk"})
             self.assertEqual(code, 200)
             wait_status(mgr, {"done"})
             code, body = call("/update-download-status", owner["token"])
@@ -494,3 +494,11 @@ class HttpDownloadTest(unittest.TestCase):
         finally:
             srv.shutdown(); srv.server_close(); worker.join()
             room.db.close()
+
+
+class DualSlugAllowlistTest(unittest.TestCase):
+    def test_both_repo_slugs_allowed(self):
+        from anfroom.downloads import ALLOWED_PREFIXES
+        joined = " ".join(ALLOWED_PREFIXES)
+        self.assertIn("/AnFRoom/releases/download/", joined)
+        self.assertIn("/KevoRoom/releases/download/", joined)

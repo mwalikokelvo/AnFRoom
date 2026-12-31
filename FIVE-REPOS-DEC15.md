@@ -7,7 +7,7 @@ below. Interview: user sent video to mine; monetization/business use is
 later, user decides. Examples: follow-without-account inbox, claim with
 locator, cited lesson scene.
 
-Built now (shared core `kevoroom/harvest5.py`, original): safe RSS/Atom
+Built now (shared core `anfroom/harvest5.py`, original): safe RSS/Atom
 follow-list parsing + OPML export; study-passport claim ledger +
 integrity mode; lesson scene contract validator. App slices queued gated.
 
@@ -18,7 +18,7 @@ permissible", no Anthropic authorization. Full-shell agent, critical
 sandbox-bypass advisory GHSA-m77w-p5jj-xmhg, gateway/API-key costs.
 Harvest ideas only, gated: guided provider profiles, per-agent model
 routing + step/cost caps, resume/fork sessions (AnF, on FreeLLMAPI
-tiers); background-agent board + verification gate (KevoRoom).
+tiers); background-agent board + verification gate (AnFRoom).
 AnFBooks/AnFSpanish: no slice.
 
 ## Invidious — iv-org/invidious — REJECT ad bypass
@@ -30,7 +30,7 @@ daily restarts. Harvest legitimate only: local subscriptions without
 account, chronological Atom/RSS inbox, OPML import/export, delete-your-
 data. AnF: follow briefing, open officially with ads. AnFSpanish:
 teacher new-lesson inbox. AnFBooks: author/blog/podcast RSS.
-KevoRoom: optional notifications. Security in core: https-only, credential-host refusal, entity refusal,
+AnFRoom: optional notifications. Security in core: https-only, credential-host refusal, entity refusal,
 size cap. Fetch-layer SSRF/anchored-host guard is queued with app slices.
 
 ## OpenMAIC — THU-MAIC/OpenMAIC — ideas only, gated
@@ -41,7 +41,7 @@ SSRF, server + PostgreSQL, token-heavy generation. Demo open.maic.chat;
 credit site openmaic.chat not repo-linked — do not pay/send documents.
 Harvest: lesson-scene contract (built), citations per claim, sanitizer,
 budget cap. Queue: AnFSpanish graded story dialogue proof, AnFBooks
-chapter study companion (own books only), KevoRoom classroom room
+chapter study companion (own books only), AnFRoom classroom room
 (no sandbox/anonymous), AnF teach-me after 0.1.67 gate.
 
 ## academic-research-skills — Imbad0202 — ideas only, gated
@@ -51,7 +51,7 @@ paid Claude pipeline ~$3-7/paper. Whole-paper drafting mode rejected
 for graded work. Harvest: checkpoints, claim-source ledger (built),
 citation existence checks (queued; core validates shape only, never
 trusts self-declared verified), provenance passport, devil's-advocate review.
-AnF Study Desk main; AnFBooks source cards; KevoRoom review room;
+AnF Study Desk main; AnFBooks source cards; AnFRoom review room;
 AnFSpanish later. Integrity: tutoring allowed, writing graded work /
 fabricating citations / detection evasion refused in code mode.
 
@@ -69,6 +69,6 @@ abstention or discard. No weights downloaded.
 2. AnFSpanish teacher inbox + graded dialogue scene proof.
 3. AnFBooks RSS shelf + source cards.
 4. AnF Study Desk + provider-profile/routing caps.
-5. KevoRoom classroom director + agent board.
+5. AnFRoom classroom director + agent board.
 6. MiniMind intent-router eval set (no download).
 UNVERIFIED: all app slices on device; feed format stability.

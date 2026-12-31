@@ -2,11 +2,11 @@ import hashlib
 import hmac
 import unittest
 
-from kevoroom import evidence as ev
-from kevoroom import glossary as gl
-from kevoroom import involvement as inv
-from kevoroom import joblife as jl
-from kevoroom import security_ledger as sl
+from anfroom import evidence as ev
+from anfroom import glossary as gl
+from anfroom import involvement as inv
+from anfroom import joblife as jl
+from anfroom import security_ledger as sl
 
 SHA = "a" * 64
 
@@ -128,7 +128,7 @@ class Evidence(unittest.TestCase):
         prim = ev.intake_item("New model", "model card", "primary",
                               "2026-12-17", "AnF brain", 30)
         other = ev.intake_item("Canvas", "docs", "primary", "2026-12-16",
-                               "KevoRoom", 300)
+                               "AnFRoom", 300)
         q = ev.intake_queue([thumb, prim, other], budget_minutes=60)
         self.assertEqual(q["queue"][0]["tier"], "primary")
         self.assertEqual(len(q["duplicates"]), 1)
@@ -154,7 +154,7 @@ class Evidence(unittest.TestCase):
     def test_routing(self):
         with self.assertRaises(ValueError):
             ev.routing_record("chat", "B", "low", "x", "plan.md", "a", "a")
-        r = ev.routing_record("narration", "local", "low", "kevo",
+        r = ev.routing_record("narration", "local", "low", "anf",
                               "plan.md", "pack voice", "device voice")
         self.assertTrue(r["substituted"])
         self.assertIn("actually used", r["disclosure"])

@@ -19,7 +19,7 @@ tests became a generic lesson instead of regression debt. This is
 that record layer. **It runs no model**: partners arrive through
 their own legitimate clients, the room records and packets.
 
-## What exists (`kevoroom/council.py`, sole writer of its tables)
+## What exists (`anfroom/council.py`, sole writer of its tables)
 
 - **Identity snapshot per verdict and opinion** —
   `{provider, model, family, tier}`, tier in `local|A|B|
