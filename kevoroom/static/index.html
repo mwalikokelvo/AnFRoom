@@ -31,28 +31,18 @@
     <button id="notify" type="button" class="ghost">Notifications</button>
     <button id="dark" type="button" class="ghost" aria-pressed="false">Dark</button>
     <label class="nav-picker">Nav
-      <select id="nav-style" aria-label="Navigation style">
-        <option value="bar">Bar (home)</option>
-        <option value="overlay">Overlay drawer</option>
-        <option value="push">Push drawer</option>
-        <option value="reveal">Reveal</option>
-        <option value="icon">Icon rail</option>
-        <option value="expanding">Expanding rail</option>
-        <option value="accordion">Accordion</option>
-        <option value="two-level">Two-level</option>
-        <option value="floating">Floating glass</option>
-      </select>
+      <select id="nav-style" aria-label="Navigation style"></select>
     </label>
   </nav>
 </header>
 
 <button id="nav-toggle" type="button" class="secondary" aria-expanded="false" aria-controls="rail">Sections</button>
 <nav class="rail" id="rail" aria-label="Kevo Room sections">
-  <button type="button" data-group="overview" data-short="O" title="Overview" aria-label="Overview" aria-pressed="true"><span class="rail-text">Overview</span></button>
-  <button type="button" data-group="work" data-short="W" title="Work" aria-label="Work" aria-pressed="false"><span class="rail-text">Work</span><span class="rail-badge" data-badge="work" hidden></span></button>
-  <button type="button" data-group="partners" data-short="P" title="Partners" aria-label="Partners" aria-pressed="false"><span class="rail-text">Partners</span></button>
-  <button type="button" data-group="code" data-short="C" title="Code & Gate" aria-label="Code & Gate" aria-pressed="false"><span class="rail-text">Code &amp; Gate</span></button>
-  <button type="button" data-group="more" data-short="M" title="More" aria-label="More" aria-pressed="false"><span class="rail-text">More</span></button>
+  <button type="button" data-group="overview" aria-pressed="true">Overview</button>
+  <button type="button" data-group="work" aria-pressed="false">Work<span id="work-badge" class="rail-badge" data-badge="work" aria-hidden="true" hidden></span></button>
+  <button type="button" data-group="partners" aria-pressed="false">Partners</button>
+  <button type="button" data-group="code" aria-pressed="false">Code &amp; Gate</button>
+  <button type="button" data-group="more" aria-pressed="false">More</button>
 <div id="rail-sub" class="rail-sub" aria-label="Section pages"></div>
 </nav>
 <main id="top">

@@ -89,7 +89,8 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "stack-desk.js", "drift-gates.js", "paved-paths.js",
         "fresh-probe.js", "factory-dispatch.js", "signal.js",
         "listing-pack.js", "decisions.js", "control-room.js",
-        "bridge.js", "retention.js", "fleet-board.js")
+        "bridge.js", "retention.js", "fleet-board.js",
+        "nav.css", "nav.js", "ack-forms.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -121,7 +122,15 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # fleet-board: lazy on first More open, panel copy
              # externalized from index.html so the shell cap stands
              # (8,026/2,967 measured; shell 200,788/54,950)
-             "fleet-board.js": (8_200, 3_100)}
+             "fleet-board.js": (8_200, 3_100),
+             # nav varieties + Dark: css/js lazy on first non-Bar
+             # pick or Dark on (6,384/1,900 and 2,946/1,303);
+             # ack-forms verbatim from app.js, lazy on first Work
+             # open, so shell cap stands (9,336/2,707; shell after
+             # 196,599/54,239, caps not raised)
+             "nav.css": (6_800, 2_050),
+             "nav.js": (3_300, 1_450),
+             "ack-forms.js": (9_800, 2_900)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 

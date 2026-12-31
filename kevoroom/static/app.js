@@ -157,6 +157,7 @@ function clearDashboard() {
   $("pause-state").textContent = "Pause state unknown until loaded.";
   globalThis.clearPartnerRuns?.(); globalThis.clearControlRoom?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
+  globalThis.resetWorkBadge?.();
   $("stop").textContent = "Pause all agents";
   $("public-pause-state").textContent = "Public rooms state unknown until loaded.";
   $("public-stop").textContent = "Pause all public rooms";
@@ -366,7 +367,7 @@ function relativeTime(epoch) {
 }
 function renderCounts(d) {
   const box = $("counts"); box.replaceChildren();
-  const needs = d.counts.decisions + d.counts.needs_tasks;
+  const needs = (d.counts.decisions || 0) + (d.counts.needs_tasks || 0);
   [["Waiting", d.counts.activity_waiting || 0],
    ["Working", d.counts.activity_working || 0],
    ["Blocked", d.counts.activity_blocked || 0],
@@ -376,10 +377,16 @@ function renderCounts(d) {
     chip.append(el("strong", String(value)), document.createTextNode(" " + label));
     box.append(chip);
   });
-  const badge=document.querySelector('[data-badge="work"]');
-  if(badge){badge.hidden=!needs; badge.textContent=needs>99?"99+":String(needs);
-    badge.closest("button").setAttribute("aria-label", needs?("Work, "+needs+" need you"):"Work");}
+  const badge = $("work-badge");
+  badge.hidden = !needs;
+  badge.textContent = needs > 99 ? "99+" : String(needs);
+  badge.closest("button").setAttribute("aria-label", needs ?
+    "Work, " + needs + (needs === 1 ? " needs" : " need") + " you" :
+    "Work");
 }
+globalThis.resetWorkBadge = () => { const b = $("work-badge");
+  b.hidden = true; b.textContent = "";
+  b.closest("button").setAttribute("aria-label", "Work"); };
 function renderTableSeats(presence) {
   const box = $("partner-table"); box.replaceChildren();
   presence.slice(0, 8).forEach((p) => {
@@ -706,33 +713,81 @@ $("stop").addEventListener("click", async () => {
   } catch (e) { setStatus(e.message); }
 });
 function toggle(id, cls, key) {
-  const on = localStorage.getItem(key) === "1";
-  document.body.classList.toggle(cls, on); $(id).setAttribute("aria-pressed", String(on));
+  let on = false;
+  try { on = localStorage.getItem(key) === "1"; } catch (e) {}
+  document.body.classList.toggle(cls, on);
+  $(id).setAttribute("aria-pressed", String(on));
   $(id).addEventListener("click", () => {
     const next = !document.body.classList.contains(cls);
     document.body.classList.toggle(cls, next);
     $(id).setAttribute("aria-pressed", String(next));
-    localStorage.setItem(key, next ? "1" : "0");
+    try { localStorage.setItem(key, next ? "1" : "0"); } catch (e) {}
   });
 }
 toggle("contrast", "contrast", "kevoroom-contrast");
-toggle("dark", "dark", "kevoroom-dark");
-(function navVarieties(){
-  const styles=["bar","overlay","push","reveal","icon","expanding","accordion","two-level","floating"];
-  const sel=$("nav-style"); if(!sel) return;
-  let start="bar"; try{start=localStorage.getItem("kevoroom-nav-style")||"bar";}catch(e){}
-  if(!styles.includes(start)) start="bar";
-  const apply=(v,save)=>{document.body.dataset.nav=styles.includes(v)?v:"bar"; sel.value=document.body.dataset.nav;
+/* Nav varieties + Dark: rules/drawer behaviour lazy in
+   nav.css/nav.js (first non-Bar pick or Dark on) so Bar/light
+   stays in shell budget. Failed load keeps Bar/light, says so,
+   saved choice kept for retry. */
+(function navVarieties() {
+  const labels = {bar: "Bar (home)", overlay: "Overlay drawer",
+    push: "Push drawer", reveal: "Reveal", icon: "Icon rail",
+    expanding: "Expanding rail", accordion: "Accordion",
+    "two-level": "Two-level", floating: "Floating glass"};
+  const sel = $("nav-style");
+  Object.entries(labels).forEach(([value, label]) => {
+    const o = document.createElement("option");
+    o.value = value; o.textContent = label; sel.append(o); });
+  document.querySelectorAll(".rail button").forEach((b) => {
+    const text = b.firstChild.textContent.trim();
+    const span = el("span", text, "rail-text");
+    b.replaceChild(span, b.firstChild);
+    b.dataset.short = text[0]; b.title = text;
+    b.setAttribute("aria-label", text); });
+  const read = (k) => { try { return localStorage.getItem(k); }
+    catch (e) { return null; } };
+  const store = (k, v) => { try { localStorage.setItem(k, v); }
+    catch (e) {} };
+  let cssP = null, jsP = null, token = 0, darkToken = 0;
+  const asset = (tag, attrs) => new Promise((res, rej) => {
+    const n = document.createElement(tag);
+    Object.assign(n, attrs); n.onload = res; n.onerror = rej;
+    document.head.append(n); });
+  const navCss = () => cssP || (cssP = asset("link",
+    {rel: "stylesheet", href: "/nav.css"})
+    .catch((e) => { cssP = null; throw e; }));
+  const navJs = () => jsP || (jsP = asset("script", {src: "/nav.js"})
+    .catch((e) => { jsP = null; throw e; }));
+  async function apply(value, save) {
+    const mine = ++token, v = labels[value] ? value : "bar";
+    if (v !== "bar") try { await Promise.all([navCss(), navJs()]); }
+    catch (e) { if (mine !== token) return;
+      document.body.dataset.nav = "bar"; sel.value = "bar";
+      setStatus("Navigation style could not load (offline?). " +
+        "Bar kept."); return; }
+    if (mine !== token) return;
+    document.body.dataset.nav = v; sel.value = v;
     document.body.classList.remove("nav-open");
-    const t=$("nav-toggle"); if(t)t.setAttribute("aria-expanded","false");
-    if(save){try{localStorage.setItem("kevoroom-nav-style",document.body.dataset.nav);}catch(e){}}};
-  apply(start,false);
-  sel.addEventListener("change",()=>apply(sel.value,true));
-  const tog=$("nav-toggle");
-  if(tog){tog.addEventListener("click",()=>{const open=document.body.classList.toggle("nav-open");
-    tog.setAttribute("aria-expanded",String(open));});
-    document.addEventListener("keydown",e=>{if(e.key==="Escape"){document.body.classList.remove("nav-open");
-      tog.setAttribute("aria-expanded","false");}});}
+    $("nav-toggle").setAttribute("aria-expanded", "false");
+    if (save) store("kevoroom-nav-style", v);
+  }
+  sel.addEventListener("change", () => apply(sel.value, true));
+  apply(read("kevoroom-nav-style") || "bar", false);
+  let darkWanted = read("kevoroom-dark") === "1";
+  const setDark = (on) => { document.body.classList.toggle("dark", on);
+    $("dark").setAttribute("aria-pressed", String(on)); };
+  async function applyDark(on, save) {
+    const mine = ++darkToken; darkWanted = on;
+    if (on) try { await navCss(); }
+    catch (e) { if (mine !== darkToken) return;
+      darkWanted = false; setDark(false);
+      setStatus("Dark theme could not load (offline?). Light kept.");
+      return; }
+    if (mine !== darkToken) return;
+    setDark(on); if (save) store("kevoroom-dark", on ? "1" : "0");
+  }
+  $("dark").addEventListener("click", () => applyDark(!darkWanted, true));
+  if (darkWanted) applyDark(true, false);
 })();
 toggle("text", "large", "kevoroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
@@ -1499,170 +1554,6 @@ $("ack-receipt").addEventListener("click", async () => {
     setStatus("Proof receipt exported.");
   } catch (e) { setStatus(e.message); }
 });
-// Tracker add-forms generated from specs (shell byte budget).
-const ACK_FORMS = [
- ["Track a brief", "ack-brief-add", "Track brief",
-  [["ack-bot","Bot"],["ack-title","Brief title"],["ack-version","Version","t","v1"]]],
- ["Track a routine", "ack-routine-add", "Track routine",
-  [["ack-routine-name","Name"],["ack-routine-cron","Cron (minute hour day month weekday)","t","6 8 * * *"],
-   ["ack-routine-tz","Time zone","t","America/Chicago"],
-   ["ack-routine-model","Model (must verify as auto:mausbot)","t","auto:mausbot"]]],
- ["Check a lesson", "ack-lesson-add", "Check lesson",
-  [["ack-lesson-bot","Bot"],["ack-lesson-title","Lesson"],
-   ["ack-lesson-source","Source check (RAE / Cervantes / none)","t","none"],
-   ["ack-lesson-drill","Retrieval drill included","c"],
-   ["ack-lesson-recall","Yesterday recall included","c"],
-   ["ack-lesson-note","Note"]]],
- ["Check a completion", "ack-comp-add", "Check completion",
-  [["ack-comp-bot","Bot"],["ack-comp-task","Task"],["ack-comp-claim","Completion claim"],
-   ["ack-comp-evidence","Evidence"],["ack-comp-calls","Tool calls used","n","0"],
-   ["ack-comp-max","Max tool calls (speed budget)","n","25"],
-   ["ack-comp-unchecked","Unchecked items (name them, or none)"]]],
- ["Check Scholar duty", "ack-scholar-add", "Check Scholar duty",
-  [["ack-scholar-bot","Bot"],["ack-scholar-day","Day"],["ack-scholar-activity","Activity"],
-   ["ack-scholar-lesson","Daily lesson"],
-   ["ack-scholar-source","Source check (RAE / Cervantes / none)","t","none"],
-   ["ack-scholar-changed","What changed"],["ack-scholar-tokens","Tokens used","n","0"],
-   ["ack-scholar-budget","Token budget","n","0"],
-   ["ack-scholar-acked","Brief ACK on record","c"]]],
- ["Check Intake health", "ack-intake-add", "Check Intake health",
-  [["ack-intake-bot","Bot"],["ack-intake-label","Run label"],
-   ["ack-intake-attempts","Attempts","n","0"],["ack-intake-auth","Auth failures","n","0"],
-   ["ack-intake-path","Provider path"],["ack-intake-items","Roundup items","n","0"],
-   ["ack-intake-log","Windows private log path"],
-   ["ack-intake-sources","Real inbox sources (comma-separated)"],
-   ["ack-intake-routed","Synthetic item routed (proof)","c"],
-   ["ack-intake-model","Model (must verify as auto:mausbot)","t","auto:mausbot"]]],
- ["Check Builder health", "ack-builder-add", "Check Builder health",
-  [["ack-builder-bot","Bot"],["ack-builder-brief","Brief reference"],
-   ["ack-builder-corrected","Corrected brief in (soul / memory / soul+memory / none)","t","none"],
-   ["ack-builder-trees","Own worktree repos verified"],
-   ["ack-builder-pr","Synthetic feature PR proof"],
-   ["ack-builder-receipt","Command execution receipt"],
-   ["ack-builder-wandered","Wandered","c"],
-   ["ack-builder-executing","Commands executing","c"],
-   ["ack-builder-mcp","MCP filesystem empty","c"]]],
- ["Check HR health", "ack-hr-add", "Check HR health",
-  [["ack-hr-bot","Bot"],["ack-hr-auth","Auth finished","c"],
-   ["ack-hr-wandered","Wandered","c"],
-   ["ack-hr-notes","Notes receipt or nothing-merged"],
-   ["ack-hr-model","Model (must verify as auto:mausbot)","t","auto:mausbot"],
-   ["ack-hr-gh","Batched gh max calls per batch","n","4"]]],
- ["Check Room service", "ack-room-add", "Check Room service",
-  [["ack-room-bot","Bot"],["ack-room-attempts","Attempts","n","0"],
-   ["ack-room-auth","Auth failures","n","0"],
-   ["ack-room-audit","Audit done","c"],
-   ["ack-room-readonly","Audit read-only","c"],
-   ["ack-room-deletions","Deletions","n","0"],
-   ["ack-room-evidence","Receipt evidence"],
-   ["ack-room-model","Model (must verify as auto:mausbot)","t","auto:mausbot"]]],
- ["Check Prefect roster", "ack-prefect-add", "Check Prefect roster",
-  [["ack-prefect-bot","Bot"],["ack-prefect-claims","Claims monitoring","c"],
-   ["ack-prefect-expected","Bots expected","n","13"],
-   ["ack-prefect-acked","Bots with brief ACK","n","0"],
-   ["ack-prefect-model","Bots model-verified","n","0"],
-   ["ack-prefect-receipt","Last receipt"],
-   ["ack-prefect-tokens","Tokens used","n","0"],
-   ["ack-prefect-budget","Token budget","n","0"]]],
-];
-(function buildAckForms() {
-  const host = $("ack-forms");
-  if (!host) return;
-  ACK_FORMS.forEach(([title, btn, btnLabel, fields]) => {
-    host.append(el("h3", title));
-    fields.forEach(([id, label, type, value]) => {
-      const input = document.createElement("input");
-      input.id = id;
-      input.type = type === "n" ? "number" : type === "c" ? "checkbox" : "text";
-      if (type === "n") input.min = "0";
-      if (value !== undefined) input.value = value;
-      input.autocomplete = "off";
-      const lab = el("label", type === "c" ? " " + label : label);
-      if (type === "c") { lab.prepend(input); host.append(lab); }
-      else { lab.htmlFor = id; host.append(lab, input); }
-    });
-    const row = el("div", "", "row");
-    const b = el("button", btnLabel); b.type = "button"; b.id = btn;
-    row.append(b); host.append(row);
-  });
-})();
-ackAdd("ack-brief-add", "brief_add", () => ({bot: ackVal("ack-bot"),
-  title: ackVal("ack-title"), version: ackVal("ack-version") || "v1"}),
-  () => "Brief tracked.");
-ackAdd("ack-routine-add", "ack_routine_add", () => ({
-  name: ackVal("ack-routine-name"), cron: ackVal("ack-routine-cron"),
-  tz: ackVal("ack-routine-tz") || "America/Chicago",
-  model: ackVal("ack-routine-model")}), () => "Routine tracked.");
-const ackVerdict = (name, key) => (out) => name + " verdict: " +
-  out.verdict + (out[key].length ? " (" + out[key].join(", ") + ")" : "");
-ackAdd("ack-lesson-add", "lesson_check_add", () => ({
-  bot: ackVal("ack-lesson-bot"), lesson: ackVal("ack-lesson-title"),
-  source: ackVal("ack-lesson-source") || "none",
-  retrieval_drill: $("ack-lesson-drill").checked,
-  yesterday_recall: $("ack-lesson-recall").checked,
-  note: ackVal("ack-lesson-note")}), ackVerdict("Lesson", "missing"));
-ackAdd("ack-comp-add", "completion_check_add", () => ({
-  bot: ackVal("ack-comp-bot"), task: ackVal("ack-comp-task"),
-  claim: ackVal("ack-comp-claim"), evidence: ackVal("ack-comp-evidence"),
-  tool_calls: Number($("ack-comp-calls").value || 0),
-  max_tool_calls: Number($("ack-comp-max").value || 25),
-  unchecked: ackVal("ack-comp-unchecked")}),
-  ackVerdict("Completion", "reasons"));
-ackAdd("ack-scholar-add", "scholar_check_add", () => ({
-  bot: ackVal("ack-scholar-bot"), day: ackVal("ack-scholar-day"),
-  activity: ackVal("ack-scholar-activity"),
-  lesson: ackVal("ack-scholar-lesson"),
-  source: ackVal("ack-scholar-source") || "none",
-  what_changed: ackVal("ack-scholar-changed"),
-  tokens_used: Number($("ack-scholar-tokens").value || 0),
-  token_budget: Number($("ack-scholar-budget").value || 0),
-  brief_acked: $("ack-scholar-acked").checked}),
-  ackVerdict("Scholar duty", "reasons"));
-ackAdd("ack-intake-add", "intake_check_add", () => ({
-  bot: ackVal("ack-intake-bot"), run_label: ackVal("ack-intake-label"),
-  attempts: Number($("ack-intake-attempts").value || 0),
-  auth_failures: Number($("ack-intake-auth").value || 0),
-  provider_path: ackVal("ack-intake-path"),
-  roundup_items: Number($("ack-intake-items").value || 0),
-  log_path: ackVal("ack-intake-log"),
-  inbox_sources: ackVal("ack-intake-sources"),
-  synthetic_routed: $("ack-intake-routed").checked,
-  model: ackVal("ack-intake-model")}), ackVerdict("Intake", "reasons"));
-ackAdd("ack-builder-add", "builder_check_add", () => ({
-  bot: ackVal("ack-builder-bot"), brief_ref: ackVal("ack-builder-brief"),
-  brief_corrected_in: ackVal("ack-builder-corrected") || "none",
-  worktrees: ackVal("ack-builder-trees"),
-  synthetic_pr_proof: ackVal("ack-builder-pr"),
-  command_receipt: ackVal("ack-builder-receipt"),
-  wandered: $("ack-builder-wandered").checked,
-  commands_executing: $("ack-builder-executing").checked,
-  mcp_filesystem_empty: $("ack-builder-mcp").checked}),
-  ackVerdict("Builder", "reasons"));
-ackAdd("ack-hr-add", "hr_check_add", () => ({
-  bot: ackVal("ack-hr-bot"), auth_finished: $("ack-hr-auth").checked,
-  wandered: $("ack-hr-wandered").checked,
-  notes_receipt: ackVal("ack-hr-notes"), model: ackVal("ack-hr-model"),
-  gh_batch_max: Number($("ack-hr-gh").value || 0)}),
-  ackVerdict("HR", "reasons"));
-ackAdd("ack-room-add", "room_service_check_add", () => ({
-  bot: ackVal("ack-room-bot"),
-  attempts: Number($("ack-room-attempts").value || 0),
-  auth_failures: Number($("ack-room-auth").value || 0),
-  audit_done: $("ack-room-audit").checked,
-  audit_readonly: $("ack-room-readonly").checked,
-  deletions: Number($("ack-room-deletions").value || 0),
-  evidence: ackVal("ack-room-evidence"),
-  model: ackVal("ack-room-model")}), ackVerdict("Room service", "reasons"));
-ackAdd("ack-prefect-add", "prefect_check_add", () => ({
-  bot: ackVal("ack-prefect-bot"),
-  claims_monitoring: $("ack-prefect-claims").checked,
-  bots_expected: Number($("ack-prefect-expected").value || 13),
-  bots_acked: Number($("ack-prefect-acked").value || 0),
-  bots_model_verified: Number($("ack-prefect-model").value || 0),
-  last_receipt: ackVal("ack-prefect-receipt"),
-  tokens_used: Number($("ack-prefect-tokens").value || 0),
-  token_budget: Number($("ack-prefect-budget").value || 0)}),
-  ackVerdict("Prefect", "reasons"));
 function renderNotifications(notes) {
   const cards = notes.map((n) => {
     const c = el("article", "", "card");
@@ -1896,6 +1787,7 @@ $("backup-create").addEventListener("click", async () => {
           globalThis.renderGate?.(lastDashboard.gate);
           globalThis.renderAssists?.(lastDashboard.assists||[]);}});}
     if(group==="work"){lazy("decisions.js","decisions-app","Decision board");
+      lazy("ack-forms.js","ack-forms","ACK forms");
       lazy("control-room.js","control-room-app","Agent control room");
       lazy("retention.js","retention-out","Retention preview");
       lazy("analytics.js","la-state","Local analytics",
@@ -1912,12 +1804,7 @@ $("backup-create").addEventListener("click", async () => {
   }
   window.showGroup=show;
   window.showGroupFor=(id)=>{const g=owner[id]; if(g) show(g);};
-  document.querySelectorAll(".rail button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.group);window.scrollTo({top:0,behavior:reducedMotion.matches?"auto":"smooth"});fillSub(b.dataset.group);}));
-  function fillSub(group){const box=document.getElementById("rail-sub"); if(!box)return; box.replaceChildren();
-    (groups[group]||[]).forEach(id=>{const h=document.getElementById(id); if(!h)return;
-      const a=document.createElement("a"); a.href="#"+id; a.textContent=h.textContent.trim();
-      a.addEventListener("click",()=>{show(group);}); box.append(a);});}
-  fillSub("overview");
+  document.querySelectorAll(".rail button").forEach(b=>b.addEventListener("click",()=>{show(b.dataset.group);window.scrollTo({top:0,behavior:reducedMotion.matches?"auto":"smooth"});}));
   let start="overview"; try{start=localStorage.getItem("kevoroom-ui-group")||"overview";}catch(e){}
   const hashGroup=owner[location.hash.slice(1)];
   if(hashGroup && localStorage.getItem(tokenKey)) start=hashGroup;

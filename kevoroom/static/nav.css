@@ -1,0 +1,86 @@
+/* Side-nav varieties + Dark, lazy: loaded on first non-Bar pick or
+   Dark on, so Bar/light cold load pays nothing (shell budget).
+   No transition/animation (motion gate). Original house look. */
+:where(body[data-nav]:not([data-nav="bar"])) .rail{position:fixed;left:.75rem;top:9.75rem;z-index:25;flex-direction:column;align-items:stretch;width:13.5rem;max-height:max(12rem,calc(100vh - 28.5rem));max-height:max(12rem,calc(100dvh - 28.5rem));overflow:auto;border-radius:1.1rem;background:rgba(255,253,247,.94);backdrop-filter:blur(18px) saturate(140%);box-shadow:0 18px 44px rgba(11,61,46,.22)}
+@media(min-width:821px){
+  body:is([data-nav="push"],[data-nav="accordion"],[data-nav="reveal"]) :is(main,.topbar){margin-left:15rem}
+  body[data-nav="two-level"] :is(main,.topbar){margin-left:17.5rem}
+  body:is([data-nav="icon"],[data-nav="expanding"],[data-nav="floating"]) :is(main,.topbar){margin-left:5.75rem}
+  body[data-nav="reveal"] main{transform:scale(.985);transform-origin:left top}
+}
+body:is([data-nav="icon"],[data-nav="floating"]) .rail{width:4.25rem;border-radius:2rem;align-items:center}
+body:is([data-nav="icon"],[data-nav="floating"]) .rail-text{display:none}
+body:is([data-nav="icon"],[data-nav="floating"]) .rail button::before{content:attr(data-short);font-weight:900}
+body[data-nav="expanding"] .rail{width:4.25rem}
+body[data-nav="expanding"] .rail:is(:hover,:focus-within){width:13.5rem}
+body[data-nav="expanding"] .rail:not(:hover):not(:focus-within) .rail-text{display:none}
+body[data-nav="expanding"] .rail:not(:hover):not(:focus-within) button::before{content:attr(data-short);font-weight:900}
+body:is([data-nav="icon"],[data-nav="floating"],[data-nav="expanding"]) .rail-badge{position:absolute;top:-.2rem;right:-.2rem}
+body:is([data-nav="overlay"],[data-nav="push"],[data-nav="reveal"],[data-nav="accordion"],[data-nav="two-level"]) .rail button{justify-content:flex-start}
+body[data-nav="accordion"] .rail button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--gold)}
+body[data-nav="two-level"] .rail{width:16rem}
+body[data-nav="two-level"] .rail button::after{content:"›";margin-left:auto;color:var(--muted);font-weight:900}
+.rail-sub{flex-direction:column;gap:.25rem;margin-top:.5rem}
+.rail-sub a{min-height:3rem;display:flex;align-items:center;padding:.4rem .7rem;border-radius:.65rem;color:var(--ink)}
+body:is([data-nav="accordion"],[data-nav="two-level"]) .rail-sub{display:flex}
+body[data-nav="two-level"] .rail-sub{border-top:1px solid var(--line2);padding-top:.5rem}
+body[data-nav="floating"] #rail{background:rgba(11,61,46,.9);border-color:rgba(232,207,138,.5)}
+body[data-nav="floating"] .rail button{color:var(--cream)}
+body[data-nav="floating"] .rail button[aria-pressed="true"]{background:var(--gold);color:#241a02}
+#nav-toggle{position:fixed;left:.75rem;bottom:calc(15.5rem + env(safe-area-inset-bottom));z-index:45}
+body[data-nav="overlay"] #nav-toggle{display:inline-flex}
+body[data-nav="overlay"]:not(.nav-open) .rail{display:none}
+@media(max-width:820px){
+  body[data-nav]:not([data-nav="bar"]) #nav-toggle{display:inline-flex}
+  body[data-nav]:not([data-nav="bar"]):not(.nav-open) .rail{display:none}
+  body:is([data-nav="overlay"],[data-nav="push"],[data-nav="reveal"],[data-nav="accordion"]) .rail{width:min(13.5rem,72vw)}
+  body[data-nav="two-level"] .rail{width:min(16rem,84vw)}
+}
+body.dark{color-scheme:dark;--paper:#0a1f18;--ink:#eafff7;--muted:#b9dcd2;--line2:rgba(234,255,247,.18);--surface-2:rgba(234,255,247,.06);background:linear-gradient(180deg,#04110d,#020807 340px);color:var(--ink)}
+body.dark section:not(.hero){background:rgba(10,31,24,.94)}
+body.dark :is(h1,h2){color:#eafff7}
+body.dark .hero h1{color:#f7f1e3}
+body.dark #rail{background:rgba(6,24,19,.94)}
+body.dark .rail button{color:var(--muted)}
+body.dark .rail button[aria-pressed="true"]{background:var(--gold);color:#241a02}
+body.dark :is(input,select,textarea){background:#06231f;color:var(--ink)}
+body.dark .nav-picker select{background:rgba(247,241,227,.12);color:#f7f1e3}
+body.dark .nav-picker option{color:#eafff7}
+body.dark:not(.contrast) :is(button.secondary,.button-link.secondary-link,.view-chip){color:#a8ead3}
+body.dark:not(.contrast) :is(.eyebrow,#status,.live-state){color:#f1d681}
+body.dark:not(.contrast) a:not(.button-link){color:#a8ead3}
+body.dark:not(.contrast) :is(input,textarea)::placeholder{color:#9fc4b8}
+body.dark:not(.contrast) .field-error{color:#fda4af}
+body.dark:not(.contrast) .state-working{color:#a8ead3}
+body.dark:not(.contrast) .state-waiting{color:#f1d681}
+body.dark:not(.contrast) .state-blocked{color:#fda4af}
+body.dark:not(.contrast) .state-done{color:#bce8ca}
+body.dark:not(.contrast) .ack-state-acked{color:#bce8ca}
+body.dark:not(.contrast) .ack-state-pending{color:#f1d681}
+body.dark:not(.contrast) .ack-state-stale{color:#fda4af}
+body.dark:not(.contrast) .work-graph{background:#0a1f18}
+body.dark:not(.contrast) .graph-conv{fill:#0a1f18}
+body.dark:not(.contrast) #drawer{background:#0a1f18;color:var(--ink)}
+@media(prefers-color-scheme:dark){
+  body:not(.contrast):not(.dark)[data-nav]:not([data-nav="bar"]) #rail{background:rgba(6,32,26,.94)}
+}
+@media(prefers-reduced-transparency:reduce){
+  :where(body[data-nav]:not([data-nav="bar"])) .rail{background:var(--paper);backdrop-filter:none}
+  body[data-nav="floating"] #rail{background:#0b3d2e}
+  body.dark #rail{background:#061813}
+  body:not(.contrast):not(.dark)[data-nav]:not([data-nav="bar"]) #rail{background:#0a2420;backdrop-filter:none}
+}
+@media(forced-colors:active){
+  .rail button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}
+  .rail-badge{border:1px solid ButtonText}
+}
+/* Contrast wins over Dark, floating and system-dark, always. */
+body.contrast #rail,body.contrast.dark #rail{background:#000}
+body.contrast .rail button,body.contrast.dark .rail button{color:#fff}
+body.contrast .rail button[aria-pressed="true"],body.contrast.dark .rail button[aria-pressed="true"]{background:#ffff00;color:#000}
+body.contrast section,body.contrast.dark section{background:#000;color:#fff}
+body.contrast .rail-sub a{color:#ffff00}
+body.contrast.dark{--paper:#000;--ink:#fff;--muted:#fff;--line2:#fff;background:#000;color:#fff}
+body.contrast.dark :is(input,select,textarea){background:#000;color:#fff;border-color:#fff}
+body.contrast.dark .nav-picker select{background:#000;color:#ffff00}
+body.contrast.dark .nav-picker option{color:#ffff00}
