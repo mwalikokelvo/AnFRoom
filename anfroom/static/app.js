@@ -1984,6 +1984,6 @@ if (!localStorage.getItem(tokenKey)) {
         "Reload to retry.");
       document.body.append(s); })
     .catch(() => bFail("Could not check whether first-run " +
-      "setup is needed (room server unreachable?). " +
+      "setup is needed (health check failed). " +
       "Reload to retry."));
 }
