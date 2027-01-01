@@ -29,7 +29,8 @@ STATIC = ROOT / "anfroom" / "static"
 HELPERS = {"app.js", "partner-runs.js", "workflow-files.js",
            "listing-pack.js", "key-shield.js", "seven-layers.js",
            "stack-desk.js", "drift-gates.js", "decisions.js",
-           "control-room.js", "fleet-board.js", "folderlib.js"}
+           "control-room.js", "fleet-board.js", "ack-forms.js",
+           "folderlib.js"}
 
 
 class Page(HTMLParser):
@@ -114,8 +115,10 @@ def audit(root=ROOT):
     js = {p.name: p.read_text(encoding="utf-8")
           for p in sorted(static.glob("*.js"))}
     app = js.get("app.js", "")
-    ack = app[app.index("const ACK_FORMS"):app.index("];", app.index(
-        "const ACK_FORMS"))] if "const ACK_FORMS" in app else ""
+    ack_src = js.get("ack-forms.js", "")
+    ack = ack_src[ack_src.index("const ACK_FORMS"):ack_src.index(
+        "];", ack_src.index("const ACK_FORMS"))] \
+        if "const ACK_FORMS" in ack_src else ""
     counts["ack-forms"] = len(re.findall(r'\["ack-', ack))
     counts["listing-pack"] = len(re.findall(
         r'lpField\(box', js.get("listing-pack.js", ""))) - 1  # definition
@@ -182,7 +185,7 @@ def audit(root=ROOT):
                 "placeholder/aria-only is a violation")
     # Direct control creation outside the labelled helpers / DIRECT
     # files would escape the count above; pin the known sites.
-    for name, known in (("app.js", 1), ("partner-runs.js", 1),
+    for name, known in (("app.js", 0), ("ack-forms.js", 1), ("partner-runs.js", 1),
                         ("workflow-files.js", 3), ("listing-pack.js", 0),
                         ("key-shield.js", 1),
                         ("seven-layers.js", 2),
@@ -218,7 +221,7 @@ def audit(root=ROOT):
             ("listing-pack.js", "lab.htmlFor=id"),
             ("partner-runs.js", "lab.htmlFor = id"),
             ("workflow-files.js", "lab.htmlFor = id"),
-            ("app.js", "lab.htmlFor = id"),
+            ("ack-forms.js", "lab.htmlFor = id"),
             ("seven-layers.js", "wrap.htmlFor = id"),
             ("stack-desk.js", "wrap.htmlFor = id"),
             ("drift-gates.js", "opinionLabel.htmlFor = input.id"),
