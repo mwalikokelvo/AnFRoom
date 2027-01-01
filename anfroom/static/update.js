@@ -35,8 +35,8 @@ function activateLabel(name) {
   if (/\.apk$/i.test(name)) return "Android will ask you to confirm installing over the existing app.";
   if (/\.exe$/i.test(name)) return "Run the installer; your room data is kept.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in.";
-  if (/\.appimage$/i.test(name)) return "Make it executable and " + "run it; your room data is kept.";
-  return "Unzip beside the old folder (keep database/environment), " + "stop the old server, run python -m anfroom there, reload. " + "Rollback is the old folder.";
+  if (/\.appimage$/i.test(name)) return "Make it executable and run it.";
+  return "Unzip beside the old folder, stop the old server, run python -m anfroom there, reload. Rollback is the old folder.";
 }
 async function api(path, args) {
   const r = await fetch(path, {cache: "no-store", mode: "same-origin", method: args ? "POST" : "GET",
@@ -122,7 +122,7 @@ function showUpdate(info, force) {
   }
   list.forEach((a) => choices.append(btn(a.name + (a.size != null ? " · " + size(a.size) : ""), "secondary", () => { pick = a; describe(); now.focus(); })));
   if (info.rate_limited) {
-    const note = meta("Rate-limited; only the source update can download.");
+    const note = meta("Rate-limited; source update only.");
     const again = btn("Check again", "secondary", async () => {
       again.disabled = true;
       try {
@@ -166,7 +166,9 @@ function showUpdate(info, force) {
       bar.value = 100;
       status.textContent = (st.verified
         ? "Downloaded and SHA-256 verified. "
-        : "Downloaded, unverified (no published checksum). ") + activateLabel(st.name || "");
+        : (pick && (pick.sha256 || info.checksums_url)
+          ? "Downloaded, unverified (check unconfirmed). "
+          : "Downloaded, unverified (no checksum). ")) + activateLabel(st.name || "");
       if (st.sha256) fileP.textContent = "File: " + st.name + ". SHA-256 " + st.sha256 + (st.verified ? " (verified)."
         : " (unverified).");
       now.hidden = pauseB.hidden = cancelB.hidden = true;
@@ -187,7 +189,7 @@ function showUpdate(info, force) {
     after.hidden = false;
     const native = window.AnFRoomNative || window.KevoRoomNative;
     if (native && /\.apk$/i.test(st.name || "") && native.installUpdate)
-      after.append(btn("Install update", "", () => {
+      after.append(btn(st.verified ? "Install update" : "Install unverified update", "", () => {
         const msg = native.installUpdate(st.name);
         if (msg) status.textContent = msg;
       }));
@@ -214,7 +216,7 @@ function showUpdate(info, force) {
       if (!pick || st.name !== pick.name) {
         if (["downloading", "paused"].includes(st.status)) {
           status.hidden = false;
-          status.textContent = "Already " + st.status + " on the host: " + st.name;
+          status.textContent = "Already " + st.status + ": " + st.name;
         }
         return;
       }
