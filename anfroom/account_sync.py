@@ -20,7 +20,15 @@ import base64, hashlib, hmac, json, os, re, secrets, sqlite3, threading, time
 
 NAMESPACES = ("anf", "books", "spanish", "kevoroom")
 SESSION_TTL = 30 * 24 * 3600
+# Reset expiry (five-hole audit): a recovery-proof session exists only
+# to stage one reset, so it expires in an hour, not a month.
+RECOVERY_SESSION_TTL = 3600
 CHALLENGE_TTL = 300
+# Login limit (five-hole audit): per-account proof failures, counted
+# here so the limit holds however this store is hosted, not only
+# behind the room server's per-client bucket.
+LOGIN_FAIL_LIMIT = 10
+LOGIN_FAIL_WINDOW = 900
 TOMBSTONE_TTL = 90 * 24 * 3600
 MAX_RECORDS_PER_PUT = 500
 MAX_CIPHERTEXT_B64 = 2_900_000       # ~2 MiB plaintext per record
@@ -441,6 +449,7 @@ class AccountSync:
         self.rp_id = rp_id or os.environ.get("ANFROOM_RP_ID", "localhost")
         self.rp_origin = rp_origin or os.environ.get("ANFROOM_RP_ORIGIN")
         self._now = now or time.time
+        self._proof_fails = {}  # email -> [failure timestamps]
 
         with self.lock, self.db:
             self.db.executescript("""
@@ -508,7 +517,9 @@ class AccountSync:
             "INSERT INTO sessions(token_hash,email,device_id,expires,"
             "scope) VALUES(?,?,?,?,?)",
             (hashlib.sha256(token.encode()).hexdigest(),
-             email, device_id, now + SESSION_TTL, scope))
+             email, device_id,
+             now + (RECOVERY_SESSION_TTL if scope == "recovery"
+                    else SESSION_TTL), scope))
         return token, device_id
 
     def _auth(self, headers, write=False):
@@ -544,6 +555,32 @@ class AccountSync:
         stored = row[field] if row else None
         return _scrypt_ok(proof, stored or AccountSync._DUMMY_HASH) \
             and bool(stored)
+
+    def _proof_gate(self, email, proof, row, field, what):
+        """Per-account login limit: after LOGIN_FAIL_LIMIT failed
+        proofs in the window, further tries get 429 until it slides
+        past -- guessing is throttled even with no IP bucket in
+        front. Success clears the count. Returns None when the
+        proof is good, else the (status, body) to return."""
+        now = self._now()
+        if len(self._proof_fails) > 10000:  # bound memory under rotation
+            self._proof_fails = {
+                e: [t for t in ts if now - t < LOGIN_FAIL_WINDOW]
+                for e, ts in self._proof_fails.items()}
+            self._proof_fails = {e: ts for e, ts in
+                                 self._proof_fails.items() if ts}
+        fails = [t for t in self._proof_fails.get(email, [])
+                 if now - t < LOGIN_FAIL_WINDOW]
+        self._proof_fails[email] = fails
+        if len(fails) >= LOGIN_FAIL_LIMIT:
+            return 429, {"error": "too many failed tries; wait and retry"}
+        if self._proof_ok(proof, row, field):
+            self._proof_fails.pop(email, None)
+            return None
+        fails.append(now)
+        if len(fails) >= LOGIN_FAIL_LIMIT:
+            return 429, {"error": "too many failed tries; wait and retry"}
+        return 401, {"error": f"email or {what} not recognised"}
 
     def _account(self, email):
         return self.db.execute(
@@ -584,8 +621,9 @@ class AccountSync:
         email = _email(body.get("email"))
         proof = _proof(body.get("authProof"))
         row = self._account(email)
-        if not self._proof_ok(proof, row, "proof_hash"):
-            return 401, {"error": "email or password not recognised"}
+        denied = self._proof_gate(email, proof, row, "proof_hash", "password")
+        if denied:
+            return denied
         with self.db:
             token, device_id = self._new_session(
                 email, _device_name(body.get("deviceName")))
@@ -605,8 +643,9 @@ class AccountSync:
         email = _email(body.get("email"))
         proof = _proof(body.get("authProof"))
         row = self._account(email)
-        if not self._proof_ok(proof, row, "proof_hash"):
-            return 401, {"error": "email or password not recognised"}
+        denied = self._proof_gate(email, proof, row, "proof_hash", "password")
+        if denied:
+            return denied
         return 200, {"verified": True}
 
     def _reset_prepare(self, body):
@@ -617,8 +656,10 @@ class AccountSync:
         email = _email(body.get("email"))
         recovery = _proof(body.get("recoveryProof"), "recoveryProof")
         row = self._account(email)
-        if not self._proof_ok(recovery, row, "recovery_hash"):
-            return 401, {"error": "email or recovery key not recognised"}
+        denied = self._proof_gate(email, recovery, row,
+                                  "recovery_hash", "recovery key")
+        if denied:
+            return denied
         return 200, {"salt": row["salt"],
                      "wrappedKey": json.loads(row["wrapped_key"]),
                      "records": {ns: self._records(email, ns)
@@ -779,8 +820,10 @@ class AccountSync:
             raise ValueError("newSalt must be 16 bytes")
         wrapped = _validate_wrapped(body.get("wrappedKey"))
         row = self._account(email)
-        if not self._proof_ok(recovery, row, "recovery_hash"):
-            return 401, {"error": "email or recovery key not recognised"}
+        denied = self._proof_gate(email, recovery, row,
+                                  "recovery_hash", "recovery key")
+        if denied:
+            return denied
         return self._commit_reset(
             email, _canon(body["newSalt"], 64), new_proof, wrapped,
             _scrypt_hash(new_recovery),
@@ -802,8 +845,10 @@ class AccountSync:
         email = _email(body.get("email"))
         recovery = _proof(body.get("recoveryProof"), "recoveryProof")
         row = self._account(email)
-        if not self._proof_ok(recovery, row, "recovery_hash"):
-            return 401, {"error": "email or recovery key not recognised"}
+        denied = self._proof_gate(email, recovery, row,
+                                  "recovery_hash", "recovery key")
+        if denied:
+            return denied
         with self.db:
             token, device_id = self._new_session(
                 email, _device_name(body.get("deviceName")),
@@ -825,8 +870,10 @@ class AccountSync:
             raise ValueError("salt must be 16 bytes")
         wrapped = _validate_wrapped(body.get("wrappedKey"))
         row = self._account(email)
-        if not self._proof_ok(recovery, row, "recovery_hash"):
-            return 401, {"error": "email or recovery key not recognised"}
+        denied = self._proof_gate(email, recovery, row,
+                                  "recovery_hash", "recovery key")
+        if denied:
+            return denied
         return self._commit_reset(
             email, _canon(body["salt"], 64), new_proof, wrapped,
             _scrypt_hash(recovery), _device_name(body.get("deviceName")),
@@ -852,8 +899,10 @@ class AccountSync:
         if recovery is not None:
             recovery = _proof(recovery, "recoveryProof")
         row = self._account(email)
-        if not self._proof_ok(old_proof, row, "proof_hash"):
-            return 401, {"error": "email or recovery key not recognised"}
+        denied = self._proof_gate(email, old_proof, row,
+                                  "proof_hash", "recovery key")
+        if denied:
+            return denied
         return self._commit_reset(
             email, _canon(body["salt"], 64), new_proof, wrapped,
             _scrypt_hash(recovery) if recovery else None,
