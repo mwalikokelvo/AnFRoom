@@ -1,7 +1,7 @@
 import time, unittest
-from kevoroom.core import Room
-from kevoroom.server import STATIC, dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.core import Room
+from anfroom.server import STATIC, dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 class AutomationTest(unittest.TestCase):
     def setUp(self):
@@ -22,9 +22,9 @@ class AutomationTest(unittest.TestCase):
     def merged_pr(self, number=7, title="thing"):
         return self.room.github_event(self.codex, "ops", "pull_request", {
             "action": "closed",
-            "repository": {"full_name": "mwalikokelvo/KevoRoom"},
+            "repository": {"full_name": "mwalikokelvo/AnFRoom"},
             "pull_request": {"number": number, "title": title, "merged": True,
-                             "html_url": f"https://github.com/mwalikokelvo/KevoRoom/pull/{number}"}},
+                             "html_url": f"https://github.com/mwalikokelvo/AnFRoom/pull/{number}"}},
             f"delivery-{number}")
 
     def test_forbidden_actions_and_owner_only(self):
@@ -189,12 +189,12 @@ class AutomationBlockerRegressionTest(unittest.TestCase):
     def test_action_repo_preserved_on_queued_task(self):
         self.merged_pr()
         made = self.room.automation_create(self.owner, self.recipe(
-            action_config={"title": "Verify {task}", "repo": "mwalikokelvo/KevoRoom"}))
-        self.assertEqual(made["action_config"]["repo"], "mwalikokelvo/KevoRoom")
+            action_config={"title": "Verify {task}", "repo": "mwalikokelvo/AnFRoom"}))
+        self.assertEqual(made["action_config"]["repo"], "mwalikokelvo/AnFRoom")
         self.room.automation_tick(self.owner)
         queued = [t for t in self.room.list_tasks(self.owner, "ops")
                   if t["title"].startswith("Verify PR")]
-        self.assertEqual(queued[0]["repo"], "mwalikokelvo/KevoRoom")
+        self.assertEqual(queued[0]["repo"], "mwalikokelvo/AnFRoom")
 
 class AutomationRound2RegressionTest(unittest.TestCase):
     setUp = AutomationTest.setUp
@@ -205,9 +205,9 @@ class AutomationRound2RegressionTest(unittest.TestCase):
         self.merged_pr(7)
         # Same PR, new delivery id (GitHub redelivery / poll + webhook).
         self.room.github_event(self.codex, "ops", "pull_request", {
-            "action": "closed", "repository": {"full_name": "mwalikokelvo/KevoRoom"},
+            "action": "closed", "repository": {"full_name": "mwalikokelvo/AnFRoom"},
             "pull_request": {"number": 7, "title": "thing", "merged": True,
-                             "html_url": "https://github.com/mwalikokelvo/KevoRoom/pull/7"}},
+                             "html_url": "https://github.com/mwalikokelvo/AnFRoom/pull/7"}},
             "delivery-7-again")
         self.room.automation_create(self.owner, self.recipe())
         out = self.room.automation_tick(self.owner)
@@ -222,9 +222,9 @@ class AutomationRound2RegressionTest(unittest.TestCase):
 
     def test_merged_must_be_strict_bool(self):
         self.room.github_event(self.codex, "ops", "pull_request", {
-            "action": "closed", "repository": {"full_name": "mwalikokelvo/KevoRoom"},
+            "action": "closed", "repository": {"full_name": "mwalikokelvo/AnFRoom"},
             "pull_request": {"number": 9, "title": "x", "merged": "false",
-                             "html_url": "https://github.com/mwalikokelvo/KevoRoom/pull/9"}},
+                             "html_url": "https://github.com/mwalikokelvo/AnFRoom/pull/9"}},
             "delivery-9")
         self.room.automation_create(self.owner, self.recipe())
         out = self.room.automation_tick(self.owner)

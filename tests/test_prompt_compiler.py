@@ -1,7 +1,7 @@
 import unittest
-from kevoroom.prompting import compile_prompt, detect_complexity, MEMORY_NOTE
-from kevoroom.server import TOOLS, dispatch
-from kevoroom.core import Room
+from anfroom.prompting import compile_prompt, detect_complexity, MEMORY_NOTE
+from anfroom.server import TOOLS, dispatch
+from anfroom.core import Room
 
 FULL = dict(outcome="A booking page that takes a date and party size",
             check="Booking a free slot succeeds; a full slot is refused",

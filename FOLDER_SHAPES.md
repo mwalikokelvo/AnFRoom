@@ -14,7 +14,7 @@ before restructuring; the shape decides what "organized" means.
 Classify any tree, read-only:
 
 ```
-python -m kevoroom.folder_shapes <path> [--html report.html] [--json]
+python -m anfroom.folder_shapes <path> [--html report.html] [--json]
 ```
 
 It scores all five shapes from on-disk signals and names gaps: no
@@ -48,4 +48,4 @@ Shape: context_map
 - <node name>
 ```
 
-`kevoroom.folder_shapes.node_card(...)` generates the same card.
+`anfroom.folder_shapes.node_card(...)` generates the same card.

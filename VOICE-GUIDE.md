@@ -11,11 +11,11 @@ no source link shown. Local/open/free therefore UNVERIFIED — do not
 install or copy it. Same mechanisms were already queued Dec 11
 (dictation, pointing guide, voice app-control with confirmation).
 
-Allocation: shared deterministic core here (`kevoroom/voiceguide.py`,
+Allocation: shared deterministic core here (`anfroom/voiceguide.py`,
 intent parsing + destructive confirmation + guide labels, no OS
 access). AnF = execution slice later (ears already local sherpa-onnx;
 SendInput/overlay/screenshot-local-only). AnFSpanish = speak-to-type
-answers slice. AnFBooks = voice notes/search slice. KevoRoom =
+answers slice. AnFBooks = voice notes/search slice. AnFRoom =
 catalogue only.
 
 Dictation execution stays QUEUED per user decision Dec 13

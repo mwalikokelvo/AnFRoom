@@ -1,7 +1,7 @@
 import copy, unittest
-from kevoroom.core import Room
-from kevoroom.marketplace import generate_signing_key, sign_manifest
-from kevoroom.server import dispatch
+from anfroom.core import Room
+from anfroom.marketplace import generate_signing_key, sign_manifest
+from anfroom.server import dispatch
 
 def manifest(key, slug="spanish-drill", kind="skill", version="1.0.0",
              scopes=("read", "post"), payload=None, **extra):

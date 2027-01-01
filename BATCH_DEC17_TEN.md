@@ -85,7 +85,7 @@ in `honest_choice.py`.
 18. Briefing delta cards in AnF — real data sources, no invented numbers.
 
 Per-app code was not written in this PR: the shared core fits all ten
-themes, so one KevoRoom PR plus the queued slices above is the
+themes, so one AnFRoom PR plus the queued slices above is the
 Ponytail shape. Each slice carries its own gate in the registry entry.
 
 ## Rejected (32 in the inspections; the load-bearing ones)

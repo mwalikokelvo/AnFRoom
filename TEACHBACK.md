@@ -13,8 +13,8 @@ asking, clear explanation finishes with gaps listed, homework request
 refused and redirected, Spanish mode requires Spanish.
 
 Research: video above; existing study surfaces audited — no teach-back
-in AnF/AnFBooks/AnFSpanish/KevoRoom before this. Deterministic local
-engine (`kevoroom/teachback.py`), no model, no upload: paste notes /
+in AnF/AnFBooks/AnFSpanish/AnFRoom before this. Deterministic local
+engine (`anfroom/teachback.py`), no model, no upload: paste notes /
 slides / chapter text, key concepts extracted, explanation scored by
 unaided coverage. Confidence = share of key ideas produced, labelled
 as such — not a grade, not proof of correctness (a local model can
@@ -25,7 +25,7 @@ Examples: photosynthesis fixture in tests; Spanish prompt
 "Enséñame este material en español…".
 
 Allocation (shared core once, each app its slice):
-- KevoRoom: built here — engine + `teachback_start`/`teachback_check`
+- AnFRoom: built here — engine + `teachback_start`/`teachback_check`
   API + Teach-back UI section (More group), screenshot proof.
 - AnF: QUEUED study-companion slice — upload notes/slides/readings
   local, teach-back session; post-0.1.67, never blocks the gate.

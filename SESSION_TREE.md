@@ -1,6 +1,6 @@
 # Session tree receipt
 
-`kevoroom/session_tree.py` — one original slice adopting agent-toolkit
+`anfroom/session_tree.py` — one original slice adopting agent-toolkit
 patterns studied Dec 23, 2026: a unified provider call shape with a
 deterministic faux provider for tests, agent-loop events, session-tree
 branching/compaction, and a steer-vs-follow-up input queue. Patterns
@@ -29,7 +29,7 @@ only; no third-party code copied.
 ## Use
 
 ```python
-from kevoroom.session_tree import (FauxProvider, InputQueue,
+from anfroom.session_tree import (FauxProvider, InputQueue,
                                    SessionTree, run_session)
 
 tree = SessionTree()

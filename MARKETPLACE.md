@@ -22,7 +22,7 @@ Signed, versioned units of five kinds: `skill`, `bot_role`,
   `signature` (vetted `cryptography` library, same optional dependency as
   E2EE: `pip install -r requirements-e2ee.txt`). The private signing key
   never reaches the server; helpers `generate_signing_key()` /
-  `sign_manifest()` in `kevoroom/marketplace.py` run publisher-side.
+  `sign_manifest()` in `anfroom/marketplace.py` run publisher-side.
 - Versions are immutable: same slug+version with different content is
   rejected; bump the version. A slug keeps one kind forever.
 - Sandbox scopes are limited to `read/post/claim/verify/create_task`.

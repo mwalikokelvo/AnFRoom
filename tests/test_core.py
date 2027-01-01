@@ -1,14 +1,14 @@
 import unittest
-from kevoroom import Room
-from kevoroom.server import dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom import Room
+from anfroom.server import dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 class CoreTest(unittest.TestCase):
     def setUp(self):
         self.r = Room(":memory:")
         k = self.r.register_agent("owner", "owner"); self.owner = self.r.auth(k["token"]); self.owner_token = k["token"]
         c = self.r.register_agent("codex", "builder", ["read", "post", "claim"]); self.codex = self.r.auth(c["token"]); self.codex_id = c["agent_id"]
-        v = self.r.register_agent("kevo", "reviewer", ["read", "post", "claim", "verify"]); self.kevo = self.r.auth(v["token"])
+        v = self.r.register_agent("anf", "reviewer", ["read", "post", "claim", "verify"]); self.anf = self.r.auth(v["token"])
         self.room = self.r.create_room(self.owner, "ops")
         self.r.add_member(self.owner, "ops", self.codex_id)
         self.r.add_member(self.owner, "ops", v["agent_id"])
@@ -17,19 +17,19 @@ class CoreTest(unittest.TestCase):
         t = self.r.create_task(self.owner, "ops", "Build thing", repo="AnF", gate=GATE)
         self.r.claim_task(self.codex, t["task_id"])
         with self.assertRaises(PermissionError):  # duplicate claim prevented
-            self.r.claim_task(self.kevo, t["task_id"])
+            self.r.claim_task(self.anf, t["task_id"])
         with self.assertRaises(ValueError):  # evidence required
             self.r.complete_task(self.codex, t["task_id"])
         self.r.complete_task(self.codex, t["task_id"], evidence="PR #1 green")
         with self.assertRaises(PermissionError):  # verifier != builder
             self.r.verify_task(self.codex, t["task_id"])
-        self.assertEqual(self.r.verify_task(self.kevo, t["task_id"])["status"], "Done")
+        self.assertEqual(self.r.verify_task(self.anf, t["task_id"])["status"], "Done")
 
     def test_expired_lease_reclaim(self):
         t = self.r.create_task(self.owner, "ops", "Stale", gate=GATE)
         self.r.claim_task(self.codex, t["task_id"])
         self.r.db.execute("UPDATE tasks SET lease_expires=0 WHERE id=?", (t["task_id"],)); self.r.db.commit()
-        self.assertTrue(self.r.claim_task(self.kevo, t["task_id"])["ok"])
+        self.assertTrue(self.r.claim_task(self.anf, t["task_id"])["ok"])
 
     def test_decision_immutable_and_approver(self):
         d = self.r.request_decision(self.codex, "ops", "Release?", "Yes")
@@ -48,7 +48,7 @@ class CoreTest(unittest.TestCase):
         self.assertTrue(self.r.heartbeat(self.codex)["ok"])  # heartbeat still allowed
         self.r.set_pause(self.owner, "global", None, True)
         with self.assertRaises(PermissionError):
-            self.r.post_message(self.kevo, "ops", "hi")
+            self.r.post_message(self.anf, "ops", "hi")
         self.r.set_pause(self.owner, "global", None, False)
         self.r.revoke_agent(self.owner, self.codex_id)
         with self.assertRaises(PermissionError):
@@ -56,7 +56,7 @@ class CoreTest(unittest.TestCase):
 
     def test_secret_blocked_and_e2ee_envelope(self):
         with self.assertRaises(ValueError):
-            self.r.post_message(self.kevo, "ops", "token ghp_1234567890abcdefghij")
+            self.r.post_message(self.anf, "ops", "token ghp_1234567890abcdefghij")
         self.r.create_room(self.owner, "private-owner", e2ee=True)
         with self.assertRaises(ValueError):
             self.r.post_message(self.owner, "private-owner", "plain")
@@ -125,7 +125,7 @@ class CoreTest(unittest.TestCase):
             self.r.create_task(self.owner, "ops", "Fake", status="Done")
         self.r.claim_task(self.codex, t["task_id"])
         with self.assertRaises(ValueError):  # not in review yet
-            self.r.verify_task(self.kevo, t["task_id"])
+            self.r.verify_task(self.anf, t["task_id"])
         # self-approver impossible: approver forced to owner
         d = self.r.request_decision(self.codex, "ops", "Merge?", approver_id=self.codex_id)
         self.assertEqual(d["approver_id"], self.owner["id"])
@@ -136,7 +136,7 @@ class CoreTest(unittest.TestCase):
         self.assertTrue(self.r.decide(self.owner, d["decision_id"], "approved")["ok"])
         self.r.set_pause(self.owner, "global", None, False)
         self.r.complete_task(self.codex, t["task_id"], evidence="PR green")
-        self.r.verify_task(self.kevo, t["task_id"])
+        self.r.verify_task(self.anf, t["task_id"])
         with self.assertRaises(PermissionError):  # terminal task cannot be reclaimed
             self.r.claim_task(self.codex, t["task_id"])
         # validators allowlist
@@ -148,7 +148,7 @@ class CoreTest(unittest.TestCase):
         with self.assertRaises(ValueError):  # Done cannot be resurrected
             self.r.release_claim(self.codex, t["task_id"])
         with self.assertRaises(ValueError):  # envelope rejected outside E2EE
-            self.r.post_message(self.kevo, "ops", "hi", envelope={"x": "ghp_1234567890abcdefghij"})
+            self.r.post_message(self.anf, "ops", "hi", envelope={"x": "ghp_1234567890abcdefghij"})
         with self.assertRaises(ValueError):  # secret in decision options blocked
             self.r.request_decision(self.codex, "ops", "Q?", options=["ghp_1234567890abcdefghij"])
         # inbox does not leak private-room mentions to non-members

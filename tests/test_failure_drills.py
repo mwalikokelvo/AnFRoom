@@ -12,12 +12,12 @@ import sqlite3, time, unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from kevoroom import alwayson as ao
-from kevoroom import automation
-from kevoroom.core import Room
-from kevoroom.hardening import RateLimiter, RateLimitError
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import _scheduler_cycle, health
+from anfroom import alwayson as ao
+from anfroom import automation
+from anfroom.core import Room
+from anfroom.hardening import RateLimiter, RateLimitError
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import _scheduler_cycle, health
 
 
 def ts(y, mo, d, h=0):
@@ -287,8 +287,8 @@ class TaskAndRunnerDrills(DrillBase):
             "laptop-runner", "runner", ["claim"])["token"])
         self.room.add_member(self.owner, "ops", runner["id"])
         self.room.runner_register(self.owner, runner["id"], "laptop",
-                                  "local", ["KevoRoom"], ["git_status"])
-        t = self.room.create_task(self.owner, "ops", "Job", repo="KevoRoom",
+                                  "local", ["AnFRoom"], ["git_status"])
+        t = self.room.create_task(self.owner, "ops", "Job", repo="AnFRoom",
                                   gate=GATE)
         self.room.runner_claim(runner, t["task_id"])
         run = self.room.runner_start_run(runner, t["task_id"], "git_status")

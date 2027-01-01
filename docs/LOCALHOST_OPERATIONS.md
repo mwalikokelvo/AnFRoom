@@ -15,7 +15,7 @@ soak live in `HARDENING.md`; this is the order of operations.
       the new code against it.
 - [ ] Environment set from `.env.example` names in the OS/secret store,
       never a committed file. Unset optional features stay off.
-- [ ] Start: `python3 -m kevoroom` — loopback `127.0.0.1:8765` by
+- [ ] Start: `python3 -m anfroom` — loopback `127.0.0.1:8765` by
       default; non-loopback binds are refused in code.
 - [ ] First run only: bootstrap the owner **before** exposing any
       tunnel (first caller becomes owner — PROJECT_MAP G1).
@@ -28,8 +28,8 @@ soak live in `HARDENING.md`; this is the order of operations.
 ## Backup
 
 ```sh
-python3 -m kevoroom.hardening backup kevoroom.db backups/kevoroom-YYYYMMDD.db
-python3 -m kevoroom.hardening verify backups/kevoroom-YYYYMMDD.db
+python3 -m anfroom.hardening backup anfroom.db backups/anfroom-YYYYMMDD.db
+python3 -m anfroom.hardening verify backups/anfroom-YYYYMMDD.db
 ```
 
 - [ ] Weekly backup; destination must be new (overwrite is refused).
@@ -37,14 +37,14 @@ python3 -m kevoroom.hardening verify backups/kevoroom-YYYYMMDD.db
       supported), never committed — they contain token hashes and
       room content. E2EE bodies stay ciphertext.
 - [ ] Anything leaving the machine goes through the passphrase
-      encrypted container first (`kevoroom/encrypted_backup.py`).
+      encrypted container first (`anfroom/encrypted_backup.py`).
       Off-machine location is the user's choice, still UNVERIFIED.
 - [ ] Monthly: restore to a temp path and verify counts.
 
 ## Restore
 
 ```sh
-python3 -m kevoroom.hardening restore backups/kevoroom-YYYYMMDD.db restored.db
+python3 -m anfroom.hardening restore backups/anfroom-YYYYMMDD.db restored.db
 ```
 
 - [ ] Restore writes a new path only; it never overwrites a live DB.

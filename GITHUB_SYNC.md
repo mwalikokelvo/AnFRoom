@@ -27,7 +27,7 @@ In review with merge evidence, still awaiting independent verification
 ## Write-back proposals only
 
 `propose_writeback {room, repo, title, patch, kind}` records a proposal with
-a suggested `kevo/coordination-*` branch. Owner (User, the decider) approves/rejects via
+a suggested `anf/coordination-*` branch. Owner (User, the decider) approves/rejects via
 `decide_writeback`, including own proposals; a reviewer then applies it as branch + PR outside the
 room, green + independent review + one merge at a time. Queue-hygiene
 cleanups travel this path too.

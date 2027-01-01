@@ -1,7 +1,7 @@
 import unittest
-from kevoroom import Room
-from kevoroom.server import dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom import Room
+from anfroom.server import dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 class PublicRoomsTest(unittest.TestCase):
     def setUp(self):
@@ -11,7 +11,7 @@ class PublicRoomsTest(unittest.TestCase):
         def agent(name, role="agent", kind=None):
             a = self.r.register_agent(name, role, kind=kind)
             return self.r.auth(a["token"]), a["agent_id"], a["token"]
-        self.kevo, self.kevo_id, _ = agent("kevo", "reviewer")          # AI
+        self.anf, self.anf_id, _ = agent("anf", "reviewer")          # AI
         self.guest, self.guest_id, self.guest_token = agent("guest", "member", "human")
         self.guest2, self.guest2_id, _ = agent("guest2", "member", "human")
         self.mod, self.mod_id, _ = agent("mod", "member", "human")
@@ -29,19 +29,19 @@ class PublicRoomsTest(unittest.TestCase):
 
     def test_owner_only_public_creation_and_configure(self):
         with self.assertRaises(PermissionError):
-            self.r.create_room(self.kevo, "rogue", visibility="public-join")
+            self.r.create_room(self.anf, "rogue", visibility="public-join")
         with self.assertRaises(PermissionError):
-            self.r.public_configure(self.kevo, "community", rules="mine")
+            self.r.public_configure(self.anf, "community", rules="mine")
         with self.assertRaises(PermissionError):
-            self.r.public_set_paused(self.kevo, True)
+            self.r.public_set_paused(self.anf, True)
         info = self.r.public_info(self.guest, "showcase")
         self.assertIn("never grant", info["authority"])
         self.assertEqual({r["name"] for r in self.r.public_list(self.guest)},
                          {"showcase", "community"})
 
     def test_public_read_showcase_ai_labelled(self):
-        self.r.add_member(self.owner, "showcase", self.kevo_id)
-        posted = self.r.post_message(self.kevo, "showcase", "AnF update")
+        self.r.add_member(self.owner, "showcase", self.anf_id)
+        posted = self.r.post_message(self.anf, "showcase", "AnF update")
         # AI partner is a plain member: pre-moderated until trusted.
         self.assertEqual(posted["moderation_status"], "pending")
         self.assertTrue(posted["ai_generated"])
@@ -240,7 +240,7 @@ class PublicRoomsTest(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.r.public_set_visibility(self.owner, "ops", "public-read")
         with self.assertRaises(PermissionError):  # non-owner cannot flip visibility
-            self.r.public_set_visibility(self.kevo, "notes", "private")
+            self.r.public_set_visibility(self.anf, "notes", "private")
 
     def test_dispatch_surface(self):
         out = dispatch(self.r, self.guest_token, "public_list", {})

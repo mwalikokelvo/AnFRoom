@@ -7,7 +7,7 @@ segments in the source video ignored. Original implementation.
 
 ## Lessons adopted
 
-- **Gallery**: Everyone / Your-org tabs → KevoRoom keeps only the
+- **Gallery**: Everyone / Your-org tabs → AnFRoom keeps only the
   private team tab. No public collection or public links.
 - **Discovery ranking**: featured first, then aggregate signals
   (remixes, hearts, views), labels filter similar items. Analytics
@@ -72,11 +72,11 @@ core enforces rules given those. Author binding happens there.
 
 ## Built
 
-`kevoroom/explore.py` + `tests/test_explore.py` (20 tests).
+`anfroom/explore.py` + `tests/test_explore.py` (20 tests).
 
 ## Gated remainder
 
-- Wire gallery into KevoRoom UI/API + AnF mini-app launcher;
+- Wire gallery into AnFRoom UI/API + AnF mini-app launcher;
   desktop+mobile screenshot proof before Done.
 - Remix prompt hand-off to builder lane (gated task creation).
 - Persist gallery/audit in room DB; link-token expiry/rotation.

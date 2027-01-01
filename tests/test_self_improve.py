@@ -1,8 +1,8 @@
 import sqlite3
 import unittest
 
-from kevoroom import Room
-from kevoroom.server import TOOLS, dispatch
+from anfroom import Room
+from anfroom.server import TOOLS, dispatch
 
 
 class SelfImproveTest(unittest.TestCase):

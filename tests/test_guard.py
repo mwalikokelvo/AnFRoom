@@ -83,7 +83,7 @@ class GuardTest(unittest.TestCase):
                     'sha256 = "abc"\n')))
         wild = "0.0.0" + ".0"
         self.assertIn("G04", self.ids(self.scan(
-            "kevoroom/a.py", f'host = "{wild}"\n')))
+            "anfroom/a.py", f'host = "{wild}"\n')))
         self.assertNotIn("G04", self.ids(self.scan(
             "tests/test_a.py", f'host = "{wild}"\n')))
         release = "gh " + "release create v1"
@@ -91,11 +91,11 @@ class GuardTest(unittest.TestCase):
         g = guard.Guard(self.rules, root=self.root)
         self.assertIn("G06", self.ids(g.scan([], branch="main")))
         g = guard.Guard(self.rules, root=self.root)
-        self.assertNotIn("G06", self.ids(g.scan([], branch="kevo/x")))
+        self.assertNotIn("G06", self.ids(g.scan([], branch="anf/x")))
 
     def test_warn_and_shadow_never_block(self):
         findings = self.scan(
-            "kevoroom/a.py",
+            "anfroom/a.py",
             "import subprocess\nsubprocess.run('x', shell=True)\n"
             "# " + "TO" + "DO later\n" + "x = " + "1" * 130 + "\n")
         modes = {f["rule"]: f["mode"] for f in findings}
@@ -146,7 +146,7 @@ class GuardTest(unittest.TestCase):
 
     def test_missing_test_and_context_and_metrics(self):
         g = guard.Guard(self.rules, root=self.root)
-        findings = g.scan([], changed=["kevoroom/newmod.py"])
+        findings = g.scan([], changed=["anfroom/newmod.py"])
         self.assertIn("G19", self.ids(findings))
         (self.root / "guard/CONTEXT.md").unlink()
         g = guard.Guard(self.rules, root=self.root)

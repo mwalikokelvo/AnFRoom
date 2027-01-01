@@ -1,6 +1,6 @@
 # Offline relay — store & forward
 
-Original Kevo Room slice. Behaviour patterns studied from Meshtastic
+Original AnFRoom slice. Behaviour patterns studied from Meshtastic
 (GPL, learn-only: no code, text, or assets copied) and rebuilt for a
 partner room: hold instead of fail, bound the wait, show last-heard
 honestly, guide key backup.

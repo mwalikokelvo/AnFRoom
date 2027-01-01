@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from kevoroom.bridge_desk import (
+from anfroom.bridge_desk import (
     BridgeDeskError, CHECKLIST_ITEMS, contract_preview, export_checklist,
     gated_write_checklist, parse_schema)
 

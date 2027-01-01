@@ -1,14 +1,14 @@
 """Local-AI safety guards (Dec 13 video lessons).
 
-KevoRoom has no model download/loading and no RAM-tier messaging today;
+AnFRoom has no model download/loading and no RAM-tier messaging today;
 these tests keep it that way unless a future change does it safely:
 loopback-only bind, and no pickle-style model loading ever.
 """
 import inspect, tempfile, unittest
 from pathlib import Path
-from kevoroom.server import check_bind_host, serve
+from anfroom.server import check_bind_host, serve
 
-PKG = Path(__file__).resolve().parent.parent / "kevoroom"
+PKG = Path(__file__).resolve().parent.parent / "anfroom"
 
 # Pickle-family / code-executing model formats and loaders. A future
 # local model must be .gguf/.safetensors with SHA-256 verification.

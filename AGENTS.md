@@ -1,15 +1,15 @@
-# AGENTS.md — Kevo Room
+# AGENTS.md — AnFRoom
 
 Private partner-coordination room. User decides · Dot owns queue ·
-Codex builds · Kevo reviews/merges (green, independent review, one at
+Codex builds · AnF reviews/merges (green, independent review, one at
 a time) · Grok bots keep lanes · Claude advises/builds when invited.
-Main locked: branch + PR. Ponytail: smallest change that fully
-solves it. Ad-free, no premium upsell, never commit secrets, no
+Main locked: branch + PR. Ponytail: full scope, no excess code or writing where
+less does the same job; it never limits scope or contribution. Ad-free, no premium upsell, never commit secrets, no
 spending, private/sideloaded only unless the user decides otherwise.
 
 ## Prompt Pyramid forever gate (User, Dec 13, 2026)
 Everything passes through this before building — every task, study,
-build and PR. See PROMPTING.md; enforced by `kevoroom/prompting.py`.
+build and PR. See PROMPTING.md; enforced by `anfroom/prompting.py`.
 
 1. Outcome: the finished thing, not steps.
 2. Check: a pass/fail check you can run.
@@ -25,15 +25,20 @@ Registry `queued`/`built` need the gate; `learned` is intake.
 Every PR fills the Prompt Pyramid checklist in the PR template.
 
 ## Working rules
-- Naming: never write the user's personal name in code, docs, seed
-  data, tests, commit messages or PR text. Use `user`/`User` for the
-  person (possessive: the user's), `owner` for the owner role/fixture,
-  and `Always&Forever` for the brand/full-name form. Identifiers too:
-  the waiting-on-the-user status/action/API keys were renamed to the
-  `user` form on Dec 17, 2026 with shape-based DB migration and input
-  aliases (nothing breaks; the old strings are never written again).
-  Signing/package names and the owner username in repo URLs/API paths
-  and `Kevo` stay as-is.
+- Naming (user, Dec 31, 2026): no owner/assistant name variants or
+  allusions, and no former room-app name, in code, docs, seed data,
+  tests, filenames, commit messages or PR text — this rule states
+  the ban generically and never spells a variant. Use `user`/`User`
+  for the person, `owner` for the owner role/fixture, `AnF` for the
+  assistant/signature, `AnFRoom` for this app, `Always&Forever` for
+  the brand. Named functional exceptions only, each dual-read or
+  identity-preserving: account username in repo URLs/API paths and
+  CODEOWNERS; Android/macOS install identity and signing; crypto
+  domain strings, relay address, sync namespace, backup magic;
+  legacy environment/storage/data names read for migration; former
+  repo slug in the update allowlist until the rename settles.
+  Enforced by `tests/test_name_scrub.py` (zero hits outside the
+  named exceptions). Git history is not rewritten.
 - Tests: `python -m unittest discover -s tests -v`
   (CI installs `requirements-e2ee.txt` first; core is stdlib-only).
 - Evidence or UNVERIFIED on completion; never verify your own work.
@@ -55,8 +60,12 @@ Every PR fills the Prompt Pyramid checklist in the PR template.
   a CDN under the hood; user stays in app with progress,
   pause/resume, cancel, retry, SHA-256 verify, size warning,
   licence, and an honest OS activate label. Shared core:
-  `kevoroom/downloads.py`; audit in `DOWNLOAD_UX.md`. Manual/OS
+  `anfroom/downloads.py`; audit in `DOWNLOAD_UX.md`. Manual/OS
   steps are labelled manual in the UI, never dressed as in-app.
+- Update system (user, Dec 31, 2026): automatic check on start AND
+  on close, manual "Check for a newer release", popup Download now /
+  Remind me later / Skip version with reminder/skip persisted,
+  one-click in-app download with progress, install over existing.
 
 ## Correction -> check (User, Dec 29, 2026, permanent)
 Every correction becomes a lint rule, type, or test instead of another
@@ -73,4 +82,4 @@ command + result, desktop + mobile screenshots for UI), not only the
 diff. Cheap lint first, proof pack on the core journey only.
 Factory gate: a correction claimed fixed at submit/verdict must
 link its lint/type/test, and `passed` requires a proof pack
-(`kevoroom/factory.py`); refusing is the point, not a bug.
+(`anfroom/factory.py`); refusing is the point, not a bug.

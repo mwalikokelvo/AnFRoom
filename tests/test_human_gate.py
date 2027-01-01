@@ -1,11 +1,11 @@
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.human_gate import (answer, ask, list_asks, record_review,
+from anfroom.core import Room
+from anfroom.human_gate import (answer, ask, list_asks, record_review,
                                  resolve_escalation, review_status,
                                  withdraw)
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import dispatch
 
 A, B, C, D = "a" * 40, "b" * 40, "c" * 40, "d" * 40
 

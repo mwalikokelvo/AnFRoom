@@ -15,7 +15,7 @@ releases (0.3 to 0.8 in two days): attention, not trust; behaviour
 changes between versions. Design system in repo is explicitly NOT yet
 the shipped app look ("prototype is the design") — screens are plans.
 
-## Missed lessons, now built (kevoroom/deskguard.py, original)
+## Missed lessons, now built (anfroom/deskguard.py, original)
 - Approval bound to preview: window id + display geometry + per-step
   target fingerprint; focus re-checked before every key/typing step
   (issue #180: keys approved for one window reaching another).
@@ -103,7 +103,7 @@ project; MCP driving surface until consent/stop/failure gates proven
 (#182); private-LAN HTTP gateways (#226) without explicit risk design.
 
 ## Allocation
-KevoRoom: deskguard core + registry. AnF: focus/display/fingerprint
+AnFRoom: deskguard core + registry. AnF: focus/display/fingerprint
 observations, practice coach, capture lifecycle, tolerance settings.
 AnFSpanish: i18n phrase depth. All apps: design-rules test gate.
 UNVERIFIED: real window/focus behaviour on device (AnF side).

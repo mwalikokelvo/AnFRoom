@@ -1,12 +1,12 @@
 import json
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.seven_layers import (
+from anfroom.core import Room
+from anfroom.seven_layers import (
     cost_model, dataset_clean_local, enforce_injection_guard,
     finetune_dataset_build, injection_check, injection_guard_test,
     kv_cache_gb, seven_layers_plan, weights_gb)
-from kevoroom.server import STATIC_FILES, TOOLS, dispatch
+from anfroom.server import STATIC_FILES, TOOLS, dispatch
 
 OWNER = {"role": "owner"}
 AGENT = {"role": "agent"}

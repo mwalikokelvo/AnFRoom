@@ -2,9 +2,9 @@
 import time
 import unittest
 
-from kevoroom import Room
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import dispatch
+from anfroom import Room
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import dispatch
 
 
 class PresenceActivityTest(unittest.TestCase):
@@ -140,7 +140,7 @@ class PresenceActivityTest(unittest.TestCase):
         runner, _ = self.agent("runner fixture", "runner")
         self.r.add_member(self.owner, "ops", runner["id"])
         self.r.runner_register(self.owner, runner["id"], "Synthetic runner", "local",
-                               ["KevoRoom"], ["git_status"])
+                               ["AnFRoom"], ["git_status"])
         c = self.r.create_conversation(runner, "ops", "Synthetic runner thread",
                                        participant_ids=[self.participant["id"]])
         self.r.start_run(runner, c["id"])
