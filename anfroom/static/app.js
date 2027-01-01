@@ -721,7 +721,7 @@ function toggle(id, cls, key) {
 toggle("contrast", "contrast", "anfroom-contrast");
 toggle("text", "large", "anfroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
-if(!localStorage.getItem(tokenKey))fetch("/health").then(r=>r.json()).then(d=>{if(d.bootstrap_required){const t=document.createElement("script");t.src="/bootstrap.js";document.body.append(t);}}).catch(()=>{});
+if(!localStorage.getItem(tokenKey))fetch("/health").then(r=>r.json()).then(d=>d.bootstrap_required&&document.body.append(Object.assign(document.createElement("script"),{src:"/bootstrap.js"}))).catch(()=>{});
 if (localStorage.getItem(tokenKey)) load();
 
 function renderReplay(v) {
