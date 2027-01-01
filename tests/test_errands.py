@@ -260,7 +260,11 @@ class ErrandBotsPoison(unittest.TestCase):
                       "Made it right?",
                       "Mistakenly refunded you.",
                       "Accidentally refunded you.",
-                      "Refund issued accidentally."]:
+                      "Refund issued accidentally.",
+                      "Refund issued incorrectly.",
+                      "Mistaken refund issued.",
+                      "Refund issued wrongfully.",
+                      "Refund issued by oversight."]:
             r = self._sent()
             self.assertFalse(record_reply(self.s, r, reply), reply)
             self.assertNotEqual(r["status"], "done", reply)
