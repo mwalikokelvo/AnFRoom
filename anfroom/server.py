@@ -20,6 +20,7 @@ STATIC_FILES = {
     "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
     "/folderlib.js": ("folderlib.js", "text/javascript; charset=utf-8"),
     "/moderation.js": ("moderation.js", "text/javascript; charset=utf-8"),
+    "/bootstrap.js": ("bootstrap.js", "text/javascript; charset=utf-8"),
     "/control-room.js": ("control-room.js", "text/javascript; charset=utf-8"),
     "/retention.js": ("retention.js", "text/javascript; charset=utf-8"),
     "/twins.js": ("twins.js", "text/javascript; charset=utf-8"),

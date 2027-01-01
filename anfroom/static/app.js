@@ -721,9 +721,7 @@ function toggle(id, cls, key) {
 toggle("contrast", "contrast", "anfroom-contrast");
 toggle("text", "large", "anfroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
-async function showBootstrapIfRequired(){if(localStorage.getItem(tokenKey))return;try{const d=await(await fetch("/health")).json();if(d.bootstrap_required)$("bootstrap-box").hidden=false;}catch(e){}}
-$("bootstrap-create").onclick=async()=>{const name=$("bootstrap-name").value.trim(),code=$("bootstrap-code").value.trim();if(!name||!code)return fieldError($(name?"bootstrap-code":"bootstrap-name"),"Name and console code required.");try{const r=await fetch("/api/register_agent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({args:{name,bootstrap_code:code}})}),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);localStorage.setItem(tokenKey,d.token);$("bootstrap-box").hidden=true;document.dispatchEvent(new Event("anfroom-signed-in"));setStatus("Owner created.");await load();}catch(e){fieldError($("bootstrap-code"),e.message);}};
-showBootstrapIfRequired();
+if(!localStorage.getItem(tokenKey))fetch("/health").then(r=>r.json()).then(d=>{if(d.bootstrap_required){$("bb").hidden=false;const t=document.createElement("script");t.src="/bootstrap.js";document.body.append(t);}}).catch(()=>{});
 if (localStorage.getItem(tokenKey)) load();
 
 function renderReplay(v) {
