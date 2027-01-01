@@ -1916,34 +1916,37 @@ $("pill-talk").addEventListener("click", async () => {
 const updateSkipKey = "anfroom-update-skip";
 const updateSnoozeKey = "anfroom-update-snooze";
 let updateLazyDone = false;
-function showUpdateLazy(info) {
-  if (globalThis.showUpdate) { globalThis.showUpdate(info); return; }
+function showUpdateLazy(info, opts) {
+  if (globalThis.showUpdate)
+    return globalThis.showUpdate(info, opts?.manual);
   if (updateLazyDone) return; updateLazyDone = true;
   const s = document.createElement("script"); s.src = "/update.js";
-  s.onload = () => globalThis.showUpdate?.(info);
-  s.onerror = () => { updateLazyDone = false; };  // next check retries
+  s.onload = () => globalThis.showUpdate?.(info, opts?.manual);
+  s.onerror = () => { updateLazyDone = false;
+    opts?.say?.({...info, status: "load_failed"}); };
   document.body.append(s);
 }
 async function checkForUpdate(opts) {
   const say = (opts && opts.say) || (() => {});
   try {
     const token = localStorage.getItem(tokenKey);
-    if (!token || !lastDashboard) { say(null); return; }
+    if (!token || !lastDashboard) {
+      say(opts?.manual ? {status: "signed_out"} : null); return; }
     const gen = generation;
     const r = await fetch("/update-check" + (opts ? "?force=1" : ""),
       {cache: "no-store", mode: "same-origin",
        headers: {"Authorization": "Bearer " + token}});
     if (!r.ok) { say(null); return; }
     const info = await r.json();
-    if (gen !== generation || token !== localStorage.getItem(tokenKey))
-      return;
+    if (gen !== generation || token !== localStorage.getItem(tokenKey)) {
+      if (opts?.manual) say(null); return; }
     say(info);
     if (!info?.available || !info.latest) return;
     if (!opts?.manual
         && (localStorage.getItem(updateSkipKey) === info.latest
         || Number(localStorage.getItem(updateSnoozeKey) || 0)
            > Date.now())) return;
-    showUpdateLazy(info);
+    showUpdateLazy(info, opts);
   } catch (e) { say(null); }
 }
 setInterval(checkForUpdate, 21600000);
@@ -1955,6 +1958,8 @@ document.getElementById("update-check-now")?.addEventListener(
     if (globalThis.manualUpdateCheck) return manualUpdateCheck();
     const s = document.createElement("script"); s.src = "/update.js";
     s.onload = () => globalThis.manualUpdateCheck?.();
+    s.onerror = () => { document.getElementById("update-status")
+      .textContent = "Check failed; nothing claimed."; };
     document.body.append(s);
   });
 

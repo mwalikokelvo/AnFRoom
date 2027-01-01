@@ -109,6 +109,53 @@ class DownloadManagerTest(unittest.TestCase):
         mgr.resume()
         self.assertTrue(wait_status(mgr, {"done"})["verified"])
 
+    def test_checksum_unavailable_fail_closed_retry_rechecks(self):
+        # Sums published but uncheckable (fetch fails, then the file
+        # is not listed): fail closed, never activate, part kept.
+        # Retry re-checks the sums against the complete part only:
+        # the asset is never re-fetched and an unknown-size asset
+        # never range-requests past its end (the old dead-loop).
+        calls, mode = [], {"sums": "raise"}
+
+        def opener(url, headers):
+            calls.append((url, dict(headers)))
+            if url.endswith("SHA256SUMS.txt"):
+                if mode["sums"] == "raise":
+                    raise OSError("sums unreachable")
+                listed = mode["sums"] == "listed"
+                name = self.asset["name"] if listed else "other.zip"
+                return FakeResponse(f"{SHA}  {name}\n".encode())
+            if headers.get("Range"):
+                raise AssertionError("complete part must not fetch")
+            return FakeResponse(DATA, headers={"Content-Length": ""})
+
+        asset = dict(self.asset, sha256=None, size=None)
+        mgr = DownloadManager(self.dir, opener=opener)
+        mgr.start(asset, checksums_url=URL.rsplit("/", 1)[0]
+                  + "/SHA256SUMS.txt")
+        for sums in ("raise", "unlisted"):
+            mode["sums"] = sums
+            if sums != "raise":
+                mgr.resume()  # retry: re-check, still blocked
+            st = wait_status(mgr, {"failed"})
+            self.assertEqual(st["error"], "checksum_unavailable", st)
+            self.assertFalse(st["verified"])
+            self.assertIsNone(mgr.final_path())
+            self.assertEqual(st["downloaded"], len(DATA))
+        asset_calls = [u for u, _ in calls
+                       if not u.endswith("SHA256SUMS.txt")]
+        self.assertEqual(len(asset_calls), 1)  # never re-downloaded
+        # Once the sums list the file, the same retry verifies the
+        # kept part and only then activates.
+        mode["sums"] = "listed"
+        mgr.resume()
+        st = wait_status(mgr, {"done"})
+        self.assertTrue(st["verified"])
+        self.assertEqual(len([u for u, _ in calls
+                              if not u.endswith("SHA256SUMS.txt")]), 1)
+        with open(mgr.final_path(), "rb") as f:
+            self.assertEqual(f.read(), DATA)
+
     def test_pause_resume_uses_range(self):
         gate = threading.Event()
         seen = []

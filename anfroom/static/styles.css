@@ -361,32 +361,16 @@ body.contrast #offline-presence .count-chip strong{color:#ffff00}
 fieldset{border:1px solid var(--line);border-radius:var(--radius-s);display:grid;gap:.35rem;margin:.6rem 0;padding:.7rem}
 fieldset label{display:flex;gap:.5rem;align-items:center;font-weight:400}
 fieldset input[type=checkbox]{min-height:auto;width:auto}
-/* Frosted update popup; solid without transparency. */
-.update-dialog{
-  width:min(30rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);
-  overflow:auto;color:#eafff7;border:1px solid var(--line);
-  border-radius:1.35rem;padding:1.4rem;
-  background:linear-gradient(145deg,rgba(13,43,38,.82),rgba(8,28,25,.78));
-  box-shadow:var(--shadow);backdrop-filter:blur(20px) saturate(140%);
-}
-.update-dialog::backdrop{background:rgba(1,6,5,.55);backdrop-filter:blur(4px)}
-.update-notes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;
-  overflow:auto;color:var(--muted)}
+.update-dialog{width:min(30rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;color:#eafff7;border:2px solid var(--accent,#c9a227);border-top:5px solid var(--accent,#c9a227);border-radius:1.35rem;padding:1.25rem;background:linear-gradient(145deg,rgba(13,43,38,.82),rgba(8,28,25,.78));box-shadow:var(--shadow);backdrop-filter:blur(20px)}
+.update-dialog::backdrop{background:rgba(1,6,5,.55)}
 .update-actions button{flex:1 1 8rem}
 .update-dialog h2,.update-dialog p{color:#eafff7}
-.update-dialog .meta{color:#b9dcd2}
+.update-dialog .meta{color:#b9dcd2;overflow-wrap:anywhere}
 .update-dialog button.secondary{background:transparent;color:#5eead4;border-color:#5eead4}
 .update-after{margin-top:.8rem;display:flex;gap:.5rem;flex-wrap:wrap}
 .update-progress{width:100%;height:1rem;margin:.6rem 0;accent-color:var(--accent,#c9a227)}
-.update-chooser{flex-wrap:wrap;margin:.4rem 0}
-@supports not (backdrop-filter:blur(1px)){
-  .update-dialog{background:#0a2420}
-  .update-dialog::backdrop{background:rgba(1,6,5,.8)}
-}
-@media (prefers-reduced-transparency:reduce){
-  .update-dialog{background:#0a2420;backdrop-filter:none}
-  .update-dialog::backdrop{backdrop-filter:none}
-}
+@supports not (backdrop-filter:blur(1px)){.update-dialog{background:#0a2420}.update-dialog::backdrop{background:rgba(1,6,5,.8)}}
+@media (prefers-reduced-transparency:reduce){.update-dialog{background:#0a2420;backdrop-filter:none}.update-dialog::backdrop{backdrop-filter:none}}
 body.contrast .update-dialog{background:#000;border-color:#fff;backdrop-filter:none}
 @media (max-width:640px){.update-actions button{flex:1 1 100%}}
 
