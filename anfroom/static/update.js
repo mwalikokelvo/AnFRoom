@@ -178,7 +178,7 @@ function showUpdate(info, force) {
     } else {
       bar.hidden = true;
       status.textContent = st.status === "cancelled"
-        ? "Stopped."
+        ? "Halted."
         : "No download is running.";
       now.hidden = false; now.disabled = !pick;
       now.textContent = pick ? "Download now"
