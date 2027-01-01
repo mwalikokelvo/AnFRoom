@@ -1,0 +1,10 @@
+.update-head{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.update-badge{display:inline-flex;padding:.2rem .6rem;border-radius:999px;background:var(--accent,#c9a227);color:#10201b;font-size:.75rem;font-weight:700;text-transform:uppercase}
+.update-head h2{margin:0}
+.update-whatsnew{margin:.6rem 0;padding:.6rem .8rem;border-radius:.8rem;background:rgba(255,255,255,.06)}
+.update-whatsnew strong{display:block;font-size:.82rem;text-transform:uppercase;margin:0}
+.update-whatsnew ul{margin:0;padding-left:1.1rem}
+.update-more{margin:.5rem 0}
+.update-more summary{cursor:pointer;color:#5eead4}
+.update-chooser{margin:.4rem 0}
+

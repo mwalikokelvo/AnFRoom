@@ -26,9 +26,10 @@ answers honestly (up to date / available / no build for this
 device / rate-limited / could not check / signed out / dialog
 load failure).
 
-Budgets, measured: shell 201,871 raw / 54,982 gzipped (cap
-205,000/55,000, not raised); lazy update.js 13,684/4,368 (cap
-13,700/4,500, not raised).
+Budgets, measured: shell 201,280 raw / 54,864 gzipped (cap
+205,000/55,000, not raised); lazy update.js 13,648/4,409 (cap
+13,700/4,500) and popup-only update.css 636/338 (cap 900/420),
+neither raised.
 
 Proof: brief_notes hostile-case + payload + surface tests in CI.
 Screenshots proof-pack/anfroom-update-popup-{desktop,mobile}.png

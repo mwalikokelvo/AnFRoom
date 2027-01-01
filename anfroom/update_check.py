@@ -197,10 +197,13 @@ def brief_notes(value):
             bare = re.sub(r"^(?:>\s?)+", "", stripped)
             m = re.match(r"(#{1,6})\s*([A-Za-z].*?)\s*#*$", bare)
             bold = re.fullmatch(r"(?:\*\*|__)(.+?)(?:\*\*|__):?", bare)
+            label = re.fullmatch(r"([A-Za-z][^:]{1,40}):", bare)
             if m:
                 heading = (len(m.group(1)), m.group(2))
             elif bold and len(bold.group(1)) <= 60:
                 heading = (2, bold.group(1))
+            elif label and len(label.group(1).split()) <= 5:
+                heading = (2, label.group(1))
         if heading:
             level, head = heading
             if skip_level is not None and level > skip_level and \

@@ -1,5 +1,9 @@
-/* Lazy update dialog: in-app download only. */
 let shownFor = "";
+if (!document.getElementById("update-popup-css")) {
+  const css = document.createElement("link");
+  css.id = "update-popup-css"; css.rel = "stylesheet";
+  css.href = "/update.css"; document.head.append(css);
+}
 function size(b) {
   if (b == null) return "";
   if (b < 1024) return b + " B";
@@ -7,35 +11,37 @@ function size(b) {
   return Math.round(b / (u === " KB" ? 102.4 : 104857.6)) / 10 + u;
 }
 function pickUpdateAsset(info) {
-  const assets = Array.isArray(info.assets) ? info.assets
+  const list = Array.isArray(info.list) ? info.list
     : (info.asset ? [info.asset] : []);
   const ua = (navigator.userAgent || "").toLowerCase();
-  const find = (re) => assets.find((a) => re.test(a.name || "")) || null;
+  const arch = /arm64|aarch64/.test(ua) ? /x86_64|amd64|x64/
+    : /x86_64|amd64|win64|x64/.test(ua) ? /arm64|aarch64/ : null;
+  const find = (re) => list.find((a) => re.test(a.name || "") && !(arch && arch.test((a.name || "").toLowerCase()))) || null;
   if (/android/.test(ua)) return find(/\.apk$/i);
   if (/iphone|ipad|ipod/.test(ua)) return null;
+  if (/macintosh|mac os/.test(ua) && navigator.maxTouchPoints > 1)
+    return null;
   if (/windows/.test(ua))
     return find(/windows.*\.exe$/i) || find(/windows.*\.zip$/i);
   if (/macintosh|mac os/.test(ua))
     return find(/\.dmg$/i) || find(/mac.*\.zip$/i);
   if (/linux|x11/.test(ua))
     return find(/\.appimage$/i) || find(/linux.*\.tar\.gz$/i);
-  return assets.length === 1 ? assets[0] : null;
+  return list.length === 1 && /-source\.zip$/i.test(list[0].name || "") ? list[0] : null;
 }
 function activateLabel(name) {
-  if (/\.apk$/i.test(name)) return "Android will ask you to confirm " +
-    "installing over the existing app; nothing installs silently.";
+  if (/\.apk$/i.test(name)) return "Android will ask you to confirm " + "installing over the existing app; nothing installs silently.";
   if (/\.exe$/i.test(name)) return "Run the installer; Windows may " + "ask for confirmation. Your room data is kept.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in; " + "macOS may warn it is unsigned.";
   if (/\.appimage$/i.test(name)) return "Make it executable and " + "run it; your room data is kept.";
-  return "Unzip beside the old folder (keep database/environment), " +
-    "stop the old server, run python -m anfroom there, reload. " + "Rollback is the old folder.";
+  return "Unzip beside the old folder (keep database/environment), " + "stop the old server, run python -m anfroom there, reload. " + "Rollback is the old folder.";
 }
 async function api(path, args) {
   const r = await fetch(path, {cache: "no-store", mode: "same-origin", method: args ? "POST" : "GET",
     headers: {"Authorization": "Bearer " + localStorage.getItem(tokenKey),
       ...(args ? {"Content-Type": "application/json"} : {})}, ...(args ? {body: JSON.stringify(args)} : {})});
   const out = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(out.error || "download request failed");
+  if (!r.ok) throw new Error(out.error || "request failed");
   return out;
 }
 const meta = (t) => el("p", t, "meta");
@@ -54,8 +60,7 @@ function showUpdate(info, force) {
   title.id = "update-title";
   const head = el("div", "", "update-head");
   head.append(el("span", "Update available", "update-badge"), title);
-  dlg.append(head, el("p", "You have " + info.current +
-    (info.published_at ? " · " + info.published_at.slice(0, 10) : ""), "meta"));
+  dlg.append(head, el("p", "You have " + info.current + (info.published_at ? " · " + info.published_at.slice(0, 10) : ""), "meta"));
   const notes = Array.isArray(info.notes) ? info.notes.slice(0, 3) : [];
   if (notes.length) {
     const box = el("div", "", "update-whatsnew");
@@ -64,11 +69,9 @@ function showUpdate(info, force) {
     box.append(el("strong", "What's new"), list);
     dlg.append(box);
   }
-  dlg.append(el("p", "Installs over your current AnFRoom — do not " +
-    "uninstall first, or room data goes with it.", "update-installover"));
-  let chosen = pickUpdateAsset(info);
-  const assets = Array.isArray(info.assets) ? info.assets : [];
-  // Decluttered, not deleted: detail folds into More detail.
+  dlg.append(el("p", "Installs over your current AnFRoom — do not uninstall first.", "update-installover"));
+  let pick = pickUpdateAsset(info);
+  const list = Array.isArray(info.list) ? info.list : [];
   const more = el("details", "", "update-more");
   more.append(el("summary", "More detail"));
   if (info.name) more.append(meta(info.name));
@@ -76,7 +79,7 @@ function showUpdate(info, force) {
   const fileP = meta("");
   const choices = el("div", "", "row update-chooser");
   more.append(fileP, choices);
-  const detail = meta("");
+  const line = meta("");
   const bar = document.createElement("progress");
   bar.className = "update-progress"; bar.max = 100; bar.value = 0;
   bar.hidden = true; bar.setAttribute("aria-label", "Download progress");
@@ -90,14 +93,13 @@ function showUpdate(info, force) {
   pauseB.hidden = cancelB.hidden = true;
   row.append(now, pauseB, cancelB, later, skip);
   const after = el("div", "", "update-after"); after.hidden = true;
-  dlg.append(detail, more, bar, status, row, after);
+  dlg.append(line, more, bar, status, row, after);
   let poll = null;
   function describe() {
-    if (!chosen) {
-      detail.textContent = "No build for this device yet. Nothing " +
-        "downloaded — check later, or pick the host's build in " + "More detail.";
-      fileP.textContent = assets.length
-        ? "Picking a build below downloads it in the app."
+    if (!pick) {
+      line.textContent = "No build for this device yet. Nothing downloaded.";
+      fileP.textContent = list.length
+        ? "Picking one downloads it in the app."
         : "No downloadable build was published.";
       now.disabled = true;
       now.textContent = "No build for this device";
@@ -106,19 +108,17 @@ function showUpdate(info, force) {
     now.disabled = false;
     if (now.textContent.startsWith("No build"))
       now.textContent = "Download now";
-    const checked = chosen.sha256 || info.checksums_url;
-    fileP.textContent = "File: " + chosen.name + (chosen.size != null ? " · " + size(chosen.size) : "") +
-      (checked ? ". SHA-256 verified before use." + (chosen.sha256 ? " Published: " + chosen.sha256 : "")
+    const checked = pick.sha256 || info.checksums_url;
+    fileP.textContent = "File: " + pick.name + (pick.size != null ? " · " + size(pick.size) : "") +
+      (checked ? ". SHA-256 checked before use when listed." + (pick.sha256 ? " Published: " + pick.sha256 : "")
         : ". No published checksum; SHA-256 shown after " + "download, unverified.");
-    detail.textContent = (chosen.size != null
-      ? size(chosen.size) + " · " : "") + "Downloads here in the app." +
-      (chosen.size >= 20971520 ? " Wi-Fi recommended." : "") + (checked ? " Checked before install."
+    line.textContent = (pick.size != null
+      ? size(pick.size) + " · " : "") + "Downloads here in the app." + (pick.size >= 20971520 ? " Wi-Fi recommended." : "") + (checked ? " Checked before install."
                : " No published check for this file.");
   }
-  assets.forEach((a) => choices.append(btn(a.name + (a.size != null ? " · " + size(a.size) : ""), "secondary",
-    () => { chosen = a; describe(); now.focus(); })));
+  list.forEach((a) => choices.append(btn(a.name + (a.size != null ? " · " + size(a.size) : ""), "secondary", () => { pick = a; describe(); now.focus(); })));
   if (info.rate_limited) {
-    const note = meta("App-build list is rate-limited; only " + "the source update can download. Check again in-app.");
+    const note = meta("Rate-limited; only the source update can download.");
     const again = btn("Check again", "secondary", async () => {
       again.disabled = true;
       try {
@@ -127,11 +127,10 @@ function showUpdate(info, force) {
           dlg.close(); showUpdate(fresh, true); return;
         }
         note.textContent = fresh.available
-          ? "Still rate-limited; source update still downloads."
+          ? "Still rate-limited."
           : fresh.status === "up_to_date"
           ? "Up to date (" + fresh.current + ") after all."
-          : "Could not check just now" + (fresh.reason === "rate_limited" ? ": rate-limited" : "") +
-            "; nothing claimed. Source update still downloads.";
+          : "Could not check just now" + (fresh.reason === "rate_limited" ? ": rate-limited" : "") + "; nothing claimed.";
       } catch (e) { note.textContent = "Check failed: " + e.message; }
       again.disabled = false;
     });
@@ -168,13 +167,13 @@ function showUpdate(info, force) {
         : " (unverified).");
       now.hidden = pauseB.hidden = cancelB.hidden = true;
       showActivate(st);
-    } else { // cancelled/idle/unknown: never a blank stuck panel
+    } else {
       bar.hidden = true;
       status.textContent = st.status === "cancelled"
         ? "Download cancelled; partial file removed."
         : "No download is running.";
-      now.hidden = false; now.disabled = !chosen;
-      now.textContent = chosen ? "Download now"
+      now.hidden = false; now.disabled = !pick;
+      now.textContent = pick ? "Download now"
         : "No build for this device";
       pauseB.hidden = cancelB.hidden = true;
     }
@@ -188,7 +187,7 @@ function showUpdate(info, force) {
         const msg = native.installUpdate(st.name);
         if (msg) status.textContent = msg;
       }));
-    after.append(btn("Keep a copy on this device", "secondary", async (ev) => {
+    after.append(btn("Keep a copy", "secondary", async (ev) => {
         ev.currentTarget.disabled = true;
         try {
           const r = await fetch("/update-download-file", {cache: "no-store", mode: "same-origin", headers:
@@ -208,10 +207,10 @@ function showUpdate(info, force) {
     try {
       const st = await api("/update-download-status");
       if (!st || st.status === "idle") return;
-      if (!chosen || st.name !== chosen.name) {
+      if (!pick || st.name !== pick.name) {
         if (["downloading", "paused"].includes(st.status)) {
           status.hidden = false;
-          status.textContent = "A download of " + st.name + " is already " + st.status + " on the room host.";
+          status.textContent = "Already " + st.status + " on the host: " + st.name;
         }
         return;
       }
@@ -220,20 +219,20 @@ function showUpdate(info, force) {
           .includes(st.status) && poll) {
         clearInterval(poll); poll = null;
       }
-    } catch (e) { /* next poll retries */ }
+    } catch (e) {}
   }
   function startPolling() {
     if (!poll) poll = setInterval(pollStatus, 500);
     pollStatus();
   }
   now.addEventListener("click", async () => {
-    if (!chosen) return;
+    if (!pick) return;
     now.disabled = true;
     bar.hidden = false; bar.value = 0; status.hidden = false;
     status.textContent = "Starting download in app…";
     try {
       render(await api(now.textContent.startsWith("Retry")
-        ? "/update-download/retry" : "/update-download", {name: chosen.name}));
+        ? "/update-download/retry" : "/update-download", {name: pick.name}));
       startPolling();
     } catch (e) {
       bar.hidden = true;
@@ -272,7 +271,7 @@ function showUpdate(info, force) {
   document.body.append(dlg);
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   pollStatus();
-  (chosen ? now : later).focus();
+  (pick ? now : later).focus();
 }
 globalThis.showUpdate = showUpdate;
 globalThis.manualUpdateCheck = function () {

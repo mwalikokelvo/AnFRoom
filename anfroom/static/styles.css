@@ -363,15 +363,6 @@ fieldset label{display:flex;gap:.5rem;align-items:center;font-weight:400}
 fieldset input[type=checkbox]{min-height:auto;width:auto}
 .update-dialog{width:min(30rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;color:#eafff7;border:2px solid var(--accent,#c9a227);border-top:5px solid var(--accent,#c9a227);border-radius:1.35rem;padding:1.25rem;background:linear-gradient(145deg,rgba(13,43,38,.82),rgba(8,28,25,.78));box-shadow:var(--shadow);backdrop-filter:blur(20px)}
 .update-dialog::backdrop{background:rgba(1,6,5,.55)}
-.update-head{display:flex;align-items:center;gap:.6rem}
-.update-badge{padding:.2rem .6rem;border-radius:999px;background:var(--accent,#c9a227);color:#10201b;font-size:.75rem;font-weight:700;text-transform:uppercase}
-.update-head h2{margin:0}
-.update-whatsnew{margin:.6rem 0;padding:.6rem .8rem;border-radius:.8rem;background:rgba(255,255,255,.06)}
-.update-whatsnew strong{display:block;font-size:.82rem;text-transform:uppercase}
-.update-whatsnew ul{margin:0;padding-left:1.1rem}
-.update-more{margin:.5rem 0}
-.update-more summary{cursor:pointer;color:#5eead4}
-.update-chooser{margin:.4rem 0}
 .update-actions button{flex:1 1 8rem}
 .update-dialog h2,.update-dialog p{color:#eafff7}
 .update-dialog .meta{color:#b9dcd2;overflow-wrap:anywhere}
