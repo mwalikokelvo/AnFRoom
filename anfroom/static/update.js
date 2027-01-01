@@ -99,9 +99,9 @@ function showUpdate(info, force) {
   let poll = null;
   function describe() {
     if (!pick) {
-      line.textContent = "No build for this device yet. Nothing downloaded.";
+      line.textContent = "No build for this device yet.";
       fileP.textContent = list.length
-        ? "Picking one downloads it in the app."
+        ? "Picking one downloads in-app."
         : "No downloadable build was published.";
       now.disabled = true;
       now.textContent = "No build for this device";
