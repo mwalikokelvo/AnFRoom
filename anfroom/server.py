@@ -47,6 +47,7 @@ STATIC_FILES = {
     "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
     "/free-shelf.js": ("free-shelf.js", "text/javascript; charset=utf-8"),
     "/update.js": ("update.js", "text/javascript; charset=utf-8"),
+    "/update.css": ("update.css", "text/css; charset=utf-8"),
     "/fonts/AlwaysForeverSans-Regular.woff2": ("fonts/AlwaysForeverSans-Regular.woff2", "font/woff2"),
     "/fonts/AlwaysForeverSans-Bold.woff2": ("fonts/AlwaysForeverSans-Bold.woff2", "font/woff2"),
     "/fonts/AlwaysForeverSans-Display.woff2": ("fonts/AlwaysForeverSans-Display.woff2", "font/woff2"),

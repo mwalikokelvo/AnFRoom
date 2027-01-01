@@ -16,7 +16,9 @@ function pickUpdateAsset(info) {
   const ua = (navigator.userAgent || "").toLowerCase();
   const arch = /arm64|aarch64/.test(ua) ? /x86_64|amd64|x64/
     : /x86_64|amd64|win64|x64/.test(ua) ? /arm64|aarch64/ : null;
-  const find = (re) => list.find((a) => re.test(a.name || "") && !(arch && arch.test((a.name || "").toLowerCase()))) || null;
+  const find = (re) => list.find((a) => re.test(a.name || "")
+    && (arch ? !arch.test((a.name || "").toLowerCase())
+        : !/arm64|aarch64|x86_64|amd64|x64/.test((a.name || "").toLowerCase()))) || null;
   if (/android/.test(ua)) return find(/\.apk$/i);
   if (/iphone|ipad|ipod/.test(ua)) return null;
   if (/macintosh|mac os/.test(ua) && navigator.maxTouchPoints > 1)
@@ -30,7 +32,7 @@ function pickUpdateAsset(info) {
   return list.length === 1 && /-source\.zip$/i.test(list[0].name || "") ? list[0] : null;
 }
 function activateLabel(name) {
-  if (/\.apk$/i.test(name)) return "Android will ask you to confirm " + "installing over the existing app; nothing installs silently.";
+  if (/\.apk$/i.test(name)) return "Android will ask you to confirm installing over the existing app.";
   if (/\.exe$/i.test(name)) return "Run the installer; Windows may " + "ask for confirmation. Your room data is kept.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in; " + "macOS may warn it is unsigned.";
   if (/\.appimage$/i.test(name)) return "Make it executable and " + "run it; your room data is kept.";

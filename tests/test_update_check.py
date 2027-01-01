@@ -64,6 +64,9 @@ class ReleaseInfoTest(unittest.TestCase):
         self.assertLessEqual(len(info["notes"]), 3)
         # Licence restored folded in More detail, not deleted.
         self.assertIn("licence", info)
+        from anfroom.server import STATIC_FILES
+        self.assertEqual(STATIC_FILES["/update.css"],
+                         ("update.css", "text/css; charset=utf-8"))
         # Checksum asset skipped; the real asset is offered with size.
         self.assertEqual(info["asset"]["name"], "anfroom.zip")
         self.assertEqual(info["asset"]["size"], 123456)
