@@ -96,9 +96,9 @@ a thin modes slice with a named queue, but it is the honest answer to
 studies, quietly covered more of Freefall than #75 did. 19 lessons
 were real unbuilt gaps, and they are the build below.
 
-## Built now: `kevoroom/deskflow.py`
+## Built now: `anfroom/deskflow.py`
 
-Standalone, stdlib only, deterministic, no I/O, no model. KevoRoom
+Standalone, stdlib only, deterministic, no I/O, no model. AnFRoom
 plans, checks, and records; AnF owns capture, ears, and input.
 
 1. **Six clocks** (heard, transcribed, planned, safety-checked, acted,
@@ -148,7 +148,7 @@ and bench shapes, tool dispatch with confirm unreachable
 
 ## Allocation
 
-- **KevoRoom**: this shared core, once.
+- **AnFRoom**: this shared core, once.
 - **AnF**: every device slice below; it owns ears, screen, and input.
 - **AnFBooks and AnFSpanish**: no slice. Neither acts on a desktop.
   The only transfer is honesty already held there: name the recipient,

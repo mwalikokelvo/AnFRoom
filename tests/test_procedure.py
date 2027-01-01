@@ -2,8 +2,8 @@ import copy
 import json
 import unittest
 
-from kevoroom.desk import classify_step, sign_workflow
-from kevoroom.procedure import (ProcedureReplay, SavingsMeter,
+from anfroom.desk import classify_step, sign_workflow
+from anfroom.procedure import (ProcedureReplay, SavingsMeter,
                                 export_procedure, record_procedure,
                                 step_sensitive, validate_procedure)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mobile form UX checker for the KevoRoom web UI.
+"""Mobile form UX checker for the AnFRoom web UI.
 
 Rules (never regress):
 - Every control has a visible, persistent label. Placeholder-only and
@@ -23,7 +23,7 @@ import sys
 from html.parser import HTMLParser
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-STATIC = ROOT / "kevoroom" / "static"
+STATIC = ROOT / "anfroom" / "static"
 # Files with a labelled-field helper; every other JS file builds its
 # controls one-by-one and is audited control-by-control below.
 HELPERS = {"app.js", "partner-runs.js", "workflow-files.js",
@@ -79,7 +79,7 @@ def _read(static, name):
 
 
 def audit(root=ROOT):
-    static = pathlib.Path(root) / "kevoroom" / "static"
+    static = pathlib.Path(root) / "anfroom" / "static"
     problems = []
     counts = {}
 
@@ -218,6 +218,10 @@ def audit(root=ROOT):
         if needle not in js.get(name, ""):
             problems.append(f"{name} labelled-field helper lost {needle!r}")
     for name, text in js.items():
+        if re.search(r"\balert\s*\(", text):
+            problems.append(
+                f"{name} uses alert(); form errors belong inline "
+                "under the box (.field-error)")
         if re.search(r'type\s*[:=]\s*"radio"', text) \
                 and "segmented" not in text:
             problems.append(f"{name} creates radios outside .segmented")

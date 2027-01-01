@@ -2,7 +2,7 @@
 
 Owner-only. Recipes are evaluated by scanning room state on
 `automation_tick` (PWA button, API, MCP tool, or the built-in scheduler
-thread via `KEVOROOM_AUTOMATION_TICK_SECONDS>=60`). `pr_merged` keys off
+thread via `ANFROOM_AUTOMATION_TICK_SECONDS>=60`). `pr_merged` keys off
 structured GitHub-sync provenance (the merged flag set from a validated
 payload), never evidence free text. Signed webhooks are verified at
 `POST /webhooks/github` (see HARDENING.md); live delivery and a real
@@ -13,7 +13,7 @@ fire.
 ## Recipe format
 ```json
 {"name": "verify merged", "room": "ops", "trigger": "pr_merged",
- "trigger_config": {"repo": "mwalikokelvo/KevoRoom"},
+ "trigger_config": {"repo": "mwalikokelvo/AnFRoom"},
  "action": "queue_task", "action_config": {"title": "Verify {task}"},
  "rate_limit_per_hour": 12, "enabled": false}
 ```

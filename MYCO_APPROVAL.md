@@ -1,6 +1,6 @@
 # Approval inbox, watchers, morning digest
 
-Original KevoRoom surface (`kevoroom/myco_approval.py`) for draft
+Original AnFRoom surface (`anfroom/myco_approval.py`) for draft
 follow-ups an agent prepares and the user alone releases. It extends the
 open lanes instead of duplicating them: items carry the needs-you shape
 (kind `approval`, action `decide`, `waiting_on: user`), approval binds

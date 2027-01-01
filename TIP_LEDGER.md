@@ -1,7 +1,7 @@
 # Tip ledger + free entitlements — RevenueCat study, Dec 27 2026
 
 **Outcome:** an original, functioning tip/entitlement ledger
-(`kevoroom/tip_ledger.py`) that proves in code what the apps promise:
+(`anfroom/tip_ledger.py`) that proves in code what the apps promise:
 everything is free/ad-free, nothing is locked, tips are voluntary and
 unlock nothing. No RevenueCat account, SDK, code, or look is used.
 

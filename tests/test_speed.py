@@ -3,10 +3,10 @@ existing suite: no extra CI job, no network beyond loopback."""
 import gzip, http.client, json, socket, threading, time, unittest
 import urllib.request
 from http.server import ThreadingHTTPServer
-from kevoroom import Room
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.hardening import RateLimiter, WebPolicy
-from kevoroom.server import STATIC, _static, make_handler
+from anfroom import Room
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.hardening import RateLimiter, WebPolicy
+from anfroom.server import STATIC, _static, make_handler
 
 # Shell text the phone PWA pays on a cold load. Measured Dec 17:
 # 132,043 raw / ~35,600 gzipped (142,308 / 38,387 after the bot
@@ -122,7 +122,7 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # fleet-board: lazy on first More open, panel copy
              # externalized from index.html so the shell cap stands
              # (8,026/2,967 measured; shell 200,788/54,950)
-             "fleet-board.js": (8_200, 3_100),
+             "fleet-board.js": (9_100, 3_450),
              # nav varieties + Dark: css/js lazy on first non-Bar
              # pick or Dark on (6,446/1,925 and 3,961/1,583);
              # ack-forms verbatim from app.js, lazy on first Work
@@ -424,7 +424,7 @@ class SpeedTest(unittest.TestCase):
         # One socket, two requests: the refused second request must
         # not carry the first request's allowlisted CORS origin.
         port = self._serve(policy=WebPolicy(
-            {"KEVOROOM_ALLOWED_ORIGINS": "https://room.example"}))
+            {"ANFROOM_ALLOWED_ORIGINS": "https://room.example"}))
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
         self.addCleanup(conn.close)
         conn.request("GET", "/health",

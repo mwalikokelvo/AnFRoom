@@ -1,7 +1,7 @@
 import time, unittest
-from kevoroom.core import Room
-from kevoroom.server import TOOLS, dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.core import Room
+from anfroom.server import TOOLS, dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 class RegistryTest(unittest.TestCase):
     def setUp(self):
@@ -15,14 +15,14 @@ class RegistryTest(unittest.TestCase):
         e = self.room.registry_add(
             self.owner, "Planets interface", source="Ryu study",
             status="built", evidence="PR #13 merged, CI green; real-device UNVERIFIED",
-            allocation=["KevoRoom"], reuse_candidates=["AnF orbit home"],
-            next_action="User real-device look", owner="kevo", gate=GATE)
-        self.assertEqual(e["allocation"], ["KevoRoom"])
+            allocation=["AnFRoom"], reuse_candidates=["AnF orbit home"],
+            next_action="User real-device look", owner="anf", gate=GATE)
+        self.assertEqual(e["allocation"], ["AnFRoom"])
         again = self.room.registry_add(self.owner, "Planets interface",
                                        status="built", evidence="PR #13",
-                                       allocation=["KevoRoom", "shared"], gate=GATE)
+                                       allocation=["AnFRoom", "shared"], gate=GATE)
         self.assertEqual(again["id"], e["id"])
-        out = self.room.registry_list(self.codex, app="KevoRoom")
+        out = self.room.registry_list(self.codex, app="AnFRoom")
         self.assertEqual(out["total"], 1)
         self.assertEqual(out["counts"], {"built": 1})
         self.assertEqual(self.room.registry_list(self.owner, query="ryu")["total"], 1)
@@ -45,7 +45,7 @@ class RegistryTest(unittest.TestCase):
 
     def test_update_status(self):
         self.room.registry_add(self.owner, "Voice huddle", status="queued",
-                               allocation=["KevoRoom"], next_action="real-device gate", gate=GATE)
+                               allocation=["AnFRoom"], next_action="real-device gate", gate=GATE)
         out = self.room.registry_update(
             self.owner, "Voice huddle", status="failed",
             evidence="UNVERIFIED on real device; provider not chosen")
@@ -55,10 +55,10 @@ class RegistryTest(unittest.TestCase):
 
     def test_harvest_check_registers_and_flags_duplicates(self):
         self.room.registry_add(self.owner, "Saved views", status="built",
-                               evidence="PR #11", allocation=["KevoRoom"], gate=GATE)
+                               evidence="PR #11", allocation=["AnFRoom"], gate=GATE)
         out = self.room.harvest_check(self.owner, "delphitools study", [
             "saved views", {"capability": "QR pairing",
-                            "allocation": ["shared", "AnF", "KevoRoom"]}])
+                            "allocation": ["shared", "AnF", "AnFRoom"]}])
         self.assertEqual(out["results"][0]["action"], "already-registered")
         self.assertEqual(out["results"][1]["action"], "registered-learned")
         self.assertIn("AnFBooks", out["results"][1]["check_apps"])
@@ -109,7 +109,7 @@ class RegistryTest(unittest.TestCase):
         # Normalized upsert: case variants are one row; update finds it.
         self.room.registry_add(self.owner, "Saved views", status="proven",
                                evidence="PR #11 laptop health OK",
-                               allocation=["KevoRoom", "KevoRoom"])
+                               allocation=["AnFRoom", "AnFRoom"])
         again = self.room.registry_add(self.owner, "saved views",
                                        status="proven", allocation=["shared"])
         self.assertEqual(again["allocation"], ["shared"])
@@ -169,7 +169,7 @@ class RegistryTest(unittest.TestCase):
 
     def test_export_includes_registry(self):
         self.room.registry_add(self.owner, "Gate merge queue", status="built",
-                               evidence="PR #15", allocation=["KevoRoom"], gate=GATE)
+                               evidence="PR #15", allocation=["AnFRoom"], gate=GATE)
         self.room.add_rule(self.owner, "Never force merge")
         out = self.room.export(self.owner)
         self.assertEqual(len(out["capabilities"]), 1)

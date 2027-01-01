@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.study_accountability import TOPICS, checkin, weekly_proof
+from anfroom.study_accountability import TOPICS, checkin, weekly_proof
 
 
 class StudyAccountability(unittest.TestCase):

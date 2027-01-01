@@ -14,7 +14,7 @@
 **Examples:**
 
 ## Change
-<!-- What changed, smallest-change (Ponytail) note. -->
+<!-- What changed, full-scope Ponytail note (no excess where less does the same job). -->
 
 ## Evidence
 <!-- Tests/CI, review. Mark anything unproven UNVERIFIED. -->

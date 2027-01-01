@@ -14,7 +14,7 @@ controller's data.
    (atomic write) and rejects duplicate ids, duplicate addresses and
    malformed state (a serialized `"false"` is never awake). Fresh heartbeats
    do not override an explicit sleeping state; invalid/future clocks are unknown.
-2. **Orchestration** — `kevoroom/fleet.py`: declare machines (role, real/
+2. **Orchestration** — `anfroom/fleet.py`: declare machines (role, real/
    virtual, OS/arch, always-on, awake, capabilities, load), declare jobs,
    get a placement with human reasons plus a rejection reason per machine
    that was passed over.
@@ -156,3 +156,26 @@ render from the server reply; nothing is dispatched.
 Check: `python -m unittest tests.test_fleet_board -v` — prefer/
 normal/manual, project match, full-vs-read-only gate, manual-health
 bands, stale-manual zero jobs through dispatch, board + panel wiring.
+
+## Balance weights, often-offline, power (Dec 31 deep mine)
+
+Per-machine auto-routing weight, owner-declared in the registry:
+`balance: prefer | normal | less-often | manual-only`. It shifts the
+effective load (prefer −1, normal 0, less-often +2) so a less-often
+box still takes overflow when the normal boxes are busy — a
+preference, never a quota or a fixed share. `manual-only` is never
+auto-picked in normal/prefer routing (passed over with the reason
+named); an explicit manual pin still honours it. `often_offline: true`
+(a lid-closes laptop) is used by auto routing only when no steadier
+eligible machine exists, and the decision says so. These mirror the
+load-balancing / often-offline semantics of remote agent-thread
+orchestrators, in original code; nothing is installed or dispatched.
+
+`watts` is the owner's declared draw per machine. The summary/board
+estimate always-on energy as declared watts × 730 h/month, labelled
+partial when any always-on machine declares no watts; no watts means
+unknown, never an invented figure. Cost in money is not computed —
+the rate is the owner's to apply.
+
+Check: `python -m unittest tests.test_fleet_board -v` (balance,
+manual-only, often-offline, power estimate + validation).

@@ -28,12 +28,12 @@ weekly hours cap, Mac only, cloud streaming of everything visible,
 ambiguous UI/pop-ups can be misread, watch-it-work supervision advised.
 Sources: OpenAI announcement/help via Dec 14-15 coverage checked live.
 
-## Gap map vs AnF Kevo today
+## Gap map vs AnF today
 
 Have: instant commands 44/44 routine traces, tool registry with
 pruning + prompt cache, wake/leave-by slice (deterministic, device
 UNVERIFIED), music/YouTube lane, OCR (eng/spa/swa), second-brain
-compile/cited answers, KevoRoom handoff to Muse-Kevo, local-first
+compile/cited answers, AnFRoom handoff to Muse-AnF, local-first
 privacy, free/ad-free.
 Gap: no always-available listening pill/status with consent states;
 calendar/email voice actions not end-to-end with confirm-before-send;
@@ -42,7 +42,7 @@ record attach into reply/task not one gesture; camera-to-list not
 built; general app control beyond own tools not built (allowlist
 needed); confirm gesture not built. Generation paging on 8.3 GB is
 the hard constraint: deterministic/instant first, local model second,
-KevoRoom handoff for heavy work — never cloud-stream the desktop.
+AnFRoom handoff for heavy work — never cloud-stream the desktop.
 
 ## Queued gated slices, in order (8.3 GB Windows laptop)
 
@@ -52,7 +52,7 @@ KevoRoom handoff for heavy work — never cloud-stream the desktop.
 2. Voice calendar/email: read/prioritize/draft/move by voice;
    confirm-before-send/move/delete, spoken summary of exact action.
 3. Hands-free driving mode: short replies, decisions only, queue
-   heavy work to Muse-Kevo via KevoRoom, spoken report on return;
+   heavy work to Muse-AnF via AnFRoom, spoken report on return;
    releases/spending still wait for user's word.
 4. Screenshot/record attach: capture region/screen/clip, attach to
    reply or task, on-device only until user confirms send.
@@ -187,12 +187,12 @@ status, background never hidden behind foreground (sharpens slice 1
 pill + slice 3 driving); (2) safety-check indicator is a named state
 before acting, not a spinner (slice 6); (3) approve-for-me is a
 per-lane revocable grant and never covers send/pay/delete/release/
-spend (slice 7 confirm). Built thin core kevoroom/lanes.py + tests;
+spend (slice 7 confirm). Built thin core anfroom/lanes.py + tests;
 UI wiring and live lanes UNVERIFIED.
 
 ## Slice 1 + lanes UI wiring (Dec 15, 2026)
 
-Built in KevoRoom: `kevoroom/pill.py` state machine
+Built in AnFRoom: `anfroom/pill.py` state machine
 (idle/listening/safety-check/acting/confirm) over `lanes.py`, owner-only
 room actions `pill_snapshot/listen/stop_listening/submit/safety_check/
 confirm/finish_lane/stop_lane/kill`, fixed pill UI with talk-or-type in

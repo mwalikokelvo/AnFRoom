@@ -13,11 +13,12 @@ import shutil
 import subprocess
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.fleet import Job, Machine, manual_health, route
-from kevoroom.server import STATIC_FILES, dispatch
+from anfroom.core import Room
+from anfroom.fleet import (Job, Machine, NodeRegistry, fleet_summary,
+                            manual_health, render_board, route)
+from anfroom.server import STATIC_FILES, dispatch
 
-STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 NOW = 1_000_000.0
 
 
@@ -25,16 +26,16 @@ def fleet():
     return [
         Machine("laptop", role="controller", os="windows", awake=False,
                 capabilities=frozenset({"agent-thread"}),
-                projects=frozenset({"KevoRoom"})),
+                projects=frozenset({"AnFRoom"})),
         Machine("linux-box", always_on=True, load=3,
                 capabilities=frozenset({"agent-thread", "ci", "linux-vm",
                                         "windows-vm"}),
-                projects=frozenset({"KevoRoom"})),
+                projects=frozenset({"AnFRoom"})),
         Machine("mini", os="macos", arch="arm64", apple_silicon=True,
                 always_on=True,
                 capabilities=frozenset({"agent-thread", "ios-build",
                                         "macos-vm"}),
-                projects=frozenset({"KevoRoom", "AnFBooks"})),
+                projects=frozenset({"AnFRoom", "AnFBooks"})),
     ]
 
 
@@ -47,7 +48,7 @@ class ThreadRouting(unittest.TestCase):
                       d.rejected["linux-box"])
 
     def test_prefer_wins_when_eligible_even_if_busier(self):
-        d = route(Job("t", "agent-thread", project="KevoRoom",
+        d = route(Job("t", "agent-thread", project="AnFRoom",
                       routing_mode="prefer",
                       preferred_machine="linux-box"), fleet())
         self.assertEqual(d.machine_id, "linux-box")
@@ -116,13 +117,13 @@ class FleetBoardWired(unittest.TestCase):
         return {"now": NOW, "machines": [
             {"id": "linux-box", "always_on": True,
              "capabilities": ["agent-thread", "ci"],
-             "projects": ["KevoRoom"], "last_seen": last_seen},
+             "projects": ["AnFRoom"], "last_seen": last_seen},
             {"id": "mini", "os": "macos", "arch": "arm64",
              "apple_silicon": True, "always_on": True,
              "capabilities": ["agent-thread", "ios-build"],
-             "projects": ["KevoRoom"], "last_seen": NOW - 30}],
+             "projects": ["AnFRoom"], "last_seen": NOW - 30}],
             "jobs": [{"id": "thread-1", "kind": "agent-thread",
-                      "project": "KevoRoom", "routing_mode": "prefer",
+                      "project": "AnFRoom", "routing_mode": "prefer",
                       "preferred_machine": "linux-box",
                       "access": "full"}]}
 
@@ -274,7 +275,7 @@ function run(host, ls) {
   a.ok(registry.value.includes('"last_seen": 1000000'),
     "absolute timestamp written back");
   a.ok(!registry.value.includes("last_seen_minutes_ago"));
-  a.equal(ls.getItem("kevoroom-fleet-registry"), registry.value);
+  a.equal(ls.getItem("anfroom-fleet-registry"), registry.value);
   clock += 2 * 3600 * 1000;
   await host.button("Route thread").listeners.click();
   a.equal(payloads.at(-1).machines[0].last_seen, 1000000,
@@ -310,6 +311,73 @@ function run(host, ls) {
         self.assertIn("rendered-proof OK", result.stdout)
         # The aged absolute entry is offline => zero jobs (bands).
         self.assertEqual(manual_health(NOW, NOW + 7200), "offline")
+
+
+class BalanceOftenOfflinePower(unittest.TestCase):
+    """Deep-mine slice: per-machine balance weight, often-offline
+    last-resort, declared-watts power estimate. Each test fails on
+    the pre-slice fleet (no such fields/semantics)."""
+
+    def box(self, mid, **kw):
+        kw.setdefault("always_on", True)
+        kw.setdefault("capabilities", frozenset({"agent-thread"}))
+        return Machine(mid, **kw)
+
+    def test_manual_only_never_auto_picked_but_pin_honours_it(self):
+        machines = [self.box("a", balance="manual-only"), self.box("b")]
+        d = route(Job("t", "agent-thread"), machines)
+        self.assertEqual(d.machine_id, "b")
+        self.assertIn("manual-only", d.rejected["a"])
+        d = route(Job("t", "agent-thread", routing_mode="manual",
+                      pinned_machine="a"), machines)
+        self.assertEqual(d.machine_id, "a")
+        only = route(Job("t", "agent-thread"), machines[:1])
+        self.assertIsNone(only.machine_id)  # queues, never auto-picks
+
+    def test_less_often_takes_overflow_prefer_wins_ties(self):
+        busy = [self.box("a", load=3), self.box("b", balance="less-often")]
+        self.assertEqual(route(Job("t", "agent-thread"), busy).machine_id,
+                         "b")  # effective 3 vs 2
+        tied = [self.box("a"), self.box("b", balance="prefer")]
+        d = route(Job("t", "agent-thread"), tied)
+        self.assertEqual(d.machine_id, "b")
+        self.assertIn("balance weight: prefer", " ".join(d.reasons))
+
+    def test_often_offline_is_last_resort_with_reason(self):
+        machines = [self.box("lap", often_offline=True), self.box("box")]
+        d = route(Job("t", "agent-thread"), machines)
+        self.assertEqual(d.machine_id, "box")
+        self.assertIn("often offline", d.rejected["lap"])
+        alone = route(Job("t", "agent-thread"), machines[:1])
+        self.assertEqual(alone.machine_id, "lap")
+        self.assertIn("nothing steadier", " ".join(alone.reasons))
+
+    def test_power_estimate_declared_only_partial_labelled(self):
+        machines = [self.box("a", watts=100), self.box("b"),
+                    self.box("lap", always_on=False, watts=65)]
+        power = fleet_summary(machines)["power"]
+        self.assertEqual(power["declared_watts"], 100.0)
+        self.assertEqual(power["est_kwh_month"], 73.0)
+        self.assertEqual(power["unknown_always_on"], ["b"])
+        self.assertTrue(power["partial"])
+        none = fleet_summary([self.box("b")])["power"]
+        self.assertIsNone(none["est_kwh_month"])  # unknown, not invented
+        html = render_board(machines, [])
+        self.assertIn("73.0 kWh/month", html)
+        self.assertIn("partial", html)
+
+    def test_balance_and_watts_validation_and_registry_round_trip(self):
+        for kw in ({"balance": "sometimes"}, {"watts": -1},
+                   {"watts": "100"}, {"watts": True},
+                   {"often_offline": "yes"}):
+            with self.assertRaises(ValueError, msg=str(kw)):
+                self.box("a", **kw)
+        reg = NodeRegistry()
+        reg.register(self.box("a", balance="less-often",
+                              often_offline=True, watts=42), now=NOW)
+        back = NodeRegistry.from_dict(reg.to_dict()).get("a")
+        self.assertEqual((back.balance, back.often_offline, back.watts),
+                         ("less-often", True, 42.0))
 
 
 if __name__ == "__main__":

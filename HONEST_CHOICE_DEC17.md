@@ -2,7 +2,7 @@
 
 Four video studies (9 free swaps; 10 transitions; all-models picker;
 2025-to-2027 stack), mechanisms only, original code/UI/names. Core:
-`kevoroom/honest_choice.py`. Dedupe: session caps stay in `swarm.py`
+`anfroom/honest_choice.py`. Dedupe: session caps stay in `swarm.py`
 (per-call envelope added here), needs-you board exists in `gitread.py`
 (sorting/claims/routes added here), hardware hub is AnF's (arithmetic
 display only here), three-tier router / explore gallery / lanes exist.

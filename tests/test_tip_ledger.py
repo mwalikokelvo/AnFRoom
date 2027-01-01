@@ -1,7 +1,7 @@
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.server import TOOLS
+from anfroom.core import Room
+from anfroom.server import TOOLS
 
 
 class TipLedgerTest(unittest.TestCase):

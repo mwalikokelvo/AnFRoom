@@ -1,5 +1,5 @@
 import pathlib, re, unittest
-STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 ROOT = STATIC.parents[1]
 
 def read(name):
@@ -19,8 +19,8 @@ class NavVarietiesTests(unittest.TestCase):
             if v != "bar":
                 self.assertIn(f'data-nav="{v}"', self.navcss)
         self.assertIn('id="nav-style"', self.html)
-        self.assertIn("kevoroom-nav-style", self.app)
-        self.assertIn("kevoroom-dark", self.app)
+        self.assertIn("anfroom-nav-style", self.app)
+        self.assertIn("anfroom-dark", self.app)
         # Opt-in assets lazy; failed load keeps Bar/light honestly.
         self.assertIn('href: "/nav.css"', self.app)
         self.assertIn('src: "/nav.js"', self.app)
@@ -155,7 +155,7 @@ class NavVarietiesTests(unittest.TestCase):
         self.assertNotIn("const ACK_FORMS", self.app)
         self.assertIn('lazy("ack-forms.js","ack-forms","ACK forms")',
                       self.app)
-        server = (ROOT / "kevoroom" / "server.py").read_text()
+        server = (ROOT / "anfroom" / "server.py").read_text()
         for route in ('"/nav.css"', '"/nav.js"', '"/ack-forms.js"'):
             self.assertIn(route, server)
 

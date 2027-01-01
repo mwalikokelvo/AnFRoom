@@ -22,7 +22,7 @@ class FormUxTests(unittest.TestCase):
 
     def test_checker_catches_each_rule_break(self):
         with tempfile.TemporaryDirectory() as tmp:
-            static = pathlib.Path(tmp) / "kevoroom" / "static"
+            static = pathlib.Path(tmp) / "anfroom" / "static"
             static.mkdir(parents=True)
             (static / "index.html").write_text(
                 '<input id="a" placeholder="Name only">'
@@ -33,17 +33,17 @@ class FormUxTests(unittest.TestCase):
                 encoding="utf-8")
             (static / "styles.css").write_text(
                 "input{font-size:14px}", encoding="utf-8")
-            (static / "app.js").write_text("", encoding="utf-8")
+            (static / "app.js").write_text("alert(\"bad\")", encoding="utf-8")
             _, problems = form_check.audit(tmp)
             joined = "\n".join(problems)
             for needle in ("no visible persistent label",
                            "calendar picker", "inputmode=numeric",
                            ".segmented", "thumb-pinned", ">=16px",
-                           "inline error helper", "DOB number-pad mask"):
+                           "inline error helper", "DOB number-pad mask", "alert()"):
                 self.assertIn(needle, joined)
 
     def test_dob_mask_age_echo_and_field_error(self):
-        app = (ROOT / "kevoroom" / "static" / "app.js").read_text(
+        app = (ROOT / "anfroom" / "static" / "app.js").read_text(
             encoding="utf-8")
         start = app.index("function fieldError(")
         end = app.index("document.querySelectorAll(\"[data-dob]\")")

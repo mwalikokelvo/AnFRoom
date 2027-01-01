@@ -6,11 +6,11 @@ account and signs in.
 
 ## How it works
 
-- Server: `kevoroom/account_sync.py`, stdlib only, self-hostable in
+- Server: `anfroom/account_sync.py`, stdlib only, self-hostable in
   this repo's server (or behind the existing relay route — the API is
-  plain JSON). Store: `KEVOROOM_ACCOUNT_DB` (default
+  plain JSON). Store: `ANFROOM_ACCOUNT_DB` (default
   `account-sync.db`, gitignored via `*.db`).
-- Client core: `kevoroom/static/account-sync.js`, WebCrypto, no deps.
+- Client core: `anfroom/static/account-sync.js`, WebCrypto, no deps.
   Other apps duplicate this small core as original code.
 - `masterKey = PBKDF2-HMAC-SHA256(password, salt, 600000)`, never
   sent. `authProof = SHA-256(masterKey || "anf-auth-v1")`; the server
@@ -30,8 +30,8 @@ account and signs in.
   `packed`) and assertion verified server-side in pure Python;
   anything unverifiable is refused, never faked. A passkey signs in
   but cannot decrypt — password or recovery key still unlocks data
-  (no PRF key material yet). Set `KEVOROOM_RP_ID` /
-  `KEVOROOM_RP_ORIGIN` for a non-localhost deployment.
+  (no PRF key material yet). Set `ANFROOM_RP_ID` /
+  `ANFROOM_RP_ORIGIN` for a non-localhost deployment.
 
 ## API
 
@@ -48,7 +48,7 @@ ciphertext — identical on server and every client); record ids may
 contain `:` (e.g. `store:<key>`, `note:<id>`, `book:<id>`); records
 up to ~2 MiB. Clients take a user-entered server address (https,
 http only for localhost); cross-origin app origins must be in
-`KEVOROOM_ALLOWED_ORIGINS`.
+`ANFROOM_ALLOWED_ORIGINS`.
 
 - `POST /api/account/register` `{email, salt, authProof,
   recoveryProof, wrappedKey, deviceName}` -> `{token, deviceId}`
@@ -67,7 +67,7 @@ http only for localhost); cross-origin app origins must be in
   session), re-encrypts EVERY namespace locally under the new key,
   then commits new credentials together with
   `records: {anf: [...], books: [...], spanish: [...],
-  kevoroom: [...]}` in the same request:
+  anfroom: [...]}` in the same request:
   - Spanish: `POST /api/account/reset/prepare`
     `{email, recoveryProof}` -> `{salt, wrappedKey, records}`, then
     `{email, oldAuthProof, recoveryProof, salt, authProof,
@@ -82,7 +82,7 @@ http only for localhost); cross-origin app origins must be in
     The recovery session is read-only: sync downloads and export
     work, record writes and account changes are refused, so no
     client can PUT new-key ciphertext ahead of the atomic commit.
-  - KevoRoom: `POST /api/account/reset/prepare`
+  - AnFRoom: `POST /api/account/reset/prepare`
     `{email, recoveryProof}` -> `{salt, wrappedKey, records,
     expected}` (all namespaces, nothing changed), then reset with
     `{email, recoveryProof, newSalt, newAuthProof, newRecoveryProof,
@@ -118,14 +118,14 @@ http only for localhost); cross-origin app origins must be in
   `POST /api/account/signout-everywhere`
 - `GET /api/account/export` (ciphertext + metadata),
   `DELETE /api/account` `{authProof}` (wipes all)
-- `GET|PUT /api/sync/{anf,books,spanish,kevoroom}` — records
+- `GET|PUT /api/sync/{anf,books,spanish,anfroom}` — records
   `{id, vv, updatedAt, tombstone, deviceId?, iv, ciphertext}`;
   PUT returns `{records, receipts}` with the loser carried in each
   receipt. Tombstones propagate and are retained 90 days. Sessions
   are random 32-byte tokens, SHA-256 hashed at rest, 30-day expiry,
   per-device and revocable.
 
-KevoRoom syncs identity profile + rooms membership. Other namespaces
+AnFRoom syncs identity profile + rooms membership. Other namespaces
 are ready for their apps: books (library metadata/progress/notes/
 bookmarks; book files only per-book opt-in), spanish (progress/
 journal/saved words/settings), anf (notes/settings/tasks/model

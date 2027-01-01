@@ -25,7 +25,7 @@ Scripts and generated imagery excluded. For every UI round:
   pinned version, isolated throwaway profile, telemetry/CrUX off.
   Never personal logged-in profile, never app runtime dependency.
 - ui-skills cherry-pick (MIT): accessibility, DESIGN.md, read-only
-  improve-ui audit for KevoRoom/web. Bundle/stack MUSTs rejected.
+  improve-ui audit for AnFRoom/web. Bundle/stack MUSTs rejected.
 - Superpowers cherry-pick (MIT): systematic debugging +
   verification-before-completion into outcome-first building.
   Wholesale/trigger rule rejected (pressure style, duplicates gate).
@@ -35,7 +35,7 @@ Scripts and generated imagery excluded. For every UI round:
 - Context7 docs lookup: only if user approves free key via secure
   storage; public-library questions only.
 - find-skills: manual discovery only, never autonomous global install.
-- treg concepts: per-member tool allowlists + audit for KevoRoom.
+- treg concepts: per-member tool allowlists + audit for AnFRoom.
 - OpenRouter: models reference only if free key approved; no licence
   on skills repo, do not copy. go-agent patterns only.
 
