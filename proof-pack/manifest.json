@@ -1,0 +1,20 @@
+{
+ "journey": "Mobile bottom tab bar in Bar navigation; non-Bar drawer keeps its layout; rail-sub hidden in Bar",
+ "artifacts": [
+  {
+   "path": "proof-pack/mobile-nav-receipt.txt",
+   "kind": "receipt"
+  },
+  {
+   "path": "docs/proof-pack/mobile-nav.json",
+   "kind": "qc-manifest"
+  }
+ ],
+ "budget": {
+  "shell_raw": 200348,
+  "shell_gzip": 54676,
+  "deferred_raw": 43352,
+  "deferred_gzip": 14732
+ },
+ "device": "UNVERIFIED"
+}

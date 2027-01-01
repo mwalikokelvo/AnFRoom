@@ -1,0 +1,19 @@
+{
+ "checker": "tools/ui_proofpack_check.py run in CI (independent of the slice author)",
+ "gestures": [
+  {
+   "alternative": "scroll up deliberately, focus the top actions, or stop scrolling to restore them",
+   "name": "fast downward scroll hides top actions (mobile-nav.js)"
+  }
+ ],
+ "maker": "mobile-nav slice author",
+ "source": "CSS-declared minima in anfroom/static/styles.css (rail button min-height 3.5rem in Bar tab bar), not device-measured; device proof remains UNVERIFIED until a screenshot pack with measured targets replaces these declarations",
+ "surface": "AnFRoom mobile bottom tab bar (anfroom/static)",
+ "targets": [
+  {
+   "height": 56,
+   "name": "Bar tab bar rail button min-height 3.5rem",
+   "width": 48
+  }
+ ]
+}
