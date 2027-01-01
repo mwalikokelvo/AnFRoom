@@ -371,27 +371,15 @@ fieldset input[type=checkbox]{min-height:auto;width:auto}
   box-shadow:var(--shadow);backdrop-filter:blur(20px) saturate(140%);
 }
 .update-dialog::backdrop{background:rgba(1,6,5,.55);backdrop-filter:blur(4px)}
-.update-head{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
-.update-badge{display:inline-flex;align-items:center;padding:.2rem .6rem;
-  border-radius:999px;background:var(--accent,#c9a227);color:#10201b;
-  font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-.update-head h2{margin:0}
-.update-whatsnew{margin:.6rem 0;padding:.6rem .8rem;border-radius:.8rem;
-  background:rgba(255,255,255,.06)}
-.update-whatsnew strong{display:block;font-size:.82rem;letter-spacing:.03em;
-  text-transform:uppercase;margin:0 0 .25rem}
-.update-whatsnew ul{margin:0;padding-left:1.1rem;line-height:1.45}
-.update-installover{line-height:1.45}
-@media (prefers-reduced-motion:no-preference){
-  .update-dialog[open]{animation:update-in .24s ease-out}}
-@keyframes update-in{from{opacity:0;transform:translateY(10px)}
-  to{opacity:1;transform:none}}
+.update-notes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;
+  overflow:auto;color:var(--muted)}
 .update-actions button{flex:1 1 8rem}
 .update-dialog h2,.update-dialog p{color:#eafff7}
 .update-dialog .meta{color:#b9dcd2}
 .update-dialog button.secondary{background:transparent;color:#5eead4;border-color:#5eead4}
 .update-after{margin-top:.8rem;display:flex;gap:.5rem;flex-wrap:wrap}
 .update-progress{width:100%;height:1rem;margin:.6rem 0;accent-color:var(--accent,#c9a227)}
+.update-chooser{flex-wrap:wrap;margin:.4rem 0}
 @supports not (backdrop-filter:blur(1px)){
   .update-dialog{background:#0a2420}
   .update-dialog::backdrop{background:rgba(1,6,5,.8)}

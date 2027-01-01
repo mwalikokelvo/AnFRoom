@@ -88,7 +88,7 @@ DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_400
 LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "analytics.js", "tips.js", "security-desk.js",
         "agent-guard.js", "self-improve.js", "app-shelf.js",
-        "key-shield.js", "update.js", "seven-layers.js",
+        "key-shield.js", "update.js", "update.css", "seven-layers.js",
         "stack-desk.js", "drift-gates.js", "paved-paths.js",
         "fresh-probe.js", "factory-dispatch.js", "signal.js",
         "listing-pack.js", "decisions.js", "control-room.js",
@@ -107,6 +107,9 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "app-shelf.js": (6_700, 2_600),
              "key-shield.js": (8_600, 3_200),
              "update.js": (13_700, 4_500),
+             # update.css: popup-only styles, lazy with update.js so
+             # the shell cap stands (measured ~700/320)
+             "update.css": (900, 420),
              "code.js": (11_800, 3_700),
              "seven-layers.js": (6_200, 2_400),
              "stack-desk.js": (4_600, 1_850),

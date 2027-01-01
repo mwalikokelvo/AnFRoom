@@ -62,7 +62,7 @@ class ReleaseInfoTest(unittest.TestCase):
         self.assertEqual(info["current"], "0.1.0")
         self.assertIsInstance(info["notes"], list)
         self.assertLessEqual(len(info["notes"]), 3)
-        self.assertNotIn("licence", info)
+        self.assertIn("no licence file", info["licence"])
         # Checksum asset skipped; the real asset is offered with size.
         self.assertEqual(info["asset"]["name"], "anfroom.zip")
         self.assertEqual(info["asset"]["size"], 123456)
@@ -76,6 +76,13 @@ class ReleaseInfoTest(unittest.TestCase):
                 "## Linux\n- Linux-only fix\n")
         self.assertEqual(brief_notes(body),
                          ["Faster sync", "Clearer popup", "Fixed a crash"])
+        traps = ("## Shared improvements\n- Faster downloads for everyone\n"
+                 "Machine learning notes:\n- Smarter suggestions\n"
+                 "## Windows and Android\n- Platform section line\n"
+                 "- Generic closer")
+        self.assertEqual(brief_notes(traps),
+                         ["Faster downloads for everyone",
+                          "Smarter suggestions", "Generic closer"])
         self.assertEqual(brief_notes(None), [])
         self.assertLessEqual(len(brief_notes("x" * 900)[0]), 90)
 

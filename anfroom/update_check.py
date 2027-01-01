@@ -91,24 +91,32 @@ def _clean_text(value, limit):
 
 _PLATFORMS = ("android", "windows", "linux", "macos", "mac", "ios")
 _NOTE_NOISE = re.compile(
-    r"\b(download|install|uninstall|checksum|sha-?256|verify|signature|"
-    r"smartscreen|extract|tarball|full changelog|licen[cs]e|assets?)\b|"
-    r"\.(apk|exe|dmg|appimage|tar\.gz|zip|msi)\b", re.I)
+    r"\bsha-?256\b|\bchecksum\b|do not uninstall|smartscreen|"
+    r"full changelog|\.(apk|exe|dmg|appimage|tar\.gz|zip|msi)\b|"
+    r"^(download|install|uninstall|verify|extract|run|open)\b[^.]*"
+    r"\b(file|installer|app|update|folder|image)\b", re.I)
+
+
+def _platforms_in(text):
+    return {"macos" if p == "mac" else p for p in _PLATFORMS
+            if re.search(r"\b" + p + r"\b", text)}
 
 
 def brief_notes(value):
     """What's new, brief and plain: at most 3 short bullets.
 
     Release bodies are markdown walls with every platform's download
-    instructions; none of that reaches the popup. Headings, links,
-    code, tables, platform-named sections/lines and download/checksum
-    lines are dropped and markdown marks stripped. The server does not
-    know the client's platform, so platform-specific lines are dropped
-    rather than risk showing another platform's instructions.
+    instructions; none of that reaches the popup. Headings and plain
+    labels naming a platform, download/checksum lines, links, code
+    and tables are dropped and markdown marks stripped. The server
+    does not know the client's platform, so platform-specific lines
+    are dropped rather than risk another platform's instructions;
+    generic bullets (including substring traps like "Shared" and
+    "Machine") are kept.
     """
     if not isinstance(value, str):
         return []
-    out, section, fenced = [], "", False
+    out, section, fenced = [], None, False  # None generic, set, "skip"
     for raw in value.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
         line = "".join(c for c in raw if c == "\t" or ord(c) >= 32).strip()
         if line.startswith("```"):
@@ -116,19 +124,25 @@ def brief_notes(value):
             continue
         if fenced or not line or line.startswith("|"):
             continue
-        if re.match(r"#{1,6}\s", line):
-            head = line.lower()
-            section = "skip" if (
-                any(p in head for p in _PLATFORMS) or
-                re.search(r"download|install|checksum|sha|verify|assets",
-                          head)) else ""
+        m = re.match(r"#{1,6}\s+(.*)$", line)
+        heading = m.group(1) if m else (
+            line[:-1] if re.fullmatch(r"[^:]{1,40}:", line) else None)
+        if heading is not None:
+            head = heading.lower()
+            named = _platforms_in(head)
+            section = "skip" if re.search(
+                r"\b(download|install|checksum|sha|verify|assets)\b",
+                head) else named or None
             continue
-        if section == "skip":
-            continue
+        if section is not None:
+            continue  # platform section: server must not guess
         clean = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", line)
         clean = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", clean)
+        clean = re.sub(r"\[([^\]]+)\]\[[^\]]*\]", r"\1", clean)
         clean = re.sub(r"https?://\S+", "", clean)
         clean = re.sub(r"<[^>]+>", "", clean)
+        clean = clean.replace("&amp;", "&").replace("&quot;", '"')
+        clean = clean.replace("&#39;", "'").replace("&apos;", "'")
         clean = re.sub(r"^>\s?", "", clean)
         clean = re.sub(r"^(?:[-*\u2022]|\d+[.)])\s+", "", clean)
         clean = re.sub(r"(\*\*|__|~~|`)", "", clean)
@@ -137,8 +151,10 @@ def brief_notes(value):
         clean = re.sub(r"\s+", " ", clean).strip()
         if not clean or _NOTE_NOISE.search(clean):
             continue
-        if any(re.search(r"\b" + p + r"\b", clean, re.I)
-               for p in _PLATFORMS):
+        labelled = re.match(r"^([a-z]+):\s+(.+)$", clean, re.I)
+        if labelled and labelled.group(1).lower() in _PLATFORMS:
+            continue
+        if _platforms_in(clean.lower()):
             continue
         if len(clean) > 90:
             clean = clean[:89].rstrip() + "\u2026"
@@ -281,6 +297,9 @@ def release_info(payload, current=CURRENT_VERSION):
         "asset": _asset_or_source(payload, tag.strip(), latest),
         "assets": _assets_or_source(payload, tag.strip(), latest),
         "checksums_url": _checksums_url(payload.get("assets")),
+        # Carried for honesty checks; the popup does not display it.
+        "licence": "Free and ad-free; no licence file is published "
+                   "with this release yet.",
     }
 
 

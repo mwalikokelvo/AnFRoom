@@ -1,13 +1,16 @@
-/* Auto-update dialog, lazy: app.js loads this only when an
-   update is actually available, so cold load never pays for it
-   (SPEED.md). One tap downloads inside the app with progress,
-   pause/resume, cancel, retry and SHA-256 verification; the user
-   is never rerouted to a release page or browser (Dec 28 rule).
-   Activating is an honest, labelled OS step; nothing installs or
-   restarts itself silently. Globals el/tokenKey/updateSkipKey/
-   updateSnoozeKey are app.js global-lexical, shared by classic
-   scripts. */
+/* Auto-update dialog, lazy (SPEED.md): one tap downloads in-app
+   with progress, pause/resume, cancel, retry, SHA-256 verify;
+   never rerouted to a browser. Activating is the labelled OS step.
+   Globals el/tokenKey/updateSkipKey/updateSnoozeKey from app.js. */
 let updateShownFor = "";
+/* Popup-only styles are lazy too, not shell budget. */
+if (!document.getElementById("update-popup-css")) {
+  const css = document.createElement("link");
+  css.id = "update-popup-css";
+  css.rel = "stylesheet";
+  css.href = "/update.css";
+  document.head.append(css);
+}
 function updateSize(bytes) {
   if (!bytes && bytes !== 0) return "";
   if (bytes < 1024) return bytes + " B";
@@ -18,19 +21,33 @@ function pickUpdateAsset(info) {
   const assets = Array.isArray(info.assets) ? info.assets
     : (info.asset ? [info.asset] : []);
   const ua = (navigator.userAgent || "").toLowerCase();
-  const find = (re) => assets.find((a) => re.test(a.name || "")) || null;
+  // Wrong-architecture builds are never offered when named.
+  const arch = /arm64|aarch64/.test(ua) ? "arm"
+    : /x86_64|amd64|win64|x64/.test(ua) ? "x64" : "";
+  const archOk = (a) => {
+    const name = (a.name || "").toLowerCase();
+    if (!arch) return true;
+    if (arch === "arm") return !/x86_64|amd64|x64/.test(name);
+    return !/arm64|aarch64/.test(name);
+  };
+  const find = (re) => assets.find((a) =>
+    re.test(a.name || "") && archOk(a)) || null;
   if (/android/.test(ua)) return find(/\.apk$/i);
-  if (/iphone|ipad|ipod/.test(ua)) return null; // no iOS build; dialog says so plainly
+  if (/iphone|ipad|ipod/.test(ua)) return null; // no iOS build
+  // iPad desktop agent: Macintosh UA + touch points.
+  if (/macintosh|mac os/.test(ua) && navigator.maxTouchPoints > 1)
+    return null;
   if (/windows/.test(ua)) return find(/windows.*\.exe$/i) ||
     find(/windows.*\.zip$/i);
   if (/macintosh|mac os/.test(ua)) return find(/\.dmg$/i) ||
     find(/mac.*\.zip$/i);
   if (/linux|x11/.test(ua)) return find(/\.appimage$/i) ||
     find(/linux.*\.tar\.gz$/i);
-  return assets.length === 1 ? assets[0] : null; // never guess a platform
+  // Unknown agent: source zip only, never a guess.
+  return assets.length === 1 && /-source\.zip$/i.test(assets[0].name || "")
+    ? assets[0] : null;
 }
 function updateActivateLabel(name) {
-  // Honest OS step after the in-app download: no silent installs.
   const ua = (navigator.userAgent || "").toLowerCase();
   if (/\.apk$/i.test(name)) return "Android will ask you to " +
     "confirm installing over the existing app.";
@@ -107,17 +124,18 @@ function showUpdate(info) {
     }
     const size = chosen.size != null ? updateSize(chosen.size) + " · " : "";
     const large = chosen.size >= 20971520 ? " Wi-Fi recommended." : "";
-    const checked = (chosen.sha256 || info.checksums_url)
+    const checked = chosen.sha256
       ? " Checked before install."
-      : " No published check for this file.";
+      : info.checksums_url
+        ? " Published sums are checked when they list this file."
+        : " No published check for this file.";
     detail.textContent = size + "Downloads here in the app." +
       large + checked;
   }
   if (!chosen) now.disabled = true;
   if (info.rate_limited) {
-    const note = el("p", "GitHub is rate-limiting the app-build " +
-      "list right now, so only the source update can download. " +
-      "Check again for the app build — still inside this app.", "meta");
+    const note = el("p", "Rate-limited right now; only the " +
+      "source update can download. Check again in-app.", "meta");
     const again = el("button", "Check again", "secondary");
     again.type = "button";
     again.addEventListener("click", async () => {
@@ -131,8 +149,8 @@ function showUpdate(info) {
         if (fresh && fresh.available && !fresh.rate_limited) {
           updateShownFor = ""; dlg.close(); showUpdate(fresh); return;
         }
-        note.textContent = "Still rate-limited. The source update " +
-          "below still downloads in the app.";
+        note.textContent = "Still rate-limited; source update " +
+          "still downloads in-app.";
       } catch (e) { note.textContent = "Check failed: " + e.message; }
       again.disabled = false;
     });
@@ -284,6 +302,7 @@ function showUpdate(info) {
 globalThis.showUpdate = showUpdate;
 /* Manual check: honest status, bypasses skip/snooze. */
 globalThis.manualUpdateCheck = function () {
+  updateShownFor = ""; // a manual check may always reopen the popup
   const el2 = document.getElementById("update-status");
   const say = (s) => { if (el2) el2.textContent = s; };
   say("Checking\u2026");
