@@ -91,7 +91,7 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "listing-pack.js", "decisions.js", "control-room.js",
         "bridge.js", "retention.js", "fleet-board.js",
         "nav.css", "nav.js", "ack-forms.js",
-        "folderlib.js", "moderation.js")
+        "folderlib.js", "moderation.js", "bootstrap.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -141,7 +141,11 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # from app.js Dec 31 (folderlib+fleet union shell was
              # 55,026 gz, 26 over cap); lazy on first More open,
              # measured 3,270/1,034, shell after 198,397/54,442
-             "moderation.js": (3_600, 1_200)}
+             "moderation.js": (3_600, 1_200),
+             # bootstrap: first-run only, lazy when /health says
+             # required; createElement/textContent form measured
+             # 1,761/883, shell after 199,603/54,500 (cap stands)
+             "bootstrap.js": (1_900, 980)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 

@@ -16,7 +16,8 @@ from anfroom import Room
 from anfroom.hardening import (RateLimiter, WebPolicy, backup_database,
                                 restore_database, verify_backup)
 from anfroom.imports import check_public_https_url, loads_bounded
-from anfroom.server import handle_github_webhook, make_handler
+from anfroom.server import (ensure_bootstrap_code,
+                            handle_github_webhook, make_handler)
 
 POSIX = os.name == "posix"
 
@@ -182,8 +183,14 @@ class HttpBody(unittest.TestCase):
             self.assertLess(time.monotonic() - started, 4)
 
     def test_bootstrap_registration_still_works(self):
-        port = self._serve(room=Room(":memory:"))
-        body = json.dumps({"args": {"name": "owner"}}).encode()
+        room = Room(":memory:")
+        code = ensure_bootstrap_code(room)
+        port = self._serve(room=room)
+        body = json.dumps({"args": {"name": "mallory"}}).encode()
+        self.assertEqual(self.status(self.post(
+            body, path="/api/register_agent", port=port)), 403)
+        body = json.dumps({"args": {"name": "owner",
+                                    "bootstrap_code": code}}).encode()
         self.assertEqual(self.status(self.post(
             body, path="/api/register_agent",
             token="dummy-not-real", port=port)), 200)

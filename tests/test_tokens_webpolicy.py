@@ -6,7 +6,8 @@ from unittest import mock
 from anfroom import Room
 from anfroom import tokens as tokens_mod
 from anfroom.hardening import RateLimiter, WebPolicy, parse_host
-from anfroom.server import dispatch, handle_github_webhook, make_handler
+from anfroom.server import (dispatch, ensure_bootstrap_code,
+                            handle_github_webhook, make_handler)
 
 
 class TokenLifecycle(unittest.TestCase):
@@ -431,6 +432,7 @@ class HttpBoundary(unittest.TestCase):
 
     def test_bootstrap_still_works_then_closes(self):
         r = Room(":memory:")
+        code = ensure_bootstrap_code(r)
         srv = ThreadingHTTPServer(("127.0.0.1", 0),
                                   make_handler(r, policy=WebPolicy({})))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -438,9 +440,12 @@ class HttpBoundary(unittest.TestCase):
         port = srv.server_address[1]
         old, self.port = self.port, port
         try:
+            self.assertEqual(self.call(
+                "POST", "/api/register_agent", {"Host": f"localhost:{port}"},
+                {"args": {"name": "mallory"}})[0], 403)
             status, _, body = self.call(
                 "POST", "/api/register_agent", {"Host": f"localhost:{port}"},
-                {"args": {"name": "owner", "role": "owner"}})
+                {"args": {"name": "owner", "bootstrap_code": code}})
             self.assertEqual(status, 200, body)
             self.assertIn("token", json.loads(body))
             # Once an owner exists the no-Origin/no-Bearer door closes.

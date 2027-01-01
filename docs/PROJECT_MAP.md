@@ -107,7 +107,7 @@ Cross-checked against `HARDENING.md`, `SHIP_CHECK.md` (S01-S22),
 | Item | Status | Evidence / limit |
 |---|---|---|
 | Input validation | Present | Bounds/allowlists at registration and domain boundaries, secret scanner blocks token-like posts, body/params must be objects |
-| Auth | Present | Step 4. Limits: bootstrap race G1, no token expiry/rotation G4 |
+| Auth | Present | Step 4. Bootstrap lock (one-time console code, G1 closed) and token expiry/rotation (`anfroom/tokens.py`, G4 was stale) |
 | RLS-equivalent | Partial | Step 4: application-level membership/participant/owner checks |
 | SQL injection | Present | Parameterized queries throughout; the three f-string SQL sites interpolate only hardcoded table names (`core.py` migrations/export) or `sqlite_master` names (`hardening.py`), never caller input |
 | XSS | Present | Frontend renders with `textContent` (no `innerHTML`/`eval` found), strict CSP `default-src 'self'`, nosniff. Token in `localStorage` is why this must stay true |
@@ -150,12 +150,19 @@ Cross-checked against `HARDENING.md`, `SHIP_CHECK.md` (S01-S22),
 Severity is for the actual deployment — loopback, private, one user —
 not for a hypothetical public SaaS.
 
-- **G1 Medium — bootstrap owner race.** First `register_agent` becomes
-  owner. Atomic under lock and rate-limited, but if a tunnel is exposed
-  before bootstrap, the first caller wins. Fix shape: one-time bootstrap
-  token printed locally, or refuse bootstrap unless the request is
-  loopback-direct. Until then: bootstrap before any tunnel (operations
-  checklist says so).
+- **G1 Closed — bootstrap owner race.** First `register_agent` becomes
+  owner only with the one-time bootstrap code printed in the local
+  server console at startup (shown in-app on Android as selectable
+  text with a Copy button; hash-only storage, constant-time check,
+  burned on first successful use, in-process copy cleared on burn,
+  failed attempts audited without the code and rate-limited:
+  register 10/min and auth-failure 20/min per client). No
+  time-based expiry by design: the code stays valid until first
+  successful use or restart, and restart is the recovery path for
+  a lost code (a fresh code is issued, the lost one invalidated).
+  An exposed tunnel before bootstrap no longer lets the first
+  caller win. Device/phone first-run flow UNVERIFIED until a
+  real-device pass.
 - **G2 Medium-low — no Host/Origin validation.** Wire the existing
   `security_ledger.csrf_check` idea into `server.py` for state-changing
   requests and validate `Host` against loopback/tunnel names
@@ -164,11 +171,12 @@ not for a hypothetical public SaaS.
 - **G3 Low — unauthenticated, unlimited `tools/list`; unlimited GET.**
   Tool names only, loopback only. Fix shape: rate-limit by client like
   dispatch; keep `/health` cheap and open.
-- **G4 Medium — no token expiry or rotation.** Revoke works for agents,
-  but the owner cannot revoke themselves and no reissue path exists, so
-  a leaked owner token means database surgery. Fix shape: owner token
-  rotation requiring the current token, audited, plus a documented
-  offline recovery. Own PR, auth tests first.
+- **G4 Closed (this entry was stale) — token expiry and rotation.**
+  `anfroom/tokens.py` already provides hashed id-prefixed tokens per
+  agent with expiry, owner-only issue/rotate/revoke/revoke-all,
+  zero-default rotation grace, redacted audit, and a CLI recovery path
+  against the database file. A leaked owner token is rotated or
+  revoked, not database surgery.
 - **G5 Low — no foreign keys / WAL / busy_timeout.** Single-process
   loopback today, so impact is small; FKs on existing data need a
   migration plan, not a pragma flip.
