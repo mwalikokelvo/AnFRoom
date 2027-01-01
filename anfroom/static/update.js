@@ -32,7 +32,7 @@ function pickUpdateAsset(info) {
   return list.length === 1 && /-source\.zip$/i.test(list[0].name || "") ? list[0] : null;
 }
 function activateLabel(name) {
-  if (/\.apk$/i.test(name)) return "Android asks to confirm install-over.";
+  if (/\.apk$/i.test(name)) return "Android asks to confirm install.";
   if (/\.exe$/i.test(name)) return "Run the installer; your room data is kept.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in.";
   if (/\.appimage$/i.test(name)) return "Make it executable and run it.";
