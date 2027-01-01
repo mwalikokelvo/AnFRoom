@@ -56,6 +56,9 @@ STATIC_FILES = {
     "/workflow-files.js": ("workflow-files.js", "text/javascript; charset=utf-8"),
     "/intake.js": ("intake.js", "text/javascript; charset=utf-8"),
     "/motion.css": ("motion.css", "text/css; charset=utf-8"),
+    "/nav.css": ("nav.css", "text/css; charset=utf-8"),
+    "/nav.js": ("nav.js", "text/javascript; charset=utf-8"),
+    "/ack-forms.js": ("ack-forms.js", "text/javascript; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -270,7 +273,21 @@ E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
 PORTABLE_METHODS = {"portable_put", "portable_import",
                     "portable_export", "portable_list"}
 
+
 BOOTSTRAP_CODE_KEY = "bootstrap_code_hash"
+
+# Code issued by serve() in this process, for the Android host UI
+# (a phone has no console). Never exposed over HTTP. Cleared the
+# moment the code burns or an owner is found to exist, so a stale
+# code can never be re-shown in the same process.
+_current_bootstrap_code = None
+
+def _clear_current_bootstrap_code():
+    global _current_bootstrap_code
+    _current_bootstrap_code = None
+
+def current_bootstrap_code():
+    return _current_bootstrap_code
 
 def _has_owner(room):
     return bool(room.db.execute(
@@ -279,19 +296,24 @@ def _has_owner(room):
 def ensure_bootstrap_code(room):
     """Issue the one-time first-owner code, or None once an owner exists.
 
-    Only the SHA-256 hash is stored; the code itself is returned to the
-    local server console (on Android, shown in the app) and nowhere else. Every start while the room
-    is still unbootstrapped mints a fresh code, so a code from an
-    earlier console scrollback is already dead. Direct database access
-    remains total control (see tokens.py), so this guards the network
-    surface: an exposed tunnel before bootstrap no longer lets the
-    first caller become owner.
+    Only the SHA-256 hash is stored; the code itself is returned to
+    the local server console (on Android, shown in the app) and
+    nowhere else. Every start while the room is still
+    unbootstrapped mints a fresh code, so a code from an earlier
+    console scrollback is already dead. There is no time-based
+    expiry: a long-running server's code stays valid until first
+    successful use or restart, and restart is the recovery path
+    for a lost code (it invalidates the lost one). Direct
+    database access remains total control (see tokens.py), so
+    this guards the network surface: an exposed tunnel before
+    bootstrap no longer lets the first caller become owner.
     """
     with room.lock:
         if _has_owner(room):
             room.db.execute("DELETE FROM settings WHERE key=?",
                             (BOOTSTRAP_CODE_KEY,))
             room.db.commit()
+            _clear_current_bootstrap_code()
             return None
         code = secrets.token_urlsafe(24)
         room.db.execute(
@@ -320,14 +342,6 @@ def _check_bootstrap_code(room, presented):
     if not hmac.compare_digest(digest, row[0]):
         room._audit("", "bootstrap_failed", "mismatch")
         raise PermissionError("bootstrap code invalid")
-
-
-_current_bootstrap_code = None
-
-def current_bootstrap_code():
-    """Code issued by serve() in this process, for the Android host UI
-    (a phone has no console). Never exposed over HTTP."""
-    return _current_bootstrap_code
 
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
@@ -366,11 +380,15 @@ def _dispatch(room, token, method, args):
             if args.get("role", "agent") == "owner": raise PermissionError("cannot invite another owner")
             return room.register_agent(args["name"], args.get("role", "agent"),
                                        args.get("capabilities"), args.get("kind"), args.get("email"))
+        # dispatch() holds room.lock across this whole branch, so
+        # check + register + burn is atomic: a concurrent replay
+        # of the same code cannot also become owner.
         _check_bootstrap_code(room, args.get("bootstrap_code"))
         owner = room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
         # Burn only after owner exists: rejected name/email keeps code.
         room.db.execute("DELETE FROM settings WHERE key=?", (BOOTSTRAP_CODE_KEY,))
         room.db.commit()
+        _clear_current_bootstrap_code()
         room._audit(owner["agent_id"], "bootstrap_used", "console code")
         return owner
     actor = room.auth(token)

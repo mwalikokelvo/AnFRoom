@@ -152,11 +152,17 @@ not for a hypothetical public SaaS.
 
 - **G1 Closed — bootstrap owner race.** First `register_agent` becomes
   owner only with the one-time bootstrap code printed in the local
-  server console at startup (shown in-app on Android; hash-only storage,
-  constant-time check, burned on first use, replaced on restart while
-  unbootstrapped, failed attempts audited and rate-limited). An exposed
-  tunnel before bootstrap no longer lets the first caller win. Device/
-  phone first-run flow UNVERIFIED until a real-device pass.
+  server console at startup (shown in-app on Android as selectable
+  text with a Copy button; hash-only storage, constant-time check,
+  burned on first successful use, in-process copy cleared on burn,
+  failed attempts audited without the code and rate-limited:
+  register 10/min and auth-failure 20/min per client). No
+  time-based expiry by design: the code stays valid until first
+  successful use or restart, and restart is the recovery path for
+  a lost code (a fresh code is issued, the lost one invalidated).
+  An exposed tunnel before bootstrap no longer lets the first
+  caller win. Device/phone first-run flow UNVERIFIED until a
+  real-device pass.
 - **G2 Medium-low — no Host/Origin validation.** Wire the existing
   `security_ledger.csrf_check` idea into `server.py` for state-changing
   requests and validate `Host` against loopback/tunnel names

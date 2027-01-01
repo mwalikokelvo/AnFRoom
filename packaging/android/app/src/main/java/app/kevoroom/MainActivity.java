@@ -1,6 +1,10 @@
 package app.kevoroom;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -235,6 +239,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String error = null;
             String localUrl = null;
+            String bootstrapCode = null;
             try {
                 if (!Python.isStarted()) {
                     Python.start(new AndroidPlatform(this));
@@ -245,7 +250,7 @@ public class MainActivity extends Activity {
                         .callAttr("bootstrap_code");
                 if (code != null && !code.toString().isEmpty()
                         && !"None".equals(code.toString())) {
-                    toast("First run bootstrap code: " + code.toString());
+                    bootstrapCode = code.toString();
                 }
                 if (!isBoundLocalUrl(localUrl)) {
                     throw new IOException("invalid bound room URL");
@@ -255,15 +260,51 @@ public class MainActivity extends Activity {
             }
             final String failure = error;
             final String boundUrl = localUrl;
+            final String firstRunCode = bootstrapCode;
             runOnUiThread(() -> {
                 if (generation != localGeneration || isFinishing() || isDestroyed()) return;
                 if (failure == null) {
                     showWeb(boundUrl);
+                    if (firstRunCode != null) {
+                        showBootstrapCode(firstRunCode);
+                    }
                 } else {
                     showMessage("Room failed to start: " + failure);
                 }
             });
         }).start();
+    }
+
+    /** First-run code as selectable in-app text with a Copy
+     *  button: a 32-character code in a toast cannot be read
+     *  back accurately or copied into the first-run form.
+     *  Shown only while no owner exists; the server clears the
+     *  in-process code the moment it burns. Device proof of
+     *  this dialog is still owed (UNVERIFIED). */
+    private void showBootstrapCode(String code) {
+        TextView view = new TextView(this);
+        view.setText(code);
+        view.setTextIsSelectable(true);
+        view.setTextSize(18);
+        view.setPadding(48, 32, 48, 32);
+        new AlertDialog.Builder(this)
+                .setTitle("First run: bootstrap code")
+                .setMessage("No owner yet. Copy this one-time code "
+                        + "into the first-run form. It burns on "
+                        + "first use; restarting the app replaces it.")
+                .setView(view)
+                .setPositiveButton("Copy code", (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager)
+                            getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(
+                                ClipData.newPlainText(
+                                        "bootstrap code", code));
+                    }
+                    toast("Bootstrap code copied.");
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     private static boolean isBoundLocalUrl(String value) {

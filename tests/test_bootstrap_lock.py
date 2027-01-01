@@ -6,9 +6,13 @@ the lock guards the network surface in server.dispatch.
 """
 import hashlib
 import json
+import threading
 import unittest
+from pathlib import Path
 
+from anfroom import server as server_mod
 from anfroom.core import Room
+from anfroom.hardening import RateLimiter, RateLimitError
 from anfroom.server import (current_bootstrap_code, dispatch,
                             ensure_bootstrap_code, health)
 
@@ -140,6 +144,93 @@ class BootstrapLock(unittest.TestCase):
         dispatch(self.room, None, "register_agent",
                  {"name": "owner", "bootstrap_code": code})
         self.assertFalse(health(self.room)[1]["bootstrap_required"])
+
+
+class BootstrapReviewFixes(unittest.TestCase):
+    """Independent-review findings: clear-on-burn, atomic replay,
+    lockout actually engaging, no innerHTML in the first-run form."""
+
+    def setUp(self):
+        self.room = Room(":memory:")
+        server_mod._current_bootstrap_code = None
+
+    def tearDown(self):
+        server_mod._current_bootstrap_code = None
+
+    def test_burn_clears_in_process_code(self):
+        code = ensure_bootstrap_code(self.room)
+        # Simulate serve() holding the issued code for the host UI.
+        server_mod._current_bootstrap_code = code
+        self.assertEqual(current_bootstrap_code(), code)
+        dispatch(self.room, None, "register_agent",
+                 {"name": "owner", "bootstrap_code": code})
+        # Burned code must not be re-showable in the same process.
+        self.assertIsNone(current_bootstrap_code())
+
+    def test_owner_exists_clears_in_process_code(self):
+        self.room.register_agent("owner", "owner")
+        server_mod._current_bootstrap_code = "stale-code"
+        self.assertIsNone(ensure_bootstrap_code(self.room))
+        self.assertIsNone(current_bootstrap_code())
+
+    def test_concurrent_replay_registers_exactly_one_owner(self):
+        code = ensure_bootstrap_code(self.room)
+        server_mod._current_bootstrap_code = code
+        barrier = threading.Barrier(2)
+        results = []
+
+        def attempt(name):
+            barrier.wait(timeout=10)
+            try:
+                results.append(("ok", dispatch(
+                    self.room, None, "register_agent",
+                    {"name": name, "bootstrap_code": code})))
+            except PermissionError as e:
+                results.append(("refused", str(e)))
+
+        threads = [threading.Thread(target=attempt, args=(n,))
+                   for n in ("owner-a", "owner-b")]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+        self.assertEqual(sorted(r[0] for r in results),
+                         ["ok", "refused"])
+        owners = self.room.db.execute(
+            "SELECT COUNT(*) FROM agents WHERE role='owner'"
+        ).fetchone()[0]
+        self.assertEqual(owners, 1)
+        self.assertIsNone(current_bootstrap_code())
+
+    def test_lockout_actually_engages_with_real_limiter(self):
+        # hardening.RateLimiter defaults: register_agent 10/60s and
+        # auth_failure 20/60s per client. Bucket-hit is not proof;
+        # the 11th registration attempt in the window must 429.
+        ensure_bootstrap_code(self.room)
+        limiter = RateLimiter()
+        for _ in range(10):
+            with self.assertRaises(PermissionError) as ctx:
+                dispatch(self.room, None, "register_agent",
+                         {"name": "mallory", "bootstrap_code": "nope"},
+                         limiter=limiter, client_key="203.0.113.9")
+            self.assertNotIsInstance(ctx.exception, RateLimitError)
+        with self.assertRaises(RateLimitError):
+            dispatch(self.room, None, "register_agent",
+                     {"name": "mallory", "bootstrap_code": "nope"},
+                     limiter=limiter, client_key="203.0.113.9")
+        # A different client is unaffected by the lockout.
+        with self.assertRaises(PermissionError) as ctx:
+            dispatch(self.room, None, "register_agent",
+                     {"name": "mallory", "bootstrap_code": "nope"},
+                     limiter=limiter, client_key="203.0.113.10")
+        self.assertNotIsInstance(ctx.exception, RateLimitError)
+
+    def test_bootstrap_js_has_no_innerhtml(self):
+        js = (Path(server_mod.STATIC) / "bootstrap.js").read_text(
+            encoding="utf-8")
+        self.assertNotIn(".innerHTML", js)
+        self.assertIn("textContent", Path(
+            server_mod.STATIC, "app.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

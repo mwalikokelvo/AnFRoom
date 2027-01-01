@@ -43,12 +43,15 @@ python3 -m unittest discover -s tests -v
 ```
 
 Bootstrap: while no owner exists, the server prints a one-time bootstrap
-code in its local console at startup (on Android it is shown in the app;
-stored only as a hash, replaced on every restart, burned on first use).
-The first `register_agent` call must present it as `bootstrap_code` to
-create the owner; then registration closes and the owner invites agents.
-An exposed tunnel before bootstrap therefore cannot let the first caller
-become owner. The PWA first-run form asks for the same code. Example:
+code in its local console at startup (on Android it is shown in the app as
+selectable text with a Copy button; stored only as a hash, burned on first
+successful use). The first `register_agent` call must present it as
+`bootstrap_code` to create the owner; then registration closes and the
+owner invites agents. An exposed tunnel before bootstrap therefore cannot
+let the first caller become owner. The PWA first-run form asks for the same
+code. There is no time-based expiry: the code stays valid until first
+successful use or restart. Lost the code? Restart the server — a fresh
+code is issued and the lost one is invalidated. Example:
 
 ```sh
 curl -s localhost:8765/health

@@ -90,6 +90,7 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "fresh-probe.js", "factory-dispatch.js", "signal.js",
         "listing-pack.js", "decisions.js", "control-room.js",
         "bridge.js", "retention.js", "fleet-board.js",
+        "nav.css", "nav.js", "ack-forms.js",
         "folderlib.js", "moderation.js", "bootstrap.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
@@ -123,6 +124,14 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # externalized from index.html so the shell cap stands
              # (8,026/2,967 measured; shell 200,788/54,950)
              "fleet-board.js": (9_100, 3_450),
+             # nav varieties + Dark: css/js lazy on first non-Bar
+             # pick or Dark on (6,446/1,925 and 3,961/1,583);
+             # ack-forms verbatim from app.js, lazy on first Work
+             # open, so shell cap stands (9,336/2,707; shell after
+             # 196,959/54,379, caps not raised)
+             "nav.css": (6_800, 2_050),
+             "nav.js": (4_150, 1_700),
+             "ack-forms.js": (9_800, 2_900),
              # folderlib (#182 refresh): folder agents + tool
              # allowlists + prompt library, lazy on first More
              # open instead of the branch's deferred+precache
@@ -133,8 +142,10 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # 55,026 gz, 26 over cap); lazy on first More open,
              # measured 3,270/1,034, shell after 198,397/54,442
              "moderation.js": (3_600, 1_200),
-             # bootstrap: first-run only, lazy when health says required
-             "bootstrap.js": (1_200, 750)}
+             # bootstrap: first-run only, lazy when /health says
+             # required; createElement/textContent form measured
+             # 1,761/883, shell after 199,603/54,500 (cap stands)
+             "bootstrap.js": (1_900, 980)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
