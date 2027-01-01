@@ -28,7 +28,7 @@ drop.addEventListener("drop", onDrop);
 def make_root(css=GOOD_CSS, js=GOOD_JS, manifest=None):
     tmp = tempfile.TemporaryDirectory()
     root = pathlib.Path(tmp.name)
-    static = root / "kevoroom" / "static"
+    static = root / "anfroom" / "static"
     static.mkdir(parents=True)
     (static / "styles.css").write_text(css, encoding="utf-8")
     (static / "app.js").write_text(js, encoding="utf-8")

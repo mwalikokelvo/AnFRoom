@@ -6,7 +6,7 @@ dashboard fixes, design tips, QC-agent governance). Each rule fails
 loudly and names its replacement (correction -> check):
 
 - UIP-001 gesture-only path ban. A swipe / long-press / touch / drag /
-  hover handler in kevoroom/static must carry a visible alternative
+  hover handler in anfroom/static must carry a visible alternative
   marker within 6 lines: `gesture-alternative: <what a person taps
   instead, >=12 chars>`. A gesture is never the only path
   (WCAG 2.5.1 / 2.5.7). Replacement: add a button/menu equivalent,
@@ -80,10 +80,10 @@ def to_px(value):
 
 
 def check_gestures(root, problems):
-    static = root / "kevoroom" / "static"
+    static = root / "anfroom" / "static"
     checked = 0
     if not static.is_dir():
-        problems.append("UIP-001 kevoroom/static missing; "
+        problems.append("UIP-001 anfroom/static missing; "
                         "nothing to check is a failure, not a pass")
         return checked
     for path in sorted(static.rglob("*")):
@@ -262,13 +262,13 @@ def check(root):
     problems = []
     gestures = check_gestures(root, problems)
     css_texts = {}
-    static = root / "kevoroom" / "static"
+    static = root / "anfroom" / "static"
     if static.is_dir():
         for path in sorted(static.rglob("*.css")):
             css_texts[path.relative_to(root).as_posix()] = \
                 path.read_text(encoding="utf-8", errors="replace")
     if not css_texts:
-        problems.append("UIP-002/003 no CSS under kevoroom/static; "
+        problems.append("UIP-002/003 no CSS under anfroom/static; "
                         "nothing to check is a failure, not a pass")
     radius = check_radius(css_texts, problems)
     targets = check_tap_targets(css_texts, problems)
