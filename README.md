@@ -42,12 +42,20 @@ python3 -m anfroom            # http://127.0.0.1:8765, db anfroom.db
 python3 -m unittest discover -s tests -v
 ```
 
-Bootstrap: first `register_agent` call creates the owner, then registration
-closes; the owner invites agents. Example:
+Bootstrap: while no owner exists, the server prints a one-time bootstrap
+code in its local console at startup (on Android it is shown in the app as
+selectable text with a Copy button; stored only as a hash, burned on first
+successful use). The first `register_agent` call must present it as
+`bootstrap_code` to create the owner; then registration closes and the
+owner invites agents. An exposed tunnel before bootstrap therefore cannot
+let the first caller become owner. The PWA first-run form asks for the same
+code. There is no time-based expiry: the code stays valid until first
+successful use or restart. Lost the code? Restart the server — a fresh
+code is issued and the lost one is invalidated. Example:
 
 ```sh
 curl -s localhost:8765/health
-curl -s localhost:8765/api/register_agent -d '{"args":{"name":"owner","role":"owner"}}'
+curl -s localhost:8765/api/register_agent -d '{"args":{"name":"owner","bootstrap_code":"<code from the server console>"}}'
 curl -s localhost:8765/mcp -H "Authorization: Bearer <token>" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
 ```
