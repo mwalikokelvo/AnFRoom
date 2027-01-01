@@ -13,12 +13,12 @@ import shutil
 import subprocess
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.fleet import (Job, Machine, NodeRegistry, fleet_summary,
+from anfroom.core import Room
+from anfroom.fleet import (Job, Machine, NodeRegistry, fleet_summary,
                             manual_health, render_board, route)
-from kevoroom.server import STATIC_FILES, dispatch
+from anfroom.server import STATIC_FILES, dispatch
 
-STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 NOW = 1_000_000.0
 
 
@@ -26,16 +26,16 @@ def fleet():
     return [
         Machine("laptop", role="controller", os="windows", awake=False,
                 capabilities=frozenset({"agent-thread"}),
-                projects=frozenset({"KevoRoom"})),
+                projects=frozenset({"AnFRoom"})),
         Machine("linux-box", always_on=True, load=3,
                 capabilities=frozenset({"agent-thread", "ci", "linux-vm",
                                         "windows-vm"}),
-                projects=frozenset({"KevoRoom"})),
+                projects=frozenset({"AnFRoom"})),
         Machine("mini", os="macos", arch="arm64", apple_silicon=True,
                 always_on=True,
                 capabilities=frozenset({"agent-thread", "ios-build",
                                         "macos-vm"}),
-                projects=frozenset({"KevoRoom", "AnFBooks"})),
+                projects=frozenset({"AnFRoom", "AnFBooks"})),
     ]
 
 
@@ -48,7 +48,7 @@ class ThreadRouting(unittest.TestCase):
                       d.rejected["linux-box"])
 
     def test_prefer_wins_when_eligible_even_if_busier(self):
-        d = route(Job("t", "agent-thread", project="KevoRoom",
+        d = route(Job("t", "agent-thread", project="AnFRoom",
                       routing_mode="prefer",
                       preferred_machine="linux-box"), fleet())
         self.assertEqual(d.machine_id, "linux-box")
@@ -117,13 +117,13 @@ class FleetBoardWired(unittest.TestCase):
         return {"now": NOW, "machines": [
             {"id": "linux-box", "always_on": True,
              "capabilities": ["agent-thread", "ci"],
-             "projects": ["KevoRoom"], "last_seen": last_seen},
+             "projects": ["AnFRoom"], "last_seen": last_seen},
             {"id": "mini", "os": "macos", "arch": "arm64",
              "apple_silicon": True, "always_on": True,
              "capabilities": ["agent-thread", "ios-build"],
-             "projects": ["KevoRoom"], "last_seen": NOW - 30}],
+             "projects": ["AnFRoom"], "last_seen": NOW - 30}],
             "jobs": [{"id": "thread-1", "kind": "agent-thread",
-                      "project": "KevoRoom", "routing_mode": "prefer",
+                      "project": "AnFRoom", "routing_mode": "prefer",
                       "preferred_machine": "linux-box",
                       "access": "full"}]}
 
@@ -275,7 +275,7 @@ function run(host, ls) {
   a.ok(registry.value.includes('"last_seen": 1000000'),
     "absolute timestamp written back");
   a.ok(!registry.value.includes("last_seen_minutes_ago"));
-  a.equal(ls.getItem("kevoroom-fleet-registry"), registry.value);
+  a.equal(ls.getItem("anfroom-fleet-registry"), registry.value);
   clock += 2 * 3600 * 1000;
   await host.button("Route thread").listeners.click();
   a.equal(payloads.at(-1).machines[0].last_seen, 1000000,

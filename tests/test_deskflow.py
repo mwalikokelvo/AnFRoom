@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from kevoroom.deskflow import (
+from anfroom.deskflow import (
     ActingSlot, CommandStream, ConfirmationPolicy, ErrorNotice,
     PERMISSION_REASONS, PerAppNotes, TimingLog, capture_scope, copy_report,
     decide_action, egress_plan, listening_state, transcript_intake,

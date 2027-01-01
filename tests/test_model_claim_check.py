@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.model_claim_check import (
+from anfroom.model_claim_check import (
     CATALOG, LAPTOP_8GB, claim_audit, fit_verdict, receipt, weights_gb,
 )
 

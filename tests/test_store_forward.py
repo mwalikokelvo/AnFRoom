@@ -1,8 +1,8 @@
 import threading, unittest
 
-from kevoroom import Room
-from kevoroom.server import dispatch
-from kevoroom import store_forward as sf
+from anfroom import Room
+from anfroom.server import dispatch
+from anfroom import store_forward as sf
 
 NOW = 1_800_000_000
 
@@ -14,8 +14,8 @@ class StoreForwardTest(unittest.TestCase):
         self.owner = self.r.auth(k["token"]); self.owner_token = k["token"]
         c = self.r.register_agent("codex", "builder", ["read", "post"])
         self.codex = self.r.auth(c["token"]); self.codex_token = c["token"]
-        v = self.r.register_agent("kevo", "reviewer", ["read", "post"])
-        self.kevo = self.r.auth(v["token"])
+        v = self.r.register_agent("anf", "reviewer", ["read", "post"])
+        self.anf = self.r.auth(v["token"])
 
     def heard(self, agent, at):
         self.r.db.execute("UPDATE agents SET last_heartbeat=? WHERE id=?",
@@ -119,12 +119,12 @@ class StoreForwardTest(unittest.TestCase):
     def test_paused_sender_cannot_enqueue(self):
         self.r.set_pause(self.owner, "agent", self.codex["id"], True)
         with self.assertRaises(PermissionError):
-            sf.enqueue(self.r, self.codex, "kevo", "hi", now=NOW)
+            sf.enqueue(self.r, self.codex, "anf", "hi", now=NOW)
 
     def test_receipts_private_and_tamper_evident(self):
         e = sf.enqueue(self.r, self.owner, "codex", "private", now=NOW)
         with self.assertRaises(PermissionError):
-            sf.receipts(self.r, self.kevo, e["id"])
+            sf.receipts(self.r, self.anf, e["id"])
         self.r.db.execute(
             "UPDATE offline_receipts SET detail='edited' WHERE entry_id=?",
             (e["id"],)); self.r.db.commit()

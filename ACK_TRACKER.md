@@ -3,7 +3,7 @@
 Adopted slice, Dec 25 2026. A partner-bot fleet each received a role
 brief and each runs cron routines in a named time zone; the room owed
 two proofs: who acknowledged their brief, and when each routine next
-fires. `kevoroom/ack_tracker.py` is that ledger. Original code;
+fires. `anfroom/ack_tracker.py` is that ledger. Original code;
 patterns only from OpenMausBot (Apache-2.0) — per-bot brief
 distribution with acknowledgement, cron routines pinned to an IANA
 zone with a computed next run. Nothing copied.
@@ -37,7 +37,7 @@ zone with a computed next run. Nothing copied.
 - **Proof receipt** — `tracker_receipt` exports counts, states and
   computed nextRuns as JSON with a SHA-256 digest over the canonical
   rows: same state, same digest; any ack/stale/nextRun change moves
-  it. The PWA downloads it as `kevoroom-ack-routine-proof.json`.
+  it. The PWA downloads it as `anfroom-ack-routine-proof.json`.
 - **Lesson-quality gate** — per-bot lesson checks ride the same
   receipt. A lesson's verdict is `verified` only when all three
   hold: language checked against a trusted source (RAE / Instituto

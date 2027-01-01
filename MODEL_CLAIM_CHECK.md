@@ -1,7 +1,7 @@
 # Model-claim check
 
 Before downloading a model or repeating a reel claim, run the claim
-against the model card. `kevoroom/model_claim_check.py` decides, from
+against the model card. `anfroom/model_claim_check.py` decides, from
 supplied facts only:
 
 - **Fit**: total parameters decide memory, active parameters decide

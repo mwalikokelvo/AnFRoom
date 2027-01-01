@@ -1,6 +1,6 @@
-"""Generate Kevo Room icons (original deep-green/gold arch + key).
+"""Generate AnFRoom icons (original deep-green/gold arch + key).
 
-Draws the same mark as kevoroom/static/icon.svg with Pillow so every
+Draws the same mark as anfroom/static/icon.svg with Pillow so every
 platform gets real raster sizes: Windows .ico, Linux/AppImage PNGs,
 Android launcher mipmaps. Run in CI; outputs are build artifacts,
 never committed. Usage: make_icons.py <output-dir>
@@ -60,7 +60,7 @@ def main():
     draw(512, maskable=True).save(out / "icon-maskable-512.png")
     ico_sizes = [(16, 16), (32, 32), (48, 48), (64, 64), (128, 128),
                  (256, 256)]
-    draw(256).save(out / "kevoroom.ico", sizes=ico_sizes)
+    draw(256).save(out / "anfroom.ico", sizes=ico_sizes)
     # Android legacy mipmaps (adaptive icon uses the vector drawable).
     for name, size in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96),
                        ("xxhdpi", 144), ("xxxhdpi", 192)):

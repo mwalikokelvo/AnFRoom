@@ -161,6 +161,6 @@ now served, and the Code-group Lanes + Gate code moved verbatim
 from `app.js` to lazy `code.js` (11,207/3,431), loaded on first
 Code open with the dashboard reaching its renderers via
 `globalThis`. Shell after: 197,786/54,375 (margin 7,214/625);
-deferred 47,996/16,272. SW `kevo-room-shell-v13`, past main's
+deferred 47,996/16,272. SW `anfroom-shell-v13`, past main's
 v12; lazy panels not precached. Every lazy file per-file capped
 in `LAZY_CAPS`, combined cap the exact sum.

@@ -10,7 +10,7 @@ anything previously found when a good use appears elsewhere.
 
 - `registry_add` — idempotent upsert by capability. Fields: capability,
   source, status (`learned|queued|built|proven|failed|rejected`),
-  evidence, allocation (`AnF|AnFBooks|AnFSpanish|KevoRoom|shared`),
+  evidence, allocation (`AnF|AnFBooks|AnFSpanish|AnFRoom|shared`),
   reuse_candidates, next_action, owner, gate. Prompt Pyramid forever gate: `queued`/`built` require a validated gate spec (outcome/check/research/interview/examples, stored on the entry); `learned` is intake. Evidence is mandatory for
   proven/failed/rejected; not-yet-device-proven work says UNVERIFIED in
   the evidence text. Secret scanner applies.
@@ -38,11 +38,11 @@ it is intake until User answers. Apply explicitly as owner —
 installs still start empty, nothing auto-seeds:
 
 ```sh
-python -m kevoroom.seed seed/registry.json \
-    --db kevoroom.db --token-file owner-token.txt
+python -m anfroom.seed seed/registry.json \
+    --db anfroom.db --token-file owner-token.txt
 ```
 
-`kevoroom/seed.py` pre-validates the whole seed (gates, duplicates,
+`anfroom/seed.py` pre-validates the whole seed (gates, duplicates,
 allocation, evidence, secret scan) before writing, then upserts by
 normalized name, so re-running is idempotent: same counts, no
 duplicates (proven in `tests/test_seed.py`). Failure memory wins over
@@ -73,7 +73,7 @@ gated: workflow sweeps, visual-grounding UI proof, transcribe/spoken
 driving briefs, hooks vs polling, artifact queue dashboard,
 device-data grounding). See CAPABILITY_MAX.md.
 
-Guard pilot (Dec 15, 2026): KevoRoom first — 25-rule manifest in
+Guard pilot (Dec 15, 2026): AnFRoom first — 25-rule manifest in
 `guard/rules.json`, shadow -> warn -> block ladder, catastrophic-only
 blocking, CI mirror with PR metrics, 4-file CONTEXT hierarchy.
 Rollout queued: AnFSpanish, then AnFBooks, then AnF split
@@ -125,7 +125,7 @@ working. See HARDENING.md. Live partners/laptop/tunnel UNVERIFIED.
 Name-check Dec 17, 2026: registry 173 -> 175 (built name-checklist
 gate + rejected squatting/impersonation/evasion/purchase automation).
 Six current names seeded with dated RDAP/store/trademark evidence;
-Kevo highest public risk (KEVO class 9 lock app), AnFSpanish cleanest,
+AnF highest public risk (ANF class 9 lock app), AnFSpanish cleanest,
 anfbooks.com registrant unknown and flagged. 404/none-found never
 clear, UNVERIFIED never passes commercial, counsel only. Not legal
 advice; USPTO interactive/WIPO/.io/.org/social UNVERIFIED, UI wiring

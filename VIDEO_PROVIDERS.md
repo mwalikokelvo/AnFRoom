@@ -3,7 +3,7 @@
 Eight carousel claims, primary pricing/terms/privacy only, no signup.
 **Not one claim survived as stated.** Full source URLs in the study
 reports (free-video-tools-dec17 groupA/B/C); catalogue code in
-`kevoroom/video_providers.py`.
+`anfroom/video_providers.py`.
 
 | Claim | Verdict | Reality |
 |---|---|---|

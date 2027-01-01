@@ -1,8 +1,8 @@
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.open_twins import clean_transcript
-from kevoroom.server import TOOLS
+from anfroom.core import Room
+from anfroom.open_twins import clean_transcript
+from anfroom.server import TOOLS
 
 
 class OpenTwinsTest(unittest.TestCase):

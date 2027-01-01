@@ -3,11 +3,11 @@ import json
 import unittest
 from unittest.mock import patch
 
-from kevoroom import portable_records as pr
-from kevoroom.core import Room
-from kevoroom.portable_store import (export_bundle, import_bundle,
+from anfroom import portable_records as pr
+from anfroom.core import Room
+from anfroom.portable_store import (export_bundle, import_bundle,
                                      list_records, put)
-from kevoroom.server import TOOLS, dispatch
+from anfroom.server import TOOLS, dispatch
 
 
 class PortableStoreTest(unittest.TestCase):
@@ -110,7 +110,7 @@ class PortableStoreTest(unittest.TestCase):
         self.assertEqual(out["receipt"]["kinds"], {"project": 1})
         exp = dispatch(self.room, self.owner_reg["token"],
                        "portable_export", {"room": "ops"})
-        self.assertIn("kevoroom.records/1", exp["bundle"])
+        self.assertIn("anfroom.records/1", exp["bundle"])
 
 
 class PortableStoreHardeningTest(unittest.TestCase):
@@ -246,7 +246,7 @@ class PortableStoreBoundaryTest(unittest.TestCase):
         def refuse_extension(encoded):
             if "fixture extension" in encoded:
                 raise ValueError("synthetic policy refusal")
-        with patch("kevoroom.portable_store._scan", side_effect=refuse_extension) as scan:
+        with patch("anfroom.portable_store._scan", side_effect=refuse_extension) as scan:
             with self.assertRaisesRegex(ValueError, "synthetic policy refusal"):
                 import_bundle(self.room, self.owner, "ops", bundle)
             actual = json.loads(scan.call_args.args[0])
@@ -255,7 +255,7 @@ class PortableStoreBoundaryTest(unittest.TestCase):
         def refuse_body(encoded):
             if "A fixture" in encoded:
                 raise ValueError("synthetic policy refusal")
-        with patch("kevoroom.portable_store._scan", side_effect=refuse_body) as scan:
+        with patch("anfroom.portable_store._scan", side_effect=refuse_body) as scan:
             with self.assertRaisesRegex(ValueError, "synthetic policy refusal"):
                 put(self.room, self.owner, "ops", "context", body)
             actual = json.loads(scan.call_args.args[0])
@@ -292,7 +292,7 @@ class PortableStoreBoundaryTest(unittest.TestCase):
         self.assertEqual(again["receipt"]["skipped"], [signed["id"]])
 
     def test_import_write_failure_does_not_leave_a_partial_bundle(self):
-        from kevoroom import portable_store as store
+        from anfroom import portable_store as store
         body = {"title": "Synthetic", "body": "A fixture", "scope": "shared"}
         records = [pr.make_record("context", body, "fixture", "fixture",
                                   visibility="shared") for _ in range(2)]
@@ -322,7 +322,7 @@ class PortableStoreBoundaryTest(unittest.TestCase):
         def policy_refusal(encoded):
             if "fixture extension" in encoded:
                 raise ValueError("fixture extension classification")
-        with patch("kevoroom.portable_store._scan", side_effect=policy_refusal):
+        with patch("anfroom.portable_store._scan", side_effect=policy_refusal):
             for operation in (list_records, export_bundle):
                 with self.subTest(operation=operation.__name__):
                     with self.assertRaisesRegex(ValueError, "^Stored portable records are incompatible; nothing returned$"):

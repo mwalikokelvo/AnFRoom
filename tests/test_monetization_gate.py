@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.monetization_gate import (
+from anfroom.monetization_gate import (
     break_even, churn_math, demo_claim_check, distribution_needed,
     honest_mrr, lockin_check, request_decision, unpark_check,
     validation_check)

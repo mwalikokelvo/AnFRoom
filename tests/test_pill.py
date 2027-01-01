@@ -1,9 +1,9 @@
 import pathlib
 import unittest
 
-from kevoroom.pill import PillBoard, classify_action
+from anfroom.pill import PillBoard, classify_action
 
-STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 
 
 class PillStates(unittest.TestCase):
@@ -153,8 +153,8 @@ class PillStates(unittest.TestCase):
 
 class PillRoomApi(unittest.TestCase):
     def test_owner_only_dispatch_flow(self):
-        from kevoroom.core import Room
-        from kevoroom.server import dispatch
+        from anfroom.core import Room
+        from anfroom.server import dispatch
         room = Room(":memory:")
         owner = room.register_agent("Owner", "owner")
         snap = dispatch(room, owner["token"], "pill_snapshot", {})
@@ -276,8 +276,8 @@ class ReviewBlockers(unittest.TestCase):
         self.assertEqual(snap["state"], "idle")
 
     def test_room_dispatch_modes_steps_tick(self):
-        from kevoroom.core import Room
-        from kevoroom.server import dispatch
+        from anfroom.core import Room
+        from anfroom.server import dispatch
         room = Room(":memory:"); owner = room.register_agent("Owner", "owner")
         t = owner["token"]
         dispatch(room, t, "pill_set_action_mode", {"mode": "background"})

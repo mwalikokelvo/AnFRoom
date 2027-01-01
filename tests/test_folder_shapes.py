@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from kevoroom.folder_shapes import ShapeReport, classify, main, node_card, render_html
+from anfroom.folder_shapes import ShapeReport, classify, main, node_card, render_html
 
 
 def tree(spec):

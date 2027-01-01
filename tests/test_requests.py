@@ -1,9 +1,9 @@
 import hashlib, unittest
 from datetime import datetime, timezone
 
-from kevoroom import alwayson as ao
-from kevoroom import requests as rq
-from kevoroom.core import Room
+from anfroom import alwayson as ao
+from anfroom import requests as rq
+from anfroom.core import Room
 
 # Invented senders only; no real person, address, or message anywhere.
 REPLY = "reader@example.com"

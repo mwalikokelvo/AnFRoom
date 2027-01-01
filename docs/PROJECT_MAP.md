@@ -1,6 +1,6 @@
 # Project map — roadmap audit (Dec 17, 2026)
 
-Kevo Room audited against a generic vibe-coding roadmap, steps 1-9 and
+AnFRoom audited against a generic vibe-coding roadmap, steps 1-9 and
 11. Step 10 was not supplied, so it is not assessed and not counted.
 This is a map, not a second copy of the docs: each item points at the
 real evidence, says N/A where the item does not fit a private,
@@ -19,10 +19,10 @@ security ledger #91, privacy defense #93), registry 170 capabilities, 700 tests
 
 ## Shape in one paragraph
 
-Stdlib-only Python server (`kevoroom/server.py`, `ThreadingHTTPServer`,
-loopback bind enforced) over SQLite (`kevoroom/core.py` plus per-domain
+Stdlib-only Python server (`anfroom/server.py`, `ThreadingHTTPServer`,
+loopback bind enforced) over SQLite (`anfroom/core.py` plus per-domain
 modules that create their own tables), one vanilla HTML/CSS/JS PWA
-(`kevoroom/static/`), optional `cryptography` for client-side E2EE and
+(`anfroom/static/`), optional `cryptography` for client-side E2EE and
 marketplace signatures only. No build step, no framework, no cloud
 database, no outbound LLM/email calls from the server. That shape is
 the reason several roadmap items are honestly N/A rather than missing.
@@ -32,9 +32,9 @@ the reason several roadmap items are honestly N/A rather than missing.
 | Item | Status | Evidence / limit |
 |---|---|---|
 | PRD | Partial | No `PRD.md`; product intent lives in `README.md` (thin core, rules encoded) + `COORDINATION.md`. Deliberately not duplicated here |
-| DESIGN | Present | `UI.md` (original identity, screenshot gate), `DESIGN_GATE.md` (#89), `MOTION_UI.md` (#90), `kevoroom/design_gate.py`, `motion_ui.py` |
+| DESIGN | Present | `UI.md` (original identity, screenshot gate), `DESIGN_GATE.md` (#89), `MOTION_UI.md` (#90), `anfroom/design_gate.py`, `motion_ui.py` |
 | TECH_STACK | Present | README run section + shape paragraph above; `requirements-e2ee.txt` is the only dependency file (client crypto only) |
-| TASKS | Present | `COORDINATION.md` queue, Prompt Pyramid gate (`PROMPTING.md`, `kevoroom/prompting.py`); ungated = Proposed, unclaimable |
+| TASKS | Present | `COORDINATION.md` queue, Prompt Pyramid gate (`PROMPTING.md`, `anfroom/prompting.py`); ungated = Proposed, unclaimable |
 | ARCHITECTURE | Partial | Distributed per domain (`E2EE.md`, `AUTOMATION.md`, `MARKETPLACE.md`, `PUBLIC_ROOMS.md`, `GATE.md`, `LAPTOP_RUNNER.md`, `CLEAN_CORE_AUDIT.md`) + this map; no single diagram |
 | DATABASE_SCHEMA | Partial | Schema is code: `core.py` SCHEMA (agents, rooms, members, messages, tasks, decisions, audit, settings, adapters, devices, room_key_wraps) plus domain tables in `work/automation/marketplace/public_rooms/runner/gate/github_sync/gitread/registry/optimizer/activity.py` — 46 tables, additive `ALTER TABLE` migrations in `core.py`. No generated schema doc |
 | API_DOCUMENTATION | Partial | README examples (`/health`, `/api/<method>`, `/mcp`, `/webhooks/github`), `TOOLS` list in `server.py`, per-domain docs. No per-method parameter/response reference — gap G7 |
@@ -47,7 +47,7 @@ the reason several roadmap items are honestly N/A rather than missing.
 
 | Item | Status | Evidence / limit |
 |---|---|---|
-| One workflow, not tool soup | Present | `AGENTS.md`: user decides, Dot owns queue, Codex builds, Kevo reviews/merges; Prompt Pyramid before building |
+| One workflow, not tool soup | Present | `AGENTS.md`: user decides, Dot owns queue, Codex builds, AnF reviews/merges; Prompt Pyramid before building |
 | Branch + PR, main locked | Partial | Convention + `GATE.md` merge queue in code, but branch protection is **not server-enforced** (private repo without Pro; verified via API Dec 17). A direct push is technically possible |
 | CI green before merge | Present | `.github/workflows/ci.yml`: ubuntu + windows, Python 3.12, guard mirror, full unittest suite. No workflow change in this PR |
 | Independent review | Partial | Rule in `AGENTS.md`/PR template and verifier != builder in core tasks; enforcement is human/agent discipline, not a server rule, and past PRs have merged without a second reviewer |

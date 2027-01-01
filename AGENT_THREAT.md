@@ -4,7 +4,7 @@ The biggest security threat is the connected agent itself: email,
 calendar, docs/files, contacts/customer DB, website, browser,
 messaging, payments/finance and code/repos in one agent means one
 compromise — or one poisoned input — reaches everything. Four
-changes, enforced in dispatch (`kevoroom/agent_guard.py`), not a
+changes, enforced in dispatch (`anfroom/agent_guard.py`), not a
 panel show:
 
 1. **Restrict sensitive access.** Least-privilege scopes per agent,

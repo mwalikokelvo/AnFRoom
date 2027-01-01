@@ -11,7 +11,7 @@ lanes had merged with a second reviewer still owed, claimed in PR
 text. This is the fix: independent review recorded, per lens, per
 job, pinned to the SHA actually reviewed.
 
-## What exists (`kevoroom/factory.py`, sole writer of its state)
+## What exists (`anfroom/factory.py`, sole writer of its state)
 
 A job is an existing gated, claimed task — no parallel job system,
 no synced job folders. Three tables: `factory_jobs`,

@@ -1,8 +1,8 @@
 import unittest
-from kevoroom.activity import parse_ask
-from kevoroom.core import Room
-from kevoroom.server import dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.activity import parse_ask
+from anfroom.core import Room
+from anfroom.server import dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 class ActivityViewsTest(unittest.TestCase):
     def setUp(self):
@@ -14,7 +14,7 @@ class ActivityViewsTest(unittest.TestCase):
         self.room.create_room(self.owner, "ops")
         self.room.add_member(self.owner, "ops", self.bot["agent_id"])
         self.waiting = self.room.create_task(self.codex, "ops", "Waiting task", "AnF", gate=GATE)["task_id"]
-        self.working = self.room.create_task(self.codex, "ops", "Working task", "KevoRoom", gate=GATE)["task_id"]
+        self.working = self.room.create_task(self.codex, "ops", "Working task", "AnFRoom", gate=GATE)["task_id"]
         self.room.claim_task(self.codex, self.working)
         self.blocked = self.room.create_task(self.codex, "ops", "Blocked task", "AnF", gate=GATE)["task_id"]
         self.room.db.execute("UPDATE tasks SET status='Blocked' WHERE id=?", (self.blocked,))
