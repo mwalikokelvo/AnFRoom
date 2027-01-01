@@ -287,6 +287,16 @@ def _run_due(store, adapters, now=None):
         fn = adapters.get(c["lane"])
         if fn is None:
             results.append((c["id"], "no_adapter")); continue
+        if c["lane"] == "refund" and c["status"] == "waiting_reply":
+            # reply timeout: next follow-up needs approval (or live
+            # preapproval under the escalation cap), never a blind resend
+            c["draft"] = followup_draft(c)
+            if "refund" in store.d["preapprovals"] and c.get("sends", 0) < 2:
+                c["status"] = "approved"; c["approved_by"] = "preapproval:refund"
+            else:
+                c["status"] = "awaiting_approval"; c["next_check"] = None
+                store.save(); results.append((c["id"], "awaiting_approval"))
+                continue
         by = c.get("approved_by", "")
         if by.startswith("preapproval:") and \
                 by.split(":", 1)[1] not in store.d["preapprovals"]:
@@ -437,9 +447,12 @@ def record_reply(store, c, reply_text, now=None):
     codes = re.findall(r"\b[A-Z0-9]{4,}-[A-Z0-9]{4,}(?:-[A-Z0-9]+)?\b", t)
     denied = bool(re.search(
         r"\b(denied|declined|cannot|can't|unable|not eligible|no (?:refund|replacement|voucher|credit|free)|"
-        r"not (?:offer|provide|issue)|won't|will not|not yet|in error|reversed|"
+        r"not (?:offer|provide|issue)|won't|will not|not yet|in error|reversed|pending|under review|mistake|"
         r"not|never)\b|n't|\?\s*(?:no|not)\b|\bif\b[^.]{0,60}\bwould\b", t, re.I))
-    confirmed = not denied and bool(re.search(
+    # a question is not a confirmation ("Have you been refunded?")
+    interrogative = any("?" in seg for seg in re.split(r"(?<=[.!])\s+", t)
+                        if re.search(r"refund|voucher|credit|replacement", seg, re.I))
+    confirmed = not denied and not interrogative and bool(re.search(
         r"\b(refunded|refund (?:issued|sent|processed|approved)|"
         r"vouchers? (?:sent|issued|attached|enclosed)|free meal vouchers?|"
         r"credit (?:issued|applied)|replacement (?:sent|shipped)|"

@@ -250,7 +250,13 @@ class ErrandBotsPoison(unittest.TestCase):
                       "Refund issued? No.",
                       "Refund approved? Not yet.",
                       "If a refund issued, it would take 5 days.",
-                      "Credit issued in error and reversed."]:
+                      "Credit issued in error and reversed.",
+                      "Have you been refunded?",
+                      "Was a refund issued? Unfortunately no.",
+                      "Refund approved pending review.",
+                      "Credit issued was a mistake.",
+                      "Voucher sent? Check spam - actually no.",
+                      "Should we mark refund issued?"]:
             r = self._sent()
             self.assertFalse(record_reply(self.s, r, reply), reply)
             self.assertNotEqual(r["status"], "done", reply)
@@ -314,5 +320,14 @@ class ErrandBotsPoison(unittest.TestCase):
                                     "Not Charging")
         self.assertFalse(new); self.assertEqual(c2["status"], "approved")
         self.assertIsNotNone(c2["next_check"])
+
+    def test_timeout_followup_needs_approval_not_blind_resend(self):
+        r = self._sent()
+        calls = []
+        out = dict(run_due(self.s, {"refund": lambda c: calls.append(c["draft"]) or "id"},
+                           now=r["next_check"] + 1))
+        self.assertEqual(calls, [])
+        self.assertEqual(out[r["id"]], "awaiting_approval")
+        self.assertIn("Following up", r["draft"])
 
 if __name__ == "__main__": unittest.main()
