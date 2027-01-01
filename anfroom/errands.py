@@ -120,7 +120,8 @@ def preapprove(store, lane, by="user"):
     for c in store.d["cards"]:  # the lane yes covers cards already waiting
         if c["lane"] == lane and c["status"] in (
                 "awaiting_approval", "awaiting_preapproval") and not (
-                lane == "refund" and c.get("sends", 0) >= c.get("max_sends", 3)):
+                # escalation wording is never auto-approved unseen
+                lane == "refund" and c.get("sends", 0) >= 2):
             c["status"] = "approved"; c["approved_by"] = "preapproval:" + lane
             if lane == "refund" and not c.get("next_check"):
                 c["next_check"] = int(time.time())
@@ -250,9 +251,13 @@ def finish(store, c, observed, now=None):
     hint = c["facts"].get("account_hint", "").strip().lower()
     def unnegated(t):
         i = t.find(v)
-        return i >= 0 and not re.search(
-            r"(\bnot\b|\bno\b|\bnever\b|\bunable\b|\bfailed\b|\bcannot\b|n't)[^.\n]*$",
-            t[max(0, i - 40):i])
+        if i < 0: return False
+        if re.search(r"(\bnot\b|\bno\b|\bnever\b|\bunable\b|\bfailed\b|\bcannot\b|n't)[^.\n]*$",
+                     t[max(0, i - 40):i]): return False
+        # negation after the proof ("Cancelled? No, still charging",
+        # "Stopping failed") is not proof either
+        return not re.search(r"^[^.\n]{0,40}\b(failed|false|still|not|no)\b",
+                             t[i + len(v):i + len(v) + 48])
     # with an account, proof must sit in that account's own segment,
     # so "a@x: Active. b@x: Cancelled" never completes a@x
     ok = bool(v and o and (any(hint in seg and unnegated(seg)
@@ -282,6 +287,16 @@ def _run_due(store, adapters, now=None):
         fn = adapters.get(c["lane"])
         if fn is None:
             results.append((c["id"], "no_adapter")); continue
+        if c["lane"] == "refund" and c["status"] == "waiting_reply":
+            # reply timeout: next follow-up needs approval (or live
+            # preapproval under the escalation cap), never a blind resend
+            c["draft"] = followup_draft(c)
+            if "refund" in store.d["preapprovals"] and c.get("sends", 0) < 2:
+                c["status"] = "approved"; c["approved_by"] = "preapproval:refund"
+            else:
+                c["status"] = "awaiting_approval"; c["next_check"] = None
+                store.save(); results.append((c["id"], "awaiting_approval"))
+                continue
         by = c.get("approved_by", "")
         if by.startswith("preapproval:") and \
                 by.split(":", 1)[1] not in store.d["preapprovals"]:
@@ -323,3 +338,185 @@ def _run_due(store, adapters, now=None):
         else:
             results.append((c["id"], "done" if finish(store, c, out or "", now) else "unknown"))
     return results
+
+# --- adopted Dec 31: address watch, refund replies, session stopper ---
+# Patterns only, original code. No platform scraping (terms bar bots):
+# clues come from text the owner can see and pastes. No account login
+# automation: timed actions run through owner-granted adapters, and
+# stopping a session without unplugging can still incur idle fees.
+
+_ADDR = re.compile(
+    r"\b\d{1,6}\s+(?:[A-Z][a-zA-Z.'-]+\s+){0,4}"
+    r"(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Blvd|"
+    r"Boulevard|Way|Pl|Place|Ter|Terrace|Cir|Circle|Hwy|Highway)\b\.?")
+_PRICE = re.compile(r"\$\s?([\d,]+(?:\.\d+)?)\s*([kKmM])?\b")
+
+def _money(m):
+    v = float(m.group(1).replace(",", ""))
+    return v * {"k": 1e3, "m": 1e6}.get((m.group(2) or "").lower(), 1)
+
+def listing_clues(text):
+    """Address candidates + prices + beds/baths/sqft from pasted text."""
+    t = text or ""
+    beds = re.search(r"(\d+(?:\.\d+)?)\s*(?:bed|bd|br)\b", t, re.I)
+    baths = re.search(r"(\d+(?:\.\d+)?)\s*(?:bath|ba)\b", t, re.I)
+    sqft = re.search(r"([\d,]+)\s*(?:sq\.?\s?ft|sqft|square feet)\b", t, re.I)
+    return {
+        "addresses": list(dict.fromkeys(
+            a.strip() for a in _ADDR.findall(t))),
+        "prices": sorted({int(_money(m)) for m in _PRICE.finditer(t)}),
+        "beds": float(beds.group(1)) if beds else None,
+        "baths": float(baths.group(1)) if baths else None,
+        "sqft": int(sqft.group(1).replace(",", "")) if sqft else None,
+    }
+
+def address_queries(clues, area=""):
+    """Public search queries to identify a listing; never a scrape."""
+    qs = [f'"{a}" {area} listing price'.strip() for a in clues["addresses"]]
+    if not qs and (clues["beds"] or clues["prices"]):
+        bits = [area]
+        if clues["beds"]: bits.append(f"{clues['beds']:g} bed")
+        if clues["baths"]: bits.append(f"{clues['baths']:g} bath")
+        if clues["sqft"]: bits.append(f"{clues['sqft']} sqft")
+        if clues["prices"]: bits.append(f"${max(clues['prices']):,}")
+        qs.append(" ".join(b for b in bits if b) + " home for sale")
+    return qs
+
+@_serialized
+def address_watch_card(store, url, pasted_text, area="", interval_h=24):
+    """Link-to-address watch: clues + queries now, list-vs-sold later."""
+    if interval_h <= 0: raise ValueError("interval_h must be positive")
+    clues = listing_clues(pasted_text)
+    c, new = link_card(store, url=url, why="address watch",
+                       watch="list_vs_sold", interval_h=interval_h)
+    # pasted-text only: never schedule a fetch of the platform link
+    c["route"] = "pasted_text_only"; c["next_check"] = None
+    c["status"] = "watching"
+    c["facts"].update({"clues": clues, "area": area,
+                       "queries": address_queries(clues, area),
+                       "list_price": max(clues["prices"], default=None),
+                       "list_price_guessed": not re.search(r"\b(listed|list price|asking)\b", pasted_text or "", re.I),
+                       "sold_price": None})
+    store.save(); return c, new
+
+@_serialized
+def record_sale(store, c, sold_price, now=None):
+    """Close a price watch with the list-vs-sold delta as the receipt."""
+    if c["lane"] != "link" or c.get("watch") != "list_vs_sold":
+        raise ValueError("price-watch cards only")
+    if c["status"] != "watching": raise ValueError("sale only on a watching card")
+    if not sold_price or sold_price <= 0:
+        raise ValueError("sold price must be a positive amount")
+    c["facts"]["sold_price"] = int(sold_price)
+    lp = c["facts"].get("list_price")
+    delta = int(sold_price) - lp if lp else None
+    c["history"].append({"at": now or int(time.time()),
+                         "sold_price": int(sold_price), "delta": delta})
+    c["status"] = "done"; c["next_check"] = None; store.save()
+    return {"list_price": lp, "list_price_guessed":
+            bool(c["facts"].get("list_price_guessed")),
+            "sold_price": int(sold_price), "delta": delta,
+            "delta_pct": round(100 * delta / lp, 1) if lp and delta is not None else None}
+
+def followup_draft(c):
+    """Next refund follow-up, firmer each round, facts unchanged."""
+    f, n = c["facts"], c.get("sends", 0)
+    tone = ["Following up on my message below.",
+            "Following up again — this is still unresolved.",
+            "Final follow-up before I ask my bank / a regulator to help."]
+    return (f"Subject: Re: Help with my order"
+            f"{' ' + f['order_ref'] if f['order_ref'] else ''} - {f['merchant']}\n\n"
+            f"Hello, {tone[min(n, 2)]} {f['what_happened']} "
+            f"Evidence attached: {f['evidence']}. Could you please make "
+            f"this right with a {f['ask']}? Thank you.")
+
+@_serialized
+def record_reply(store, c, reply_text, now=None):
+    """Record a merchant reply; close only on their own confirmation.
+
+    A voucher/code or explicit refund confirmation closes the case and
+    is saved as the receipt. Anything else schedules the next follow-up
+    draft, which still needs approval/preapproval before it sends.
+    """
+    if c["lane"] != "refund": raise ValueError("refund cards only")
+    if c["status"] != "waiting_reply":
+        raise ValueError("reply only after a send, never on a closed case")
+    t = (reply_text or "").strip()
+    if not t: raise ValueError("empty reply is not a reply")
+    now = now or int(time.time())
+    codes = re.findall(r"\b[A-Z0-9]{4,}-[A-Z0-9]{4,}(?:-[A-Z0-9]+)?\b", t)
+    denied = bool(re.search(
+        r"\b(denied|declined|cannot|can't|unable|not eligible|no (?:refund|replacement|voucher|credit|free)|"
+        r"not (?:offer|provide|issue)|won't|will not|not yet|in error|reversed|pending|under review|mistak\w*|accident\w*|erroneous\w*|inadvertent\w*|unintentional\w*|wrong\w*|incorrect\w*|oversight|by accident|"
+        r"not|never)\b|n't|\?\s*(?:no|not)\b|\bif\b[^.]{0,60}\bwould\b", t, re.I))
+    # a question is not a confirmation ("Have you been refunded?")
+    interrogative = any("?" in seg for seg in re.split(r"(?<=[.!])\s+", t)
+                        if re.search(r"refund|voucher|credit|replacement|made it right|free meal", seg, re.I))
+    confirmed = not denied and not interrogative and bool(re.search(
+        r"\b(refunded|refund (?:issued|sent|processed|approved)|"
+        r"vouchers? (?:sent|issued|attached|enclosed)|free meal vouchers?|"
+        r"credit (?:issued|applied)|replacement (?:sent|shipped)|"
+        r"made it right)\b", t, re.I))
+    c["history"].append({"at": now, "reply": t[:500], "codes": codes})
+    if confirmed:
+        c["status"] = "done"; c["next_check"] = None
+        c["facts"]["resolution"] = {"codes": codes, "at": now}
+    elif c.get("sends", 0) >= c.get("max_sends", 3):
+        c["status"] = "unknown"; c["next_check"] = None  # cap: human decides
+    else:
+        c["draft"] = followup_draft(c)
+        # escalation wording (bank/regulator) is never auto-sent unseen
+        if "refund" in store.d["preapprovals"] and c.get("sends", 0) < 2:
+            c["status"] = "approved"; c["approved_by"] = "preapproval:refund"
+            c["next_check"] = now
+        else:
+            c["status"] = "awaiting_approval"; c["next_check"] = None
+    store.save(); return confirmed
+
+@_serialized
+def session_stop_card(store, service, started_at, free_minutes,
+                      verify_text, rate_per_hour=None, buffer_min=5,
+                      account_hint=""):
+    """Stop a timed session before its free window ends.
+
+    started_at/free_minutes define the cliff; the stop fires buffer_min
+    early. Warning kept on the card: stopping in-app without unplugging
+    or leaving can still incur idle/occupancy fees — check site rules.
+    """
+    if free_minutes <= 0: raise ValueError("free_minutes must be positive")
+    if buffer_min < 0 or buffer_min >= free_minutes:
+        raise ValueError("buffer must be smaller than the free window")
+    if rate_per_hour is not None and rate_per_hour < 0:
+        raise ValueError("rate_per_hour cannot be negative")
+    if int(started_at) > int(time.time()) + 60:
+        raise ValueError("started_at is in the future")
+    if int(started_at) + free_minutes * 60 <= int(time.time()):
+        raise ValueError("free window already over; stop it yourself now")
+    stop_at = int(started_at) + int((free_minutes - buffer_min) * 60)
+    c, new = timed_card(store, service, "stop", stop_at, verify_text,
+                        account_hint=account_hint)
+    if not new and c["status"] in ("unknown", "cancelled", "done"):
+        # same session re-registered: revive instead of a stale dead card
+        c["status"] = ("approved" if "timed" in store.d["preapprovals"]
+                       else "awaiting_preapproval")
+        c["next_check"] = stop_at
+    c["facts"].update({
+        "started_at": int(started_at), "free_minutes": free_minutes,
+        "buffer_min": buffer_min, "rate_per_hour": rate_per_hour,
+        "stop_at": stop_at,
+        "warning": "Stopping in-app may still incur idle/occupancy fees "
+                   "if you stay plugged in or parked; check site rules."})
+    store.save(); return c, new
+
+def session_receipt(c, stopped_at):
+    """Cost avoided by stopping at stopped_at vs running past the cliff."""
+    f = c["facts"]; cliff = f["started_at"] + f["free_minutes"] * 60
+    over_h = max(0, stopped_at - cliff) / 3600
+    rate = f.get("rate_per_hour")
+    return {"stop_at": f["stop_at"], "cliff_at": cliff,
+            "stopped_at": int(stopped_at),
+            "minutes_early": round((cliff - stopped_at) / 60, 1),
+            # unknown rate is unknown cost, never a false $0; idle fees
+            # after an in-app stop are not included either way
+            "overage_cost": round(over_h * rate, 2) if rate is not None else None,
+            "idle_fees_included": False}
