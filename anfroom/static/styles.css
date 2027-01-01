@@ -141,7 +141,7 @@ body.hide-details .meta,body.hide-details .evidence{display:none}
 
 /* Calm shell tokens */
 :root{--space-1:.5rem;--space-2:.75rem;--space-3:1rem;--space-4:1.5rem;--space-5:2.5rem;
---radius:1rem;--radius-s:.65rem;--text:.98rem;--text-s:.86rem;--text-l:1.12rem;
+--radius:1rem;--radius-gap:.35rem;--radius-s:calc(var(--radius) - var(--radius-gap));--text:.98rem;--text-s:.86rem;--text-l:1.12rem;
 --surface:rgba(10,26,23,.82);--surface-2:rgba(255,255,255,.045);--focus:#f2b705}
 body{font-size:var(--text);line-height:1.55;padding:0 1rem 3rem}
 .topbar{max-width:72rem;padding:.5rem .65rem;border-radius:var(--radius)}
