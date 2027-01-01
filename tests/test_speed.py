@@ -148,7 +148,7 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # 1,761/883, shell after 199,603/54,500 (cap stands)
              "bootstrap.js": (1_900, 980),
              # live-board: loaded on first signed-in dashboard only
-             # (never signed-out cold load); measured 14,537/5,098
+             # (never signed-out cold load); measured 14,669/5,136
              # + css 1,813/807, shell 54,685 gz (cap stands)
              "live-board.js": (15_200, 5_400),
              "live-board.css": (2_000, 900)}

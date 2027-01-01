@@ -155,6 +155,7 @@
       svg.style.cursor = "grab";
       svg.style.touchAction = "none";
       let drag = null;
+      // gesture-alternative: Zoom out button shows the whole map
       svg.addEventListener("pointerdown", (e) => {
         drag = {x: e.clientX, y: e.clientY, panX, panY};
         svg.setPointerCapture(e.pointerId);
@@ -169,6 +170,7 @@
         svg.setAttribute("viewBox", `${panX} ${panY} ${vw} ${vh}`);
       });
       const end = () => { drag = null; };
+      // gesture-alternative: Zoom out button shows the whole map
       svg.addEventListener("pointerup", end);
       svg.addEventListener("pointercancel", end);
     }
