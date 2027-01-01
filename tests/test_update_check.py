@@ -75,10 +75,20 @@ class ReleaseInfoTest(unittest.TestCase):
         # Checked-copy branches pinned: pinned, sums-only, none,
         # and unverified install is labelled as such.
         for text in ("Checked before install.",
-                     "Published sums checked when listed.",
+                     "Published sums must check it before install.",
+                     "Sums must list and match it, or install is blocked.",
+                     "Published sums couldn't be checked",
+                     "Retry check",
                      "No published check for this file.",
-                     "Install unverified update"):
+                     "Install unverified update",
+                     # Spaced Chrome OS / reported platform never
+                     # falls through to a guessed Linux build.
+                     r"chrome\s?os", "userAgentData?.platform"):
             self.assertIn(text, client)
+        # Fail-closed sums are never copy-dressed as optional, and
+        # the raw error code is never the user-facing message.
+        self.assertNotIn("checked when they list", client)
+        self.assertNotIn("checked when listed", client)
         # Chooser disable selector must match the created class.
         import re as _re
         created = _re.search(r'"row (update-[a-z]+)"', client).group(1)
@@ -153,6 +163,63 @@ class ReleaseInfoTest(unittest.TestCase):
         self.assertLessEqual(len(notes), 3)
         self.assertLessEqual(len(" ".join(notes)), 240)
         self.assertIn("Short fix", notes)
+
+    def test_brief_notes_plural_headings_and_os_lines(self):
+        # Plural download/install headings and platform/OS sections
+        # are walls, in every heading shape; generic lines under
+        # them must not leak as What's new.
+        for head in ("## Downloads", "## Installations", "Downloads:",
+                     "**Installations**", "## Downloads\n### Fixes",
+                     "## Platforms", "## Operating systems", "## OS",
+                     "## Chrome", "## Chromebooks", "## Crostinis",
+                     "## iPhones", "## Supported platforms",
+                     "## System requirements"):
+            body = head + "\nRun the setup wizard\n" \
+                "## What changed\n- Faster sync\n"
+            self.assertEqual(brief_notes(body), ["Faster sync"], head)
+        # Plural/OS label lines drop; genuine mentions stay.
+        body = ("- Downloads below\n- Installations: run setup\n"
+                "- Chrome OS: use the web version\n"
+                "- OS build for every device\n"
+                "- Chromebooks get a separate build\n"
+                "- Downloads resume after pause\n"
+                "- Installations are faster\n- Faster sync\n")
+        self.assertEqual(brief_notes(body),
+                         ["Downloads resume after pause",
+                          "Installations are faster", "Faster sync"])
+        self.assertEqual(brief_notes(
+            "## Downloads speed\n- Faster sync\n"), ["Faster sync"])
+        self.assertEqual(brief_notes(
+            "## Platform picker\n- Faster sync\n"), ["Faster sync"])
+
+    def test_brief_notes_details_blocks_never_leak(self):
+        # Folded detail drops whole: summary-less, generic summary,
+        # same-line, nested and unclosed blocks alike. Closing a
+        # block must not reopen a skipped section around it.
+        cases = [
+            ("<details>\nRun the setup wizard\n</details>\n"
+             "- Faster sync\n", ["Faster sync"]),
+            ("<details><summary>More</summary>\nRun the setup wizard\n"
+             "</details>\n- Faster sync\n", ["Faster sync"]),
+            ("<details>Run the setup wizard</details>\n"
+             "- Faster sync\n", ["Faster sync"]),
+            ("<details>\n<details>\nRun the setup wizard\n</details>\n"
+             "Still folded\n</details>\n- Faster sync\n",
+             ["Faster sync"]),
+            ("<details open>\nRun the setup wizard\n- Faster sync\n",
+             []),
+            ("## Downloads\n<details><summary>More</summary>\n"
+             "Run setup\n</details>\nRun the setup wizard\n"
+             "## What changed\n- Faster sync\n", ["Faster sync"]),
+            ("- Faster sync <details>Run setup</details>\n"
+             "- Clearer popup\n", ["Faster sync", "Clearer popup"]),
+            ("</details>\n- Faster sync\n", ["Faster sync"]),
+            ("- Faster sync\n<details>\nRun the setup wizard\n"
+             "</details>\n- Clearer popup\n",
+             ["Faster sync", "Clearer popup"]),
+        ]
+        for body, want in cases:
+            self.assertEqual(brief_notes(body), want, body)
 
     def test_equal_older_draft_and_malformed_are_silent(self):
         for bad in (payload("v0.1.0"), payload("v0.0.1"),

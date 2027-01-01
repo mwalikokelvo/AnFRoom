@@ -90,8 +90,9 @@ def _clean_text(value, limit):
 
 
 _PLATFORM_RE = re.compile(
-    r"\b(android|windows|win32|win64|linux|macos|mac|ios|iphone|chrome\s?os|cros|chromebooks?|crostini|"
-    r"ipad|ipod|ubuntu|debian|fedora|x86_64|arm64)\b|apple silicon",
+    r"\b(androids?|windows|win32|win64|linux|macos|macs?|ios|iphones?|"
+    r"chrome|chrome\s?os(?:es)?|cros|chromebooks?|crostinis?|os|"
+    r"ipads?|ipods?|ubuntu|debian|fedora|x86_64|arm64)\b|apple silicon",
     re.I)
 # Walls, not mentions: checksum/licence/asset/download *instructions*
 # drop, while a genuine change that merely names one ("Install is
@@ -101,19 +102,26 @@ _NOTE_WALL = re.compile(
     r"\b[0-9a-f]{32,}\b|full changelog|smartscreen|"
     r"\.(apk|exe|dmg|appimage|tar\.gz|zip|msi)\b|"
     r"\b(APK|EXE|DMG|MSI|AppImage)\b|"
-    r"^(download|install|uninstall|extract|run|open|drag|chmod|"
-    r"verify|get)\b[^.]*\b(file|asset|build|app|package|installer|"
-    r"archive|below|here|now|from|over|checksum|signature)\b|"
+    r"^(downloads?|installs?|installations?|uninstall|extract|run|"
+    r"open|drag|chmod|verify|get)\b[^.]*\b(file|asset|build|app|"
+    r"package|installer|archive|below|here|now|from|over|checksum|"
+    r"signature)\b|"
     r"\b(to|please|then|and) (download|install|uninstall|extract)\b|"
     r"\b(download|install)(s|ing|ed)? (the|a|an|it|from|below|here|"
     r"now|over|by)\b|"
     r"\bverify (the|your|its|a)\b|"
-    r"^licen[cs]e\b\s*[:.-]|licensed under|no licen[cs]e file|"
-    r"^assets?\b\s*[:.-]|^release notes?$|^changelog$", re.I)
+    r"^licen[cs]es?\b\s*[:.-]|licensed under|no licen[cs]e file|"
+    r"^(assets?|downloads?|installations?|installs?|platforms?|"
+    r"operating systems?|systems?|checksums?|licen[cs]es?)\b\s*[:.-]|"
+    r"^(assets?|downloads?|installations?|installs?|platforms?|"
+    r"operating systems?|checksums?|licen[cs]es?)$|"
+    r"^release notes?$|^changelog$", re.I)
 _HEAD_SKIP = re.compile(
-    r"^(how to |getting started|setup|upgrade|"
-    r"(download|install|installing|installation|checksum|checksums|"
-    r"sha-?256|verify|verification|assets?|licen[cs]e|"
+    r"^(how to |getting started|setups?|upgrades?|"
+    r"(downloads?|installs?|installing|installations?|checksums?|"
+    r"sha-?256|verify|verifications?|assets?|licen[cs]es?|"
+    r"platforms?|operating systems?|os|system requirements?|"
+    r"supported (platforms?|operating systems?|os)|"
     r"update instructions?)\b"
     r"(?!\s+(speed|progress|resume|manager|button|picker|page|"
     r"improvements?|fixes|reliability|is|are)\b))", re.I)
@@ -136,7 +144,8 @@ def brief_notes(value):
     instructions; none of that reaches the popup. Headings (ATX,
     setext, quoted, bold), fences, tables, rules, reference links,
     HTML, platform-named sections/lines and download/checksum walls
-    are dropped and markdown marks stripped. A skipped section stays
+    are dropped and markdown marks stripped. Folded <details> blocks
+    drop whole, summary or summary-less. A skipped section stays
     skipped through its subheadings. The server does not know the
     client's platform, so platform-specific lines are dropped rather
     than risk showing another platform's instructions; generic
@@ -145,7 +154,8 @@ def brief_notes(value):
     if not isinstance(value, str):
         return []
     lines = value.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    out, skip_level, fence, comment, details = [], None, "", False, False
+    out, skip_level, fence, comment = [], None, "", False
+    details_depth = 0
     i = 0
     while i < len(lines) and len(out) < 3:
         raw, i = lines[i], i + 1
@@ -163,6 +173,37 @@ def brief_notes(value):
             if fence_m and fence_m.group(1)[0] == fence:
                 fence = ""
             continue
+        low = stripped.lower()
+        if details_depth or "<details" in low or \
+                "</details" in low:
+            # Folded detail never reaches the brief, summary or
+            # summary-less, nested or same-line; only text outside
+            # the block is kept. Depth is separate from skip_level
+            # so closing a block cannot reopen a skipped section.
+            outside, last = [], 0
+            for m in re.finditer(r"</?details\b[^>]*>", stripped,
+                                 re.I):
+                if not details_depth:
+                    outside.append(stripped[last:m.start()])
+                tag = m.group(0)
+                if tag.startswith("</"):
+                    details_depth = max(0, details_depth - 1)
+                elif not tag.endswith("/>"):
+                    details_depth += 1
+                last = m.end()
+            tail = stripped[last:]
+            incomplete = re.search(r"<details\b[^>]*$", tail, re.I)
+            if incomplete:
+                if not details_depth:
+                    outside.append(tail[:incomplete.start()])
+                details_depth += 1
+            elif not details_depth:
+                outside.append(tail)
+            stripped = " ".join(outside).strip()
+            if not stripped:
+                continue
+            line = stripped
+            fence_m = re.match(r"(```+|~~~+)", stripped)
         if fence_m:
             fence = fence_m.group(1)[0]
             continue
@@ -172,17 +213,13 @@ def brief_notes(value):
         if re.match(r"(    |\t)\S", line) and not re.match(
                 r"\s*(?:[-*+]|\d+[.)])\s", line):
             continue
-        low = stripped.lower()
-        if "</details>" in low:
-            if details:
-                skip_level, details = None, False
-            continue
         summary = re.search(r"<summary[^>]*>(.*?)</summary>", stripped,
                             re.I)
-        if summary:
-            if _skip_heading(re.sub(r"<[^>]+>", "", summary.group(1))):
-                skip_level, details = 2, True
-            continue
+        if summary:  # orphan summary: folded label, never a bullet
+            stripped = (stripped[:summary.start()] +
+                        stripped[summary.end():]).strip()
+            if not stripped:
+                continue
         if re.match(r"([-*_])(\s*\1){2,}$", stripped):
             continue
         # Setext heading: text line underlined with === or ---.

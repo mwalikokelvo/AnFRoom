@@ -14,6 +14,11 @@ following redirects only to GitHub's asset hosts over HTTPS. A
 checksum mismatch never activates: the file stays quarantined as
 ``.part`` and the state says so. When no checksum is published the
 hash is reported as computed-but-unverified, never dressed up.
+When sums are published but cannot be checked (fetch failed or the
+file is not listed) the download fails closed as
+``checksum_unavailable`` and never activates; retry re-checks the
+sums against the complete ``.part`` instead of re-downloading it
+or dead-looping on a range request past its end.
 """
 import hashlib, json, os, re, threading, urllib.request
 
@@ -171,6 +176,19 @@ class DownloadManager:
                 if self.state.get("name") == name:
                     return self.status()
                 raise ValueError("another download is already running")
+            if size is None and self.state.get("name") == name and \
+                    self.state.get("error") == \
+                    "checksum_unavailable":
+                # The .part is complete (only the sums check
+                # failed); its length is the size, so retry goes
+                # straight to re-checking the sums. Without this,
+                # an unknown-size asset resumed with a range past
+                # the end and dead-looped on every retry.
+                part, _ = self._paths(name)
+                got = self.state.get("downloaded")
+                if isinstance(got, int) and os.path.exists(part) \
+                        and os.path.getsize(part) == got:
+                    size = got
             self.state = {
                 "status": "downloading", "name": name, "url": url,
                 "size": size, "downloaded": 0, "error": None,
@@ -201,7 +219,8 @@ class DownloadManager:
                      "sha256": st.get("expected_sha256")}
             checksums = st.get("checksums_url")
         # A checksum mismatch must re-download from scratch: resuming
-        # corrupt bytes can never verify.
+        # corrupt bytes can never verify. Checksum-unavailable keeps
+        # its complete .part: retry only re-checks the sums.
         if st.get("error") == "checksum_mismatch":
             part, _ = self._paths(st["name"])
             try: os.remove(part)

@@ -79,7 +79,9 @@ DEFERRED_RAW_BUDGET, DEFERRED_GZIP_BUDGET = 48_000, 16_400
 # key-shield: lazy on group open (2,725/929, 1,927/798, 2,955/1,271,
 # 6,829/2,345, 4,380/1,668, 6,248/2,225, 8,154/2,892).
 # update: dialog loaded only when an update is available
-# (13,056/4,070); one-tap in-app download, never rerouted.
+# (13,348/4,369, cap 13,700/4,500); one-tap in-app download,
+# never rerouted. Receipt figures are asserted against the
+# measured bytes below so they cannot go stale/false again.
 # code: Code-group Lanes + Gate verbatim from app.js (11,207/3,431),
 # lazy on first Code open. seven-layers/stack-desk/drift-gates/
 # paved-paths/fresh-probe/factory-dispatch: main's Dec 28 panels,
@@ -324,6 +326,18 @@ class SpeedTest(unittest.TestCase):
         # Loaded only when an update is actually available.
         self.assertIn("showUpdateLazy", app)
         self.assertIn('s.src = "/update.js"', app)
+        # Proof-pack receipt must carry the measured figures and
+        # the unraised caps, for update.js and its popup CSS.
+        receipt = (STATIC.parents[1] / "proof-pack" /
+                   "update-popup-receipt.txt").read_text(
+                       encoding="utf-8")
+        self.assertIn(f"update.js {raw:,}/{gz:,}", receipt)
+        self.assertIn(f"(cap {cap_raw:,}/{cap_gz:,}", receipt)
+        css_raw = (STATIC / "update.css").stat().st_size
+        css_gz = len(_static("update.css")[1])
+        css_cap = LAZY_CAPS["update.css"]
+        self.assertIn(f"update.css {css_raw:,}/{css_gz:,}", receipt)
+        self.assertIn(f"(cap {css_cap[0]:,}/{css_cap[1]:,}", receipt)
 
     def test_every_lazy_file_capped_not_precached_not_deferred(self):
         index = (STATIC / "index.html").read_text(encoding="utf-8")
