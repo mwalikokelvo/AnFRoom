@@ -1,4 +1,4 @@
-// Kevo Room Android: on-device room host (Chaquopy Python) + WebView.
+// AnFRoom Android: on-device room host (Chaquopy Python) + WebView.
 // Versions pinned; see packaging/README-PACKAGING.md for the honest
 // signing and on-device/offline story.
 plugins {

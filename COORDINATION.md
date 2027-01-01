@@ -1,9 +1,9 @@
-# COORDINATION — Kevo Room
+# COORDINATION — AnFRoom
 
 ## Open claim — a holder never blocks (User, Dec 14, 2026)
 
 A queued item held, assigned, paused, or reserved for Codex — or anyone —
-does **not** block Grok bot, Kevo, or anyone the user sends. Anyone the user
+does **not** block Grok bot, AnF, or anyone the user sends. Anyone the user
 sends may claim and build any queued item, including one naming another
 holder. This supersedes any "holds / assigned / paused / no duplicate
 assignee / resume the same task" language below; holder names are a
@@ -20,28 +20,35 @@ suggestion, never a lock.
   branch + PR, merge only green after independent review, one at a time,
   Ponytail, hazard branches never merge, no secrets, no spending.
 
-Roles: User decides · Dot owns queue · Codex builds · Kevo reviews/merges
+Roles: User decides · Dot owns queue · Codex builds · AnF reviews/merges
 (green, independent review, one at a time) · Grok bots keep lanes · Claude
-advises/builds when invited. Main locked: branch + PR. Ponytail: smallest
-change that fully solves it. Ad-free, no premium upsell, never commit secrets,
+advises/builds when invited. Main locked: branch + PR. Ponytail: full scope, no excess code or writing where
+less does the same job; it never limits scope or contribution. Ad-free, no premium upsell, never commit secrets,
 no spending, private/sideloaded only unless the user decides otherwise.
 
 ## Naming rule
 
-Never write the user's personal name in code, docs, seed data, tests,
-commit messages or PR text. Use `user`/`User` for the person
-(possessive: the user's), `owner` for the owner role/fixture, and
-`Always&Forever` for the brand/full-name form. Display text and docs
-only: existing identifiers, keys, URLs, signing and package names are
-not renamed (nothing breaks), and the owner username in repo URLs/API
-paths and `Kevo` stay as-is.
+(User, Dec 31, 2026.) no owner/assistant name variants or
+  allusions, and no former room-app name, in code, docs, seed data,
+  tests, filenames, commit messages or PR text — this rule states
+  the ban generically and never spells a variant. Use `user`/`User`
+  for the person, `owner` for the owner role/fixture, `AnF` for the
+  assistant/signature, `AnFRoom` for this app, `Always&Forever` for
+  the brand. Named functional exceptions only, each dual-read or
+  identity-preserving: account username in repo URLs/API paths and
+  CODEOWNERS; Android/macOS install identity and signing; crypto
+  domain strings, relay address, sync namespace, backup magic;
+  legacy environment/storage/data names read for migration; former
+  repo slug in the update allowlist until the rename settles.
+  Enforced by `tests/test_name_scrub.py` (zero hits outside the
+  named exceptions). Git history is not rewritten.
 
 ## Prompt Pyramid forever gate (User, Dec 13, 2026)
 Everything passes through this before building — every task, study,
 build and PR: outcome + pass/fail check, research-first evidence,
 interview when unclear, real examples/taste. No massive prompts or
 IMPORTANT/ALL CAPS pressure substitutes. Enforced in code
-(`kevoroom/prompting.py`): ungated tasks are intake only (Proposed,
+(`anfroom/prompting.py`): ungated tasks are intake only (Proposed,
 unclaimable/unassignable) until `attach_prompt_gate`; Ask
 queue/assign return the interview checklist; registry queued/built
 require the gate, harvest batches pre-validate atomically; PR
@@ -66,16 +73,16 @@ Template for every new task/PR:
 
 ## Done recently
 - Teach-back mode (User video Dec 13, fluency illusion): shared
-  deterministic engine `kevoroom/teachback.py` + API + UI section.
+  deterministic engine `anfroom/teachback.py` + API + UI section.
   User teaches, app keeps asking on vague/incomplete, gaps listed,
   honest confidence (unaided coverage, not a grade), homework refused.
   QUEUED slices: AnF study notes/slides local (parallel with the
   0.1.67 gate, Dec 13 unpause), AnFBooks after-chapter, AnFSpanish explain in Spanish.
   See TEACHBACK.md. Registry capability + rule 10 added.
 - Email alias guard (User video Dec 13): audit found no email signup/
-  accounts in KevoRoom (owner-invited only, no anonymous signup, private
+  accounts in AnFRoom (owner-invited only, no anonymous signup, private
   marketplace), AnF, AnFBooks or AnFSpanish — nothing to farm today.
-  Built ahead: `kevoroom/email_norm.py` normalize before DB check
+  Built ahead: `anfroom/email_norm.py` normalize before DB check
   (lowercase; gmail/googlemail strip dots+tag, canonical domain; others
   strip +tag), optional email on register_agent stored normalized with
   unique index, alias duplicate rejected. Phone OTP one-number-one-
@@ -92,13 +99,13 @@ Template for every new task/PR:
 - Capability registry + harvest loop (User Dec 12): registry of
   learned/queued/built/proven/failed/rejected capabilities with source,
   evidence (mandatory for proven/failed/rejected, UNVERIFIED marked),
-  smart allocation (AnF/AnFBooks/AnFSpanish/KevoRoom/shared),
+  smart allocation (AnF/AnFBooks/AnFSpanish/AnFRoom/shared),
   reuse candidates, next action, owner; harvest_check after every
   study/PR (per-app verdict or reject with evidence, duplicates
   flagged); weekly registry_audit (stranded/stale/duplicates/failures);
   corrections-as-rules. See REGISTRY.md. Seed: seed/registry.json
   (76 capabilities, 12 rules, Dec 13; every queued/built gated,
-  idempotent owner-applied seed via kevoroom/seed.py).
+  idempotent owner-applied seed via anfroom/seed.py).
   Weekly audit cadence + PWA registry view UNVERIFIED/queued.
 - v2 Phase C — the Gate: merge queue (green checks + independent
   review + evidence link, then User approval, serialised one-at-a-time
@@ -131,7 +138,7 @@ Template for every new task/PR:
   waiting/working/blocked/done activity rows with reasons, age timers and
   repo lanes; Ask filters (activity:/repo:/room:/agent:/free text);
   server-side saved views (owner-only, no browser-storage leak); 15s live
-  PWA refresh; deep-space glass, Kevo orb, partner planets; decisions,
+  PWA refresh; deep-space glass, AnF orb, partner planets; decisions,
   emergency stop, automation, catalogue, moderation preserved. See
   ACTIVITY.md. Live partner traffic and real-device look UNVERIFIED.
 - Hardening (final queued phase): backup/restore drill with checksum
@@ -140,12 +147,12 @@ Template for every new task/PR:
   fail-closed), paused-agent inbox/presence/private-read gating,
   dispatch-level locking for E2EE read paths, signed GitHub webhook
   endpoint (environment-only secret, fail-closed), scheduler tick wiring
-  (`KEVOROOM_AUTOMATION_TICK_SECONDS`), security-review fixes (atomic
+  (`ANFROOM_AUTOMATION_TICK_SECONDS`), security-review fixes (atomic
   bootstrap, capability allowlist, fresh owner checks, generic 500s),
   seven-day soak plan/checklist in HARDENING.md. Soak NOT done; live
   webhook delivery, real-host scheduler, off-machine backup location,
   and multi-process rate limiting UNVERIFIED.
-- Laptop runner via Kevo Agent transport (foundation): runner registry with
+- Laptop runner via AnF Agent transport (foundation): runner registry with
   pinned host fingerprint + repo/command-profile allowlists, heartbeat/health,
   claim execution manifests, overlap-aware file locks, run lifecycle + audit,
   pause (abort_requested) / revoke (identity+devices+locks+claims), dashboard
@@ -196,7 +203,7 @@ Template for every new task/PR:
 - GitHub sync: COORDINATION.md import with provenance, PR/check ingestion,
   duplicate/conflict detection, write-back proposals only (never main).
   Live webhook delivery UNVERIFIED.
-- Partner adapters: Kevo/Dot/Codex/Grok/Claude templates, version/capability
+- Partner adapters: AnF/Dot/Codex/Grok/Claude templates, version/capability
   negotiation, scheduled check-in contract, stale-agent detection, Bot 8
   digest from room state, contract tests. Live joins UNVERIFIED.
 
@@ -225,17 +232,17 @@ Dec. 14, 2026 — rank is the claim order within this repo, subject to the share
 - Interview: No interview needed: Display-only first slice, no billing, model selection, execution or permissions changes.
 - Real example/taste: Same accent-hint brief in two synthetic walk-throughs; emphasis on evidence, not winner styling.
 
-### 4. Hands-free Kevo room API wiring (User vision, Dec. 15)
-- Outcome: `POST /api/hands_free` (owner credential only) accepts one spoken-command text, classifies it with `kevoroom/hands_free.py` (slice 1, landed with HANDS_FREE_KEVO.md), and routes it: build request → Proposed intake task (unclaimable until gate attached), decision intent → pending decision that records nothing without device owner confirmation, status query → spoken-summary lines from room state. Audit-logged.
+### 4. Hands-free AnF room API wiring (User vision, Dec. 15)
+- Outcome: `POST /api/hands_free` (owner credential only) accepts one spoken-command text, classifies it with `anfroom/hands_free.py` (slice 1, landed with HANDS_FREE.md), and routes it: build request → Proposed intake task (unclaimable until gate attached), decision intent → pending decision that records nothing without device owner confirmation, status query → spoken-summary lines from room state. Audit-logged.
 - Pass/fail: contract tests — ungated spoken task cannot be claimed; voice approve without owner confirmation changes no decision; a spoken subject binds to a pending decision only on an exact single match (unmatched/ambiguous records nothing, asks clarification); secret-like text refused and never stored, audit log excludes raw refused text and local actions (AnF classifies locally first, server re-runs as defense-in-depth); status lines match room state.
-- Research: HANDS_FREE_KEVO.md (allocation, security boundaries); WORK.md decisions/runs; ADAPTERS.md token rules.
+- Research: HANDS_FREE.md (allocation, security boundaries); WORK.md decisions/runs; ADAPTERS.md token rules.
 - Interview: Direction clear Dec. 15; chatty-vs-quiet read-back is a build-time taste call.
-- Real example/taste: "Kevo, tell Muse to build the next Spanish slice and wake me at 7" while driving.
+- Real example/taste: "AnF, tell Muse to build the next Spanish slice and wake me at 7" while driving.
 
 ### 5. AnF hands-free wiring (after wake slice lands)
 - Outcome: AnF ears transcript splits locally — wake/alarm executes on-device at once, command text goes to the room API, confirmation/status spoken back; offline outbox with honest "saved, will send" reply.
 - Pass/fail: device proof under real load, no local-model call in hearing/routing path; room unreachable still sets wake and never claims delivery.
-- Research: HANDS_FREE_KEVO.md; DICTATION.md ears audit; AnF wake/leave-by slice (push blocked on user go-ahead — do not build on it until it lands or the user clears it).
+- Research: HANDS_FREE.md; DICTATION.md ears audit; AnF wake/leave-by slice (push blocked on user go-ahead — do not build on it until it lands or the user clears it).
 - Interview: Wake word vs single-tap while driving — ask at build time.
 - Real example/taste: User driving, hands on wheel, one sentence starts a build and sets tomorrow's wake.
 
@@ -275,14 +282,14 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
   short videos + markadamsaz.com prompt library; ideas only, original
   prompts/content, affiliate/paid-tool claims re-verify before use):
   1. Prompt/recipe library: every study/video ships a copy-paste prompt
-     page with highlighted swap-ins (KevoRoom + shared; AnF shelf).
+     page with highlighted swap-ins (AnFRoom + shared; AnF shelf).
   2. Free-stack catalogue: paid tool -> free/local alternative with
-     checked date, setup effort, limits (shared registry; KevoRoom hub,
+     checked date, setup effort, limits (shared registry; AnFRoom hub,
      AnF/AnFBooks/AnFSpanish only their slices e.g. Kokoro voice test).
   3. Interview-to-build-plan: review, 10 plain questions one at a time,
-     Version 1 vs Later confirm (AnF onboarding + KevoRoom Ask).
+     Version 1 vs Later confirm (AnF onboarding + AnFRoom Ask).
   4. Live task dashboard + desktop audio notification for long runs
-     (KevoRoom + AnF; not consumer reading apps).
+     (AnFRoom + AnF; not consumer reading apps).
   Harvest: AnFBooks/AnFSpanish no direct fit beyond voice/read-aloud
   free-alternative tests; profile stats/bio UNVERIFIED (no linked IG).
 - (v2 Phases A-C built; remaining is deployment proof + soak + live
@@ -290,7 +297,7 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
 - Deployment + soak + live partner joins (gated below).
 - Video study 2026-12-12 (The Next New Thing, five open-source Grok Bot
   alternatives: Agent Zero/Hermes/Buzz/Rakazo/MausBot; ideas only,
-  original code; study in workspace kevo-room-research):
+  original code; study in workspace anfroom-research):
   1. Per-partner model + reasoning-effort settings, main vs utility model
      split, allowance/cost meter (no spending by default).
   2. Voice huddle/call surface in a room, separate voice-provider choice,
@@ -317,7 +324,7 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
      room/partner (`AGENTS.md`, `context/`, `skills/`, `memory/`,
      `outputs/`, permissions manifest) that any partner/model can pick
      up unchanged — no partner-specific lock-in, plain files first,
-     KevoRoom state stays the source of truth for tasks/decisions.
+     AnFRoom state stays the source of truth for tasks/decisions.
      Each install/folder starts empty; the user's own memory/notes are
      never bundled into a template.
   2. Deterministic context injection + navigation map: `AGENTS.md`
@@ -329,7 +336,7 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
   3. Multiplayer folder sync/permissions/export: share a workspace
      folder with per-person/per-partner read/write scopes, export/import
      as a plain zip, and optional sync via the user's own Drive/OneDrive
-     (their account, their permissions — no KevoRoom cloud holding
+     (their account, their permissions — no AnFRoom cloud holding
      plaintext, no spending). Permission diff + User approval before
      any share widens; revoking a share is one action and audited.
      Secrets never live in shared folders: credential files are
@@ -363,7 +370,7 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
   0BSD for project code with third-party/artwork/model carve-outs;
   ideas only, original code/art, no copied code despite permissive
   licence, no runtime CDN/model fetches in our build):
-  1. Local-first Tools hub in Kevo Room + AnF: searchable catalogue,
+  1. Local-first Tools hub in AnFRoom + AnF: searchable catalogue,
      categories, greatest-hits shelf, favourites/recents (device-only),
      every tool offline/private, files never uploaded, clear
      input -> preview -> download flow, batch where safe.
@@ -398,14 +405,14 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
   laptop/phone before claiming they work.
 
 - Toolbox allocation (User: be smart, one/two/three/all apps):
-  Kevo Room = full Tools hub/catalogue + dev pack only here
+  AnFRoom = full Tools hub/catalogue + dev pack only here
   (JSON/JWT-decode-only/regex/cron/UUID/encoding/HTTP/meta),
   workflows/recipes chaining, print/social/QR for parish sharing,
   screen/video demos. Shared core library (colour maths, text
   stats/diff, image primitives, subtitle parse, PDF page ops, QR,
   catalogue/recipe schema) reused by AnF/AnFBooks/AnFSpanish, each
   shipping only its slice. Matrix: workspace
-  kevo-room-research/TOOLBOX-ALLOCATION.md. No app carries all 92.
+  anfroom-research/TOOLBOX-ALLOCATION.md. No app carries all 92.
 
 - Four-videos harvest (User Dec 12, 2026; ideas only, original
   code/content, registry now 44 capabilities, audit clean):
@@ -415,15 +422,15 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
      Allocate AnF+AnFBooks+shared: offline pack manifest with
      public-domain/CC provenance+licence+date per item, medical
      disclaimer + emergency-first card, small core pack first, USB
-     export. Spanish slice: emergency phrases pack. KevoRoom: pack
+     export. Spanish slice: emergency phrases pack. AnFRoom: pack
      catalogue/SHA only. No copied Pocket Vault content; vendor
      counts UNVERIFIED; phones unsupported there.
   2. Magnitude (magnitudedev/magnitude, Apache-2.0): tiered MoE
      expert streaming GPU/RAM/SSD, machine profiling, harness
-     connect. Allocate AnF+KevoRoom experiment in parallel with the 0.1.67 gate (Dec 13 unpause);
+     connect. Allocate AnF+AnFRoom experiment in parallel with the 0.1.67 gate (Dec 13 unpause);
      video demo was 64GB M4 Max, User laptop fit UNVERIFIED,
      not a release blocker; User tap before any laptop install.
-  3. sansser free repos: Stirling-PDF -> AnFBooks/KevoRoom PDF slice;
+  3. sansser free repos: Stirling-PDF -> AnFBooks/AnFRoom PDF slice;
      Immich -> AnF local photo-library ideas (AGPL, ideas only);
      Win11Debloat -> catalogue only, never run on User laptop
      without explicit approval + restore point. REJECTED: SpotX/
@@ -433,9 +440,9 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
      no new queue.
 
 - Three-videos harvest (User Dec 13, 2026; study:
-  workspace kevo-room-research/THREE-VIDEOS-DEC13-STUDY.md):
+  workspace anfroom-research/THREE-VIDEOS-DEC13-STUDY.md):
   1. Website signs: clear-CTA audit QUEUED shared (one primary
-     action/screen, screenshot pass/fail, AnFSpanish web + KevoRoom
+     action/screen, screenshot pass/fail, AnFSpanish web + AnFRoom
      front door first); local help + human handoff QUEUED slice
      (offline FAQ, handoff to apps email; no third-party chat
      embed); SEO rejected private apps, AnFSpanish web basics only
@@ -453,7 +460,7 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
      path, licence/safety/residency proof before any swap.
 
 - Firefox-media harvest (User Dec 13, 2026; study FIREFOX_MEDIA.md,
-  workspace kevo-room-research/FIREFOX-MEDIA-STUDY.md; ideas only, no
+  workspace anfroom-research/FIREFOX-MEDIA-STUDY.md; ideas only, no
   Firefox MPL code, no SmartTube extraction, no YouTube ad-block/
   background bypass): audit via gh api — AnF already has MediaSession+
   handlers, standby prefetch, crossfade handoff, resume positions,
@@ -471,11 +478,11 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
   (detect/display user's VPN only, never claim protection, no fake
   tunnel). REJECTED: ad-block/background bypass, extraction, fake VPN,
   copied code, WebAudio full-decode default on 8GB. AnFSpanish reuse
-  later (listening drills); KevoRoom queue only, no player. Does not
+  later (listening drills); AnFRoom queue only, no player. Does not
   wait for AnF 0.1.67 (Dec 13 unpause).
 
 - Brave harvest (User Dec 13, 2026; study BRAVE.md, workspace
-  kevo-room-research/BRAVE-STUDY.md; mechanisms only, no copied code):
+  anfroom-research/BRAVE-STUDY.md; mechanisms only, no copied code):
   Shields layered blocking, farbling per-session/per-site noise,
   private/Tor honest tiers, paid VPN confirms detect-only, Playlist UX
   minus extraction, Speedreader pre-render extraction, Leo BYOM direct
@@ -498,7 +505,7 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
 
 - OpenJarvis harvest (User Dec 15, 2026; study OPENJARVIS.md, workspace
   openjarvis-study/REPORT.md; mechanisms only, no install/code copied):
-  Apache-2.0 local-agent stack duplicates much of AnF Kevo and its
+  Apache-2.0 local-agent stack duplicates much of AnF and its
   Python+Ollama+9b presets fit 8.3 GB RAM no better. QUEUED gated:
   1) morning digest preset local-TTS; 2) per-call cost/energy/latency
   dashboard local-only; 3) doctor/data-boundary scan UI; 4) scheduler
@@ -519,11 +526,11 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
 
 - Skydive vision harvest (User Dec 15, 2026; study SKYDIVE.md,
   workspace skydive-study/REPORT.md; mechanisms only): voice-first
-  computer control is the AnF Kevo vision. Skydive Mac-only, $100+/mo,
+  computer control is the AnF vision. Skydive Mac-only, $100+/mo,
   shared weekly quota burns while listening, cloud desktop streaming.
   QUEUED gated in order: 1) listening pill/status + kill switch;
   2) voice calendar/email confirm-before-send; 3) hands-free driving
-  mode + KevoRoom handoff; 4) screenshot/record attach; 5) camera-to-
+  mode + AnFRoom handoff; 4) screenshot/record attach; 5) camera-to-
   list local OCR; 6) app-control allowlist + audit; 7) explicit confirm
   gesture. REJECTED: always-stream cloud desktop, paid listening
   quota, acting without confirm. Registry 108.
@@ -539,7 +546,7 @@ Preserve the existing records and their dependencies. Only fully gated tasks are
   installed on the user's laptop.
 
 ## Guard pilot + rollout queue (Dec 15, 2026)
-- KevoRoom pilot: `guard/` 25-rule manifest, shadow-first, catastrophic-
+- AnFRoom pilot: `guard/` 25-rule manifest, shadow-first, catastrophic-
   only blocking (secrets/name/unsafe models/wildcard bind/scripted
   release/direct main), deterministic whitespace autofix, reversible
   `core.hooksPath` installer, CI mirror + PR metrics, 4-file CONTEXT

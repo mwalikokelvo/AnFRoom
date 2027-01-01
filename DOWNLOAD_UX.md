@@ -7,9 +7,9 @@ the hood; user stays in app with progress/resume/SHA/install.
 
 ## Audit (Dec 28, 2026) — every download/install surface
 
-KevoRoom has no model, voice-pack, or map downloads (no HuggingFace
+AnFRoom has no model, voice-pack, or map downloads (no HuggingFace
 reference anywhere in the repo). If one is added it must use
-`kevoroom/downloads.py`, the shared in-app downloader.
+`anfroom/downloads.py`, the shared in-app downloader.
 
 | # | Surface | Before | Now |
 |---|---------|--------|-----|

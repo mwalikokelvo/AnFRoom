@@ -1,12 +1,12 @@
 import time
 import unittest
 
-from kevoroom.attention import needs_you
-from kevoroom.core import Room
-from kevoroom.review_steer import (BODY_CAP, ack_review, ack_steer,
+from anfroom.attention import needs_you
+from anfroom.core import Room
+from anfroom.review_steer import (BODY_CAP, ack_review, ack_steer,
                                    close_review, list_reviews, list_steer,
                                    request_review, send_steer)
-from kevoroom.server import TOOLS, dispatch
+from anfroom.server import TOOLS, dispatch
 
 
 class ReviewSteerTest(unittest.TestCase):
@@ -28,7 +28,7 @@ class ReviewSteerTest(unittest.TestCase):
         self.now = int(time.time())
 
     def test_handoff_receiver_timeout_lineage_and_ack(self):
-        from kevoroom.review_steer import request_handoff
+        from anfroom.review_steer import request_handoff
         packet = {"decision": "Keep the small fix", "links": ["pr:7"],
                   "definition_of_done": "One passing synthetic check",
                   "failed_approaches": ["Old branch is stale"]}
@@ -69,7 +69,7 @@ class ReviewSteerTest(unittest.TestCase):
             ack_review(self.room, self.reviewer, rid)
 
     def test_handoff_migration_fresh_access_and_body_blind(self):
-        from kevoroom.review_steer import request_handoff, SCHEMA
+        from anfroom.review_steer import request_handoff, SCHEMA
         packet = {"decision": "Keep fix", "links": [], "definition_of_done": "Pass", "failed_approaches": []}
         self.room.db.executescript(SCHEMA.replace(", handoff_lineage TEXT", ""))
         legacy = ("legacy", self.room._room("ops")["id"], self.builder["id"],
@@ -105,7 +105,7 @@ class ReviewSteerTest(unittest.TestCase):
             ack_review(self.room, self.reviewer, rid)
 
     def test_handoff_runner_stop_hides_lineage_before_read(self):
-        from kevoroom.review_steer import request_handoff
+        from anfroom.review_steer import request_handoff
         packet = {"decision": "Private fixture decision", "links": [],
                   "definition_of_done": "Pass", "failed_approaches": []}
         rid = request_handoff(self.room, self.builder, "ops", "reviewer",
@@ -143,7 +143,7 @@ class ReviewSteerTest(unittest.TestCase):
         self.assertFalse(any(i["ref"] == rid for i in needs_you(self.room, self.reviewer)["items"]))
 
     def test_handoff_rejects_malformed_packet(self):
-        from kevoroom.review_steer import request_handoff
+        from anfroom.review_steer import request_handoff
         valid = {"decision": "Ok", "links": [], "definition_of_done": "Pass", "failed_approaches": []}
         for packet in ({}, {**valid, "extra": "x"}, {**valid, "links": ["x"]*11},
                        {**valid, "decision": ""}, {**valid, "failed_approaches": "x"},

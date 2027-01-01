@@ -7,8 +7,8 @@ Ideas only; all code here is original, stdlib-only, local, no network.
 
 Functioning honesty (Dec 27 rule): a panel is show, not a feature.
 
-- **85 functioning** — run in `kevoroom/toolbox.py` +
-  `kevoroom/toolbox_engines.py` via `toolbox_catalog` / `toolbox_run`
+- **85 functioning** — run in `anfroom/toolbox.py` +
+  `anfroom/toolbox_engines.py` via `toolbox_catalog` / `toolbox_run`
   and the Toolbox section in the PWA (file picker loads a file as
   base64, Download saves result files, Record voice/screen and
   Auto-subtitle buttons use the browser's own capture/recogniser).
@@ -47,12 +47,12 @@ Functioning honesty (Dec 27 rule): a panel is show, not a feature.
   Explorer, Paste Image.
 - **0 not built.**
 
-Allocation: Kevo Room is the hub (dev/ops + shared core). Other apps ship
+Allocation: AnFRoom is the hub (dev/ops + shared core). Other apps ship
 only their slice later; no app carries all 92. Heavy WASM/models stay out
 until proven offline.
 
 Orion/Morphe boundary: store patterns only where legal — provenance
 display and notify-only update check already exist
-(`kevoroom/update_check.py`); no patching, paywall bypass, spoofing, or
+(`anfroom/update_check.py`); no patching, paywall bypass, spoofing, or
 store submission. Package `app.kevoroom` is not listed in the Orion
 catalog snapshot studied Dec 11, and nothing is submitted anywhere.

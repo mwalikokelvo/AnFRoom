@@ -3,7 +3,7 @@
 
 Reads tools/c2c_bans.json (id/pattern/why/replacement/source per ban),
 scans shipped code, and fails naming the rule and its replacement.
-C2C-004 is structural: a newly added kevoroom/*.py module must be
+C2C-004 is structural: a newly added anfroom/*.py module must be
 referenced from another file or allowlisted with a reason.
 Stdlib only. Escape: same line `c2c-allow: <ID> <reason >=10 chars>`,
 reviewer sign-off required in the PR; a bare escape fails.
@@ -54,14 +54,14 @@ def scan(root, bans, added):
                             .read_text(encoding="utf-8"))
                  .get("unreachable_allowlist", [])}
         corpus = {}
-        for scope in ("kevoroom/**/*.py", "tests/**/*.py",
+        for scope in ("anfroom/**/*.py", "tests/**/*.py",
                       "tools/**/*.py", "guard/**/*.py"):
             for path in root.glob(scope):
                 rel = path.relative_to(root).as_posix()
                 corpus[rel] = path.read_text(encoding="utf-8",
                                              errors="replace")
         for rel in added:
-            if not fnmatch.fnmatch(rel, "kevoroom/*.py"):
+            if not fnmatch.fnmatch(rel, "anfroom/*.py"):
                 continue
             stem = Path(rel).stem
             if stem in ("__init__", "__main__") or stem in allow:

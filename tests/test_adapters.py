@@ -1,8 +1,8 @@
 import time, unittest
-from kevoroom import Room
-from kevoroom.adapters import PARTNERS, adapter_template, all_templates, negotiate
-from kevoroom.server import dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom import Room
+from anfroom.adapters import PARTNERS, adapter_template, all_templates, negotiate
+from anfroom.server import dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 class AdapterContractTest(unittest.TestCase):
     def setUp(self):
@@ -18,7 +18,7 @@ class AdapterContractTest(unittest.TestCase):
             self.agents[partner] = (self.r.auth(reg["token"]), reg["token"])
 
     def test_templates_complete_for_every_partner(self):
-        self.assertEqual({t["partner"] for t in all_templates()}, {"kevo","dot","codex","grok","claude"})
+        self.assertEqual({t["partner"] for t in all_templates()}, {"anf","dot","codex","grok","claude"})
         for t in all_templates():
             for field in ("role","door","lane","schedule_minutes","capabilities",
                           "room_api_versions","token_env","join_steps","checkin_contract","prompt_template"):

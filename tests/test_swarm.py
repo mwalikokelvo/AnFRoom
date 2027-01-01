@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.swarm import (BudgetExceeded, LocalEndpoint,
+from anfroom.swarm import (BudgetExceeded, LocalEndpoint,
                              SwarmBudget, guarded_inference)
 
 

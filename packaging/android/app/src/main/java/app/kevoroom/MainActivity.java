@@ -34,7 +34,7 @@ import java.io.IOException;
 import java.net.URL;
 
 /**
- * Kevo Room for Android: a real on-device room host, not a bookmark.
+ * AnFRoom for Android: a real on-device room host, not a bookmark.
  *
  * Default mode runs the room server inside this app (loopback only,
  * private database, empty on first install) and shows it in a
@@ -124,17 +124,17 @@ public class MainActivity extends Activity {
                     final String quoted = JSONObject.quote(name);
                     runOnUiThread(() -> {
                         web.evaluateJavascript(
-                            "window.kevoIntakeShared&&window.kevoIntakeShared("
+                            "window.anfIntakeShared&&window.anfIntakeShared("
                             + quoted + ",'',false)", null);
                         for (int i = 0; i < b64.length(); i += 200000) {
                             String part = b64.substring(
                                 i, Math.min(b64.length(), i + 200000));
                             web.evaluateJavascript(
-                                "window.kevoIntakeShared&&window.kevoIntakeShared("
+                                "window.anfIntakeShared&&window.anfIntakeShared("
                                 + "'','" + part + "',false)", null);
                         }
                         web.evaluateJavascript(
-                            "window.kevoIntakeShared&&window.kevoIntakeShared("
+                            "window.anfIntakeShared&&window.anfIntakeShared("
                             + "'','',true)", null);
                     });
                 } catch (Exception e) {
@@ -282,7 +282,7 @@ public class MainActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("Kevo Room");
+        title.setText("AnFRoom");
         title.setTextColor(0xFFE8CF8A);
         title.setTextSize(17);
         title.setPadding(24, 12, 12, 12);
@@ -365,11 +365,11 @@ public class MainActivity extends Activity {
         final boolean localRoom = isBoundLocalUrl(url);
         if (localRoom) {
             web.addJavascriptInterface(new DownloadBridge(),
-                    "KevoRoomNative");
+                    "AnFRoomNative");
         }
         web.setDownloadListener((downloadUrl, userAgent, disposition, mime,
                                  length) -> {
-            String name = "kevoroom-download";
+            String name = "anfroom-download";
             if (disposition != null) {
                 java.util.regex.Matcher m = java.util.regex.Pattern
                         .compile("filename=\"?([^\";]+)\"?")
@@ -382,10 +382,10 @@ public class MainActivity extends Activity {
                 web.evaluateJavascript(
                     "fetch('" + downloadUrl + "').then(r=>r.blob()).then(b=>{"
                     + "const fr=new FileReader();"
-                    + "fr.onload=()=>KevoRoomNative.saveBase64('"
+                    + "fr.onload=()=>AnFRoomNative.saveBase64('"
                     + safeName + "',fr.result);"
                     + "fr.readAsDataURL(b);})"
-                    + ".catch(e=>KevoRoomNative.saveFailed(String(e)))",
+                    + ".catch(e=>AnFRoomNative.saveFailed(String(e)))",
                     null);
             } else {
                 Toast.makeText(this,
@@ -507,7 +507,7 @@ public class MainActivity extends Activity {
         public void saveBase64(String name, String dataUrl) {
             try {
                 String safe = new java.io.File(name == null
-                        ? "kevoroom-download" : name).getName()
+                        ? "anfroom-download" : name).getName()
                         .replaceAll("[^A-Za-z0-9._+-]", "_");
                 int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
                 if (comma < 0 || dataUrl.length() > 36_000_000) {
@@ -567,7 +567,7 @@ public class MainActivity extends Activity {
                         Uri.parse("package:" + getPackageName()));
                 runOnUiThread(() -> startActivity(settings));
                 return "Android needs your permission to install "
-                        + "updates from Kevo Room. Allow it, come back, "
+                        + "updates from AnFRoom. Allow it, come back, "
                         + "and tap Install update again.";
             }
             Uri uri = Uri.parse("content://app.kevoroom.downloads/"

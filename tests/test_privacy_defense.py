@@ -1,7 +1,7 @@
 import unittest
 
-from kevoroom import privacy_defense as pd
-from kevoroom.design_gate import PRIVACY_STATES, check_brief
+from anfroom import privacy_defense as pd
+from anfroom.design_gate import PRIVACY_STATES, check_brief
 from tests.test_design_gate import GOOD
 
 
@@ -217,7 +217,7 @@ class DesignGatePrivacy(unittest.TestCase):
 class Allocation(unittest.TestCase):
     def test_every_app_slice_has_device_proof(self):
         self.assertEqual({s["app"] for s in pd.QUEUED_SLICES},
-                         {"AnF", "AnFBooks", "AnFSpanish", "KevoRoom"})
+                         {"AnF", "AnFBooks", "AnFSpanish", "AnFRoom"})
         self.assertTrue(all(s["proof"] for s in pd.QUEUED_SLICES))
 
 

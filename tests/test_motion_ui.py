@@ -2,15 +2,15 @@ import pathlib
 import re
 import unittest
 
-from kevoroom.design_gate import MOTION_BUDGETS, check_motion_proof, contrast, scan_css
-from kevoroom.motion_ui import (REJECTED, TOKENS, AsyncButton, ExitTransition,
+from anfroom.design_gate import MOTION_BUDGETS, check_motion_proof, contrast, scan_css
+from anfroom.motion_ui import (REJECTED, TOKENS, AsyncButton, ExitTransition,
                                 ListModel, Spring, carry_plan,
                                 destructive_confirm, motion_mode, relative_time,
                                 resolve, rolling_number, sequence_plan,
                                 stagger_plan, state_tokens, swipe_plan,
                                 toggle_plan)
 
-STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 
 
 def rows(n=6):

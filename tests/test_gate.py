@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from kevoroom.core import Room
-from kevoroom.gate import execute_local
-from kevoroom.server import dispatch
+from anfroom.core import Room
+from anfroom.gate import execute_local
+from anfroom.server import dispatch
 
 
 def git(path, *args):
@@ -27,7 +27,7 @@ class GateTest(unittest.TestCase):
         (self.repo / "a.txt").write_text("one\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-m", "first")
-        git(self.repo, "checkout", "-b", "kevo/feature")
+        git(self.repo, "checkout", "-b", "anf/feature")
         (self.repo / "b.txt").write_text("bee\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-m", "feature")
@@ -36,7 +36,7 @@ class GateTest(unittest.TestCase):
         (self.repo / "c.txt").write_text("see\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-m", "main work")
-        git(self.repo, "branch", "kevo-never-merge")
+        git(self.repo, "branch", "anf-never-merge")
 
         self.room = Room(":memory:")
         self.owner_reg = self.room.register_agent("owner", "owner")
@@ -48,12 +48,12 @@ class GateTest(unittest.TestCase):
         self.room.add_member(self.owner, "ops", self.bot["agent_id"])
         self.room.git_register_repo(
             self.owner, "Demo", str(self.repo), "mwalikokelvo/Demo",
-            never_merge=["kevo-never-merge"])
+            never_merge=["anf-never-merge"])
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def _merge_proposal(self, branch="kevo/feature", author="codex"):
+    def _merge_proposal(self, branch="anf/feature", author="codex"):
         return self.room.gate_create_proposal(
             self.codex, "merge", "Demo", branch, "main",
             "mwalikokelvo/Demo#3", author=author)
@@ -72,14 +72,14 @@ class GateTest(unittest.TestCase):
                 evidence_url="https://github.com/mwalikokelvo/Demo/pull/3")
         self.room.gate_record_evidence(
             self.codex, p["id"], checks_state="green",
-            review_state="approved", reviewer="kevo",
+            review_state="approved", reviewer="anf",
             evidence_url="https://github.com/mwalikokelvo/Demo/pull/3")
         approved = dispatch(self.room, self.owner_reg["token"], "gate_approve",
                             {"proposal_id": p["id"]})
         self.assertEqual(approved["status"], "queued")
         # Never-merge branch blocked at creation; main direct blocked.
         with self.assertRaises(PermissionError):
-            self._merge_proposal(branch="kevo-never-merge")
+            self._merge_proposal(branch="anf-never-merge")
         with self.assertRaises(ValueError):
             self.room.gate_create_proposal(
                 self.codex, "rebase", "Demo", "main", "main")
@@ -90,11 +90,11 @@ class GateTest(unittest.TestCase):
         ids = []
         for n in (3, 4):
             p = self.room.gate_create_proposal(
-                self.codex, "merge", "Demo", "kevo/feature", "main",
+                self.codex, "merge", "Demo", "anf/feature", "main",
                 f"mwalikokelvo/Demo#{n}", author="codex")
             self.room.gate_record_evidence(
                 self.codex, p["id"], checks_state="green",
-                review_state="approved", reviewer="kevo",
+                review_state="approved", reviewer="anf",
                 evidence_url=f"https://github.com/mwalikokelvo/Demo/pull/{n}")
             self.room.gate_approve(self.owner, p["id"])
             ids.append(p["id"])
@@ -117,16 +117,16 @@ class GateTest(unittest.TestCase):
                     "branch": "main", "target_branch": "main",
                     "payload": {"commits": [self.feature_sha]}}
         # branch=main is refused by executor; use feature as source branch
-        manifest["branch"] = "kevo/feature"
+        manifest["branch"] = "anf/feature"
         out = execute_local(manifest, self.repo, push=False)
         self.assertTrue(out["ok"])
         self.assertTrue((self.repo / "b.txt").exists())
-        self.assertIn("kevo/gate-cherry-pick-abc12345",
+        self.assertIn("anf/gate-cherry-pick-abc12345",
                       git(self.repo, "branch", "--list"))
         git(self.repo, "checkout", "main")
         # Rebase feature onto main as a new branch.
         manifest = {"claimed": "def67890", "kind": "rebase",
-                    "branch": "kevo/feature", "target_branch": "main",
+                    "branch": "anf/feature", "target_branch": "main",
                     "payload": {}}
         out = execute_local(manifest, self.repo, push=False)
         self.assertTrue(out["ok"])
@@ -134,12 +134,12 @@ class GateTest(unittest.TestCase):
                        out["new_branch"]).splitlines()
         self.assertTrue(any("feature" in s for s in subjects))
         self.assertTrue(any("main work" in s for s in subjects))
-        git(self.repo, "checkout", "kevo/feature")
+        git(self.repo, "checkout", "anf/feature")
         # Partial stash only the named file.
         (self.repo / "a.txt").write_text("changed\n")
         (self.repo / "b.txt").write_text("changed bee\n")
         manifest = {"claimed": "stash123", "kind": "partial_stash",
-                    "branch": "kevo/feature", "target_branch": "main",
+                    "branch": "anf/feature", "target_branch": "main",
                     "payload": {"files": ["a.txt"], "message": "partial"}}
         out = execute_local(manifest, self.repo, push=False)
         self.assertTrue(out["ok"])
@@ -151,7 +151,7 @@ class GateTest(unittest.TestCase):
                  "--- a/a.txt\n+++ b/a.txt\n"
                  "@@ -1 +1 @@\n-one\n+resolved\n")
         manifest = {"claimed": "conf1234", "kind": "conflict_resolve",
-                    "branch": "kevo/feature", "target_branch": "main",
+                    "branch": "anf/feature", "target_branch": "main",
                     "payload": {"patch": patch}}
         out = execute_local(manifest, self.repo, push=False)
         self.assertIn("UNCOMMITTED", out["result"])

@@ -22,8 +22,14 @@ def start(files_dir):
             return _url
         _thread, _url = None, None
         os.makedirs(files_dir, exist_ok=True)
-        db_path = os.path.join(files_dir, "kevoroom.db")
-        from kevoroom.server import start_bound_host
+        # Existing installs keep their database file (named migration
+        # exception); fresh installs get the current name.
+        _legacy_db = os.path.join(files_dir, "kevoroom.db")
+        _current_db = os.path.join(files_dir, "anfroom.db")
+        db_path = _legacy_db if (os.path.exists(_legacy_db)
+                                 and not os.path.exists(_current_db)) \
+            else _current_db
+        from anfroom.server import start_bound_host
         # Stable origin for existing WebView storage; fail closed on conflict.
         _thread, _url = start_bound_host(db_path, 8765)
         return _url

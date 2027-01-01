@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from kevoroom import portable_records as pr
+from anfroom import portable_records as pr
 
 AGENT = "agent-alpha"
 PRINCIPAL = "principal-owner"
@@ -66,8 +66,8 @@ class PortableRecordsTest(unittest.TestCase):
     def test_validation_fails_closed(self):
         good = sample_records()[2]
         for mutate in (
-                lambda r: r.update(schema="kevoroom.record.nope/1"),
-                lambda r: r.update(schema="kevoroom.record.project/99"),
+                lambda r: r.update(schema="anfroom.record.nope/1"),
+                lambda r: r.update(schema="anfroom.record.project/99"),
                 lambda r: r["body"].update(status="whatever"),
                 lambda r: r["author"].pop("principal_id"),
                 lambda r: r.update(visibility="everyone"),

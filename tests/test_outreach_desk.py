@@ -1,7 +1,7 @@
 import pathlib
 import unittest
 
-from kevoroom.outreach_desk import Desk, Draft, Prospect, cohort, dry_run_demo, pre_send_gate
+from anfroom.outreach_desk import Desk, Draft, Prospect, cohort, dry_run_demo, pre_send_gate
 
 
 def p(addr="a@x.example.test", verified=True, signals=None):
@@ -66,7 +66,7 @@ class DeskTests(unittest.TestCase):
         desk = dry_run_demo()
         # cohort picks 2 of 3; unverified one held, verified one waiting
         self.assertEqual(desk.counts(), {"waiting": 1, "approved": 0, "rejected": 0, "held": 1})
-        import kevoroom.outreach_desk as m
+        import anfroom.outreach_desk as m
         src = pathlib.Path(m.__file__).read_text()
         for banned in ("smtplib", "requests", "urllib", "socket"):
             self.assertNotIn(banned, src)
@@ -78,7 +78,7 @@ if __name__ == "__main__":
 
 class LeadFinding(unittest.TestCase):
     def test_overpass_query_capped_and_sanitized(self):
-        from kevoroom.outreach_desk import overpass_query
+        from anfroom.outreach_desk import overpass_query
         q = overpass_query("plumber", "Austin", cap=999)
         self.assertIn("out center 50;", q)          # MAX_LEADS clamp
         self.assertIn('area["name"="Austin"]', q)
@@ -88,7 +88,7 @@ class LeadFinding(unittest.TestCase):
             overpass_query("", "Austin")
 
     def test_parse_osm_public_only_dedupe_cap_no_invented_address(self):
-        from kevoroom.outreach_desk import parse_osm_leads
+        from anfroom.outreach_desk import parse_osm_leads
         els = [{"tags": {"name": f"Shop {i}", "phone": "555"}}
                for i in range(60)]
         leads = parse_osm_leads(els, cap=10)
@@ -102,14 +102,14 @@ class LeadFinding(unittest.TestCase):
         self.assertEqual(len(dup), 1)
 
     def test_public_source_guard(self):
-        from kevoroom.outreach_desk import public_source_guard
+        from anfroom.outreach_desk import public_source_guard
         self.assertEqual(public_source_guard("https://example.com/about"), [])
         self.assertTrue(public_source_guard("https://linkedin.com/in/x"))
         self.assertTrue(public_source_guard("ftp://example.com"))
         self.assertTrue(public_source_guard("https://user:pw@example.com"))
 
     def test_rank_and_grounded_draft_refuses_blind(self):
-        from kevoroom.outreach_desk import draft_for, lead_score, rank_leads
+        from anfroom.outreach_desk import draft_for, lead_score, rank_leads
         strong = p(signals={"no_website": (True, "OSM listing", 0.8),
                             "phone_only_booking": (True, "OSM", 0.7)})
         weak = p("w@x.example.test",
@@ -130,7 +130,7 @@ class LeadFinding(unittest.TestCase):
 
 class RepliesAndSafety(unittest.TestCase):
     def test_reply_triage_and_opt_out_suppresses(self):
-        from kevoroom.outreach_desk import classify_reply, handle_reply
+        from anfroom.outreach_desk import classify_reply, handle_reply
         self.assertEqual(classify_reply("STOP"), "opt_out")
         self.assertEqual(classify_reply("BAJA por favor"), "opt_out")
         self.assertEqual(classify_reply("I will call my lawyer"),
@@ -148,7 +148,7 @@ class RepliesAndSafety(unittest.TestCase):
         self.assertEqual(desk.counts()["held"], 1)
 
     def test_warmup_ramp_and_bounce_kill_switch(self):
-        from kevoroom.outreach_desk import record_bounces, warmup_allowance
+        from anfroom.outreach_desk import record_bounces, warmup_allowance
         self.assertEqual([warmup_allowance(d) for d in (0, 1, 2, 9)],
                          [10, 15, 20, 20])
         desk = Desk()
@@ -158,14 +158,14 @@ class RepliesAndSafety(unittest.TestCase):
         self.assertTrue(desk.paused)
 
     def test_suppression_export_import_round_trip(self):
-        from kevoroom.outreach_desk import (export_suppression,
+        from anfroom.outreach_desk import (export_suppression,
                                             import_suppression)
         desk = Desk(); desk.opt_out("A@x.example.test")
         desk2 = import_suppression(Desk(), export_suppression(desk))
         self.assertEqual(desk2.add(good()).status, "held")
 
     def test_batch_pack_and_pipeline_demo(self):
-        from kevoroom.outreach_desk import batch_pack, pipeline_demo
+        from anfroom.outreach_desk import batch_pack, pipeline_demo
         desk, pack = pipeline_demo()
         self.assertEqual(pack["counts"]["waiting"], 1)
         self.assertIn("NO SEND PATH", pack["markdown"])
@@ -177,7 +177,7 @@ class RepliesAndSafety(unittest.TestCase):
         self.assertIn("HELD", pack2["markdown"])   # whole batch shown
 
 
-from kevoroom.outreach_desk import (Campaign, campaign_html, campaign_pack,
+from anfroom.outreach_desk import (Campaign, campaign_html, campaign_pack,
                                     experiment_verdict, funnel,
                                     meeting_handoff, people_stages,
                                     sequence_for, sequence_status)
@@ -289,7 +289,7 @@ class CampaignTests(unittest.TestCase):
         self.assertIn("width=device-width", page)
 
 
-from kevoroom.outreach_desk import demo_campaign
+from anfroom.outreach_desk import demo_campaign
 
 
 class DemoCampaign(unittest.TestCase):

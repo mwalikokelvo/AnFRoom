@@ -3,7 +3,7 @@
 Audit found 49 missed items across the studies (21 Skydive/FCU and
 kin, 18 Aya/OpenJarvis/FreeLLMAPI/WeaveMind/Qwen, 10 Explore and kin)
 plus registry drift. Regrouped here by what is safe to build now:
-**20 built** (deterministic core, `kevoroom/safecore.py` +
+**20 built** (deterministic core, `anfroom/safecore.py` +
 `desk.py` sharing verbs, `tests/test_safecore.py`), **29 queued
 gated** in `seed/registry.json`. Nothing below is silently dropped.
 Built means core + tests green; every live/device surface stays
@@ -95,7 +95,7 @@ group them by lane; gates live there.
 ## Registry drift fixed
 
 Absent despite being merged, now registered built (verified via the
-GitHub API Dec 17): guard pilot KevoRoom #67, reel studio #68,
+GitHub API Dec 17): guard pilot AnFRoom #67, reel studio #68,
 voice guide #64, five-repos harvest #65, Open Library trending
 AnFBooks #141, graded novel AnFSpanish #77, personal book import
 #78/#79. The always-fix-red-checks standing rule is now a rule.

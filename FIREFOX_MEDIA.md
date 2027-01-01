@@ -122,7 +122,7 @@ legal catalogs, visible embeds with ads intact.
   + Android position/next-prev where safe.
 - **AnFSpanish:** reuse later for listening drills (prebuffer next clip,
   resume) — no queue now, harvest candidate recorded.
-- **KevoRoom:** queue/registry only; no player in the coordination room.
+- **AnFRoom:** queue/registry only; no player in the coordination room.
 - **Tracker-free own playback (shared rule):** zero third-party trackers/
   analytics in playback paths, partitioned storage per app/source,
   embedded players sandboxed away from library data, network calls in

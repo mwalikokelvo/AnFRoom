@@ -1,5 +1,5 @@
 import unittest
-from kevoroom.corrections import (approve_draft, compile_instructions,
+from anfroom.corrections import (approve_draft, compile_instructions,
                                   flag_chats, mine, pre_answer_checklist)
 
 
@@ -67,7 +67,7 @@ if __name__ == "__main__":
 
 class HardeningTest(unittest.TestCase):
     def test_forged_approval_rejected(self):
-        from kevoroom.corrections import approve_draft as ad
+        from anfroom.corrections import approve_draft as ad
         draft = compile_instructions(mine(HISTORY))
         with self.assertRaises(ValueError):
             ad(draft, "")
@@ -96,12 +96,12 @@ class HardeningTest(unittest.TestCase):
         self.assertEqual(flag_chats(chats), [])
 
     def test_rejected_not_reproposed_and_no_network(self):
-        from kevoroom.corrections import reject_draft
+        from anfroom.corrections import reject_draft
         pats = mine(HISTORY)
         draft = compile_instructions(pats)
         with self.assertRaises(ValueError):
             compile_instructions(pats, rejected=[reject_draft(draft)])
-        src = open("kevoroom/corrections.py").read()
+        src = open("anfroom/corrections.py").read()
         for banned in ("socket", "urllib", "requests", "open("):
             self.assertNotIn(banned, src)
 

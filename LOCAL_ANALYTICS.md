@@ -74,7 +74,7 @@ that loads before consent is a liability, not a feature.
 
 ## Adopted here (original, local, functioning)
 
-`kevoroom/local_analytics.py`, wired through core wrappers,
+`anfroom/local_analytics.py`, wired through core wrappers,
 dispatch/`TOOLS` (so the existing MCP surface exposes it), and a
 panel that labels consent state. Device UNVERIFIED.
 

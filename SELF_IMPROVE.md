@@ -6,7 +6,7 @@ my permission first" — it may not opt itself out without the
 owner's permission; the rest is free unless danger is
 anticipated in the action, then pause and ask plainly.
 
-## What exists (`kevoroom/self_improve.py`, sole writer)
+## What exists (`anfroom/self_improve.py`, sole writer)
 
 - **Default ON.** A fresh install gets `enabled=1`
   (`DEFAULT_ENABLED`, inserted on first ensure, including from

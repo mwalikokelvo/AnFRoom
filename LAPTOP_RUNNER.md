@@ -1,8 +1,8 @@
-# Laptop runner via Kevo Agent transport
+# Laptop runner via AnF Agent transport
 
 Foundation only. **Nothing is installed on the user's laptop by this code.**
 Installation, pairing, and any service/tray app are the user's tap only, after
-the Kevo Agent acceptance gates in the design pass on the real laptop.
+the AnF Agent acceptance gates in the design pass on the real laptop.
 
 ## What exists now (proven by tests)
 
@@ -18,7 +18,7 @@ Server side (`runner_*` API/MCP tools, owner-gated registration):
 - Claim execution manifest: runner claim, locks, run start, and completion
   only for allowlisted repos (generic claim alone grants no execution);
   deterministic
-  `kevo/<task>-<slug>` branch + worktree name; shell=false, network policy-only (not enforced),
+  `anf/<task>-<slug>` branch + worktree name; shell=false, network policy-only (not enforced),
   scrubbed environment, runtime/output caps.
 - File locks: repo-relative paths only (never `.git`, never escapes),
   overlap-aware conflicts across claims, expiry tied to the claim lease.
@@ -32,11 +32,11 @@ Server side (`runner_*` API/MCP tools, owner-gated registration):
   revokes runner + identity + devices, releases locks, aborts runs,
   re-queues claims. Re-registering never silently unpauses.
 
-Local side (`python -m kevoroom.runner`, stdlib only):
+Local side (`python -m anfroom.runner`, stdlib only):
 - `health`, `pause`, `resume`, `revoke-local`, `heartbeat`, `claim`,
   `run <profile> --worktree <path> --manifest <file> --run-id <id>`
   (run-id required: abort polling is never opt-in),
-  `worktree-create`. State/audit default under `~/.kevoroom/`; corrupt state
+  `worktree-create`. State/audit default under `~/.anfroom/`; corrupt state
   fails closed (paused+revoked), writes are atomic.
 - Worktrees: created outside the repo checkout via `git worktree add -b`;
   removal refuses paths outside the worktrees root.
@@ -62,19 +62,19 @@ Only trusted repos/tasks belong on the runner until real OS isolation
 
 ## Transport
 
-Interface first, per Kevo Agent design:
+Interface first, per AnF Agent design:
 - `pinggy-fallback`: current fallback. The rotating address is supplied at
   runtime and never stored in the room or repo. Reachability is not trust:
   health stays `degraded` until the existing watcher verifies the pinned
   SSH host fingerprint for that address; only then `online`.
-- `stable-relay`: Kevo Agent extension point. Reports offline/UNVERIFIED
+- `stable-relay`: AnF Agent extension point. Reports offline/UNVERIFIED
   until the relay + Windows service are built and pass every acceptance
   gate (restart-before-login, sleep/wake, Wi-Fi change, kill/recovery,
   pause/revoke, fingerprint mismatch, seven-day soak). It never silently
   falls back to another transport; fallback is an explicit choice.
 - `local`: same-machine development/testing.
 
-No general remote shell and no arbitrary port forwarding exist here. Kevo
+No general remote shell and no arbitrary port forwarding exist here. AnF
 Agent v1 forwards only to local OpenSSH; the runner executes only the
 allowlisted profiles above inside assigned worktrees.
 

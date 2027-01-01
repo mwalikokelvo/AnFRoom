@@ -1,5 +1,5 @@
 import unittest
-from kevoroom.voiceguide import parse_command, guide_label, confirm
+from anfroom.voiceguide import parse_command, guide_label, confirm
 
 
 class VoiceGuide(unittest.TestCase):

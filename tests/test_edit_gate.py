@@ -1,5 +1,5 @@
 import unittest
-from kevoroom.edit_gate import *
+from anfroom.edit_gate import *
 
 class EditGateTests(unittest.TestCase):
     def test_reads_allow_edits_ask(self):

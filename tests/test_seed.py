@@ -1,10 +1,10 @@
 import copy, json, unittest
 from pathlib import Path
 
-from kevoroom.core import Room
-from kevoroom.prompting import validate_gate
-from kevoroom.registry import _norm
-from kevoroom.seed import seed_registry
+from anfroom.core import Room
+from anfroom.prompting import validate_gate
+from anfroom.registry import _norm
+from anfroom.seed import seed_registry
 
 SEED = Path(__file__).parent.parent / "seed" / "registry.json"
 
@@ -64,7 +64,7 @@ class SeedTest(unittest.TestCase):
     def test_cli_reads_utf8_seed_and_token_file(self):
         import io, tempfile
         from contextlib import redirect_stdout
-        from kevoroom.seed import main
+        from anfroom.seed import main
         with tempfile.TemporaryDirectory() as tmp:
             db = str(Path(tmp) / "room.db")
             room = Room(db)

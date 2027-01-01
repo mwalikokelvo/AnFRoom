@@ -4,7 +4,7 @@ From the user's @modernaicoder carousel (Google Antigravity +
 HyperFrames + Remotion + video-use). All four tools are real; the
 carousel's "free, local, one command" framing is not. We built the
 mechanisms ourselves, original code only, and installed none of them.
-Core: `kevoroom/reel_pipeline.py`, extending `reel_studio.py` (style,
+Core: `anfroom/reel_pipeline.py`, extending `reel_studio.py` (style,
 storyboard, SRT/VTT, licence checklist) — not duplicating it.
 
 ## Tool verdicts (primary sources read Dec 17, 2026)
@@ -143,7 +143,7 @@ verdict.
 
 ## Allocation
 
-- **KevoRoom**: this shared core, once.
+- **AnFRoom**: this shared core, once.
 - **AnF**: execution and preview later — run ffprobe/Whisper/FFmpeg,
   show the plan and preview, approve by voice or tap. Queued gated.
 - **AnFSpanish**: caption-check slice only (accents, reading speed,

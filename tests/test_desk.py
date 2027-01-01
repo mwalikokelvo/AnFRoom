@@ -1,5 +1,5 @@
 import unittest
-from kevoroom.desk import (EscHandler, ScreenDedup, UpdateGate,
+from anfroom.desk import (EscHandler, ScreenDedup, UpdateGate,
     WorkflowReplay, check_drift, first_run_test, local_command,
     sign_workflow, strip_env, what_leaves)
 
@@ -212,7 +212,7 @@ class AdversarialTests(unittest.TestCase):
             WorkflowReplay().run(WF, {"app": "Mail", "num": 1},
                                  acts="false")
 
-from kevoroom.desk import (AuditChain, CrashRecovery, capture_decision,
+from anfroom.desk import (AuditChain, CrashRecovery, capture_decision,
     display_point, local_grammar, provider_matrix, resolve_target,
     update_channel, workflow_export, workflow_import_preview)
 

@@ -3,9 +3,9 @@ import os
 import tempfile
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.prompting import GATE_TEMPLATE, validate_gate, validate_prompt_text
-from kevoroom.server import TOOLS, dispatch
+from anfroom.core import Room
+from anfroom.prompting import GATE_TEMPLATE, validate_gate, validate_prompt_text
+from anfroom.server import TOOLS, dispatch
 
 GATE = GATE_TEMPLATE
 

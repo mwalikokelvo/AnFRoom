@@ -13,7 +13,7 @@ class PartnerFailedReceiptUI(unittest.TestCase):
             self.skipTest("Node unavailable")
         result = subprocess.run(["node", "-e", r"""
 const assert=require("node:assert/strict"), fs=require("node:fs");
-const panel=fs.readFileSync(process.argv[1]+"/kevoroom/static/partner-runs.js","utf8");
+const panel=fs.readFileSync(process.argv[1]+"/anfroom/static/partner-runs.js","utf8");
 const nodes=new Map(),calls=[];
 function node(tag,text=""){return {tag,textContent:text,value:"",children:[],style:{},
   append(...items){this.children.push(...items);for(const n of items)if(n.id)nodes.set(n.id,n)},
@@ -65,15 +65,15 @@ const self={addEventListener(name,fn){handlers[name]=fn},
  skipWaiting:()=>Promise.resolve(),clients:{claim:()=>Promise.resolve()}};
 const caches={
  open:async key=>{opened.push(key);return {addAll:async paths=>additions.push(...paths)}},
- keys:async()=>["kevo-room-shell-v17","kevo-room-shell-v18"],
+ keys:async()=>["anfroom-shell-v19","anfroom-shell-v20"],
  delete:async key=>deleted.push(key)};
-eval(fs.readFileSync(process.argv[1]+"/kevoroom/static/sw.js","utf8"));
+eval(fs.readFileSync(process.argv[1]+"/anfroom/static/sw.js","utf8"));
 const emit=async name=>{let pending;handlers[name]({waitUntil:p=>{pending=p}});await pending};
 (async()=>{
  await emit("install");await emit("activate");
- assert.deepEqual(opened,["kevo-room-shell-v18"]);
+ assert.deepEqual(opened,["anfroom-shell-v20"]);
  assert.ok(additions.includes("/partner-runs.js"));
- assert.deepEqual(deleted,["kevo-room-shell-v17"]);
+ assert.deepEqual(deleted,["anfroom-shell-v19"]);
 })().catch(e=>{console.error(e);process.exitCode=1});
 """, str(ROOT)], capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
