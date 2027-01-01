@@ -18,6 +18,8 @@ STATIC_FILES = {
     "/listing-pack.js": ("listing-pack.js", "text/javascript; charset=utf-8"),
     "/portable.js": ("portable.js", "text/javascript; charset=utf-8"),
     "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
+    "/folderlib.js": ("folderlib.js", "text/javascript; charset=utf-8"),
+    "/moderation.js": ("moderation.js", "text/javascript; charset=utf-8"),
     "/control-room.js": ("control-room.js", "text/javascript; charset=utf-8"),
     "/retention.js": ("retention.js", "text/javascript; charset=utf-8"),
     "/twins.js": ("twins.js", "text/javascript; charset=utf-8"),
@@ -139,6 +141,13 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "marketplace_publish", "marketplace_search", "marketplace_preview",
          "marketplace_install", "marketplace_rollback",
          "marketplace_uninstall", "marketplace_installed",
+         "folder_agent_template", "folder_agent_write", "folder_agent_lint",
+         "folder_agent_inject", "tool_allowlist_set", "tool_allowlist_clear",
+         "tool_allowlist_list", "tool_call_check", "tool_call_audit",
+         "prompt_library_create", "prompt_library_update",
+         "prompt_library_delete", "prompt_library_list", "prompt_library_get",
+         "prompt_library_fill", "prompt_library_export",
+         "prompt_library_import", "prompt_library_seed",
          "public_list", "public_info", "public_configure",
          "public_set_visibility", "public_set_paused", "public_join_request",
          "public_review_join", "moderation_queue", "moderation_message",
@@ -783,6 +792,24 @@ def _dispatch(room, token, method, args):
         "marketplace_rollback": lambda: room.marketplace_rollback(actor, args["slug"], args.get("version"), args.get("approve", False)),
         "marketplace_uninstall": lambda: room.marketplace_uninstall(actor, args["slug"], args.get("approve", False)),
         "marketplace_installed": lambda: room.marketplace_installed(actor),
+        "folder_agent_template": lambda: room.folder_agent_template(actor, args["name"], args.get("purpose", ""), args.get("shelves")),
+        "folder_agent_write": lambda: room.folder_agent_write(actor, args["root"], args["name"], args.get("purpose", ""), args.get("shelves")),
+        "folder_agent_lint": lambda: room.folder_agent_lint(actor, args["root"]),
+        "folder_agent_inject": lambda: room.folder_agent_inject(actor, args.get("existing_text", ""), args["name"], args.get("purpose", ""), args.get("shelves")),
+        "tool_allowlist_set": lambda: room.tool_allowlist_set(actor, args["agent_id"], args.get("tools") or []),
+        "tool_allowlist_clear": lambda: room.tool_allowlist_clear(actor, args["agent_id"]),
+        "tool_allowlist_list": lambda: room.tool_allowlist_list(actor),
+        "tool_call_check": lambda: room.tool_call_check(actor, args["tool"]),
+        "tool_call_audit": lambda: room.tool_call_audit(actor, args.get("agent_id"), args.get("limit", 100)),
+        "prompt_library_create": lambda: room.prompt_library_create(actor, args["slug"], args["title"], args["body"], args.get("tags")),
+        "prompt_library_update": lambda: room.prompt_library_update(actor, args["slug"], args.get("title"), args.get("body"), args.get("tags")),
+        "prompt_library_delete": lambda: room.prompt_library_delete(actor, args["slug"]),
+        "prompt_library_list": lambda: room.prompt_library_list(actor, args.get("query", "")),
+        "prompt_library_get": lambda: room.prompt_library_get(actor, args["slug"]),
+        "prompt_library_fill": lambda: room.prompt_library_fill(actor, args["slug"], args.get("values")),
+        "prompt_library_export": lambda: room.prompt_library_export(actor, args.get("slug"), args.get("format", "json")),
+        "prompt_library_import": lambda: room.prompt_library_import(actor, args["text"]),
+        "prompt_library_seed": lambda: room.prompt_library_seed(actor),
         "public_list": lambda: room.public_list(actor),
         "public_info": lambda: room.public_info(actor, args["room"]),
         "public_configure": lambda: room.public_configure(
@@ -976,6 +1003,14 @@ def _dispatch(room, token, method, args):
         "bots_preapprove": lambda: room.bots_preapprove(actor, args["bot_id"], args.get("version_hash", ""), args.get("numbers")),
     }
     if method not in fn: raise ValueError(f"unknown method {method}")
+    # Per-member tool allowlist (tool_allowlist.py): a pinned member's
+    # non-allowlisted call is denied here, before it runs, and audited.
+    # Unpinned members and the owner pass through (owner bypass is audited
+    # only on explicit tool_call_check, to keep the trail readable).
+    if actor["role"] != "owner":
+        from .tool_allowlist import check_tool_call
+        with room.lock:
+            check_tool_call(room, actor, method)
     return fn[method]()
 
 def handle_github_webhook(room, raw_body, headers, environ=None):

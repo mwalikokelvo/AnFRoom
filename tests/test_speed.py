@@ -90,7 +90,8 @@ LAZY = ("account-sync.js", "toolbox.js", "more.js", "code.js",
         "fresh-probe.js", "factory-dispatch.js", "signal.js",
         "listing-pack.js", "decisions.js", "control-room.js",
         "bridge.js", "retention.js", "fleet-board.js",
-        "nav.css", "nav.js", "ack-forms.js")
+        "nav.css", "nav.js", "ack-forms.js",
+        "folderlib.js", "moderation.js")
 LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "toolbox.js": (9_500, 3_300),
              "more.js": (16_000, 4_900),
@@ -130,7 +131,17 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # 196,959/54,379, caps not raised)
              "nav.css": (6_800, 2_050),
              "nav.js": (4_150, 1_700),
-             "ack-forms.js": (9_800, 2_900)}
+             "ack-forms.js": (9_800, 2_900),
+             # folderlib (#182 refresh): folder agents + tool
+             # allowlists + prompt library, lazy on first More
+             # open instead of the branch's deferred+precache
+             # (deferred cap stands); measured 9,163/3,183
+             "folderlib.js": (9_600, 3_400),
+             # moderation: queue renderer externalized verbatim
+             # from app.js Dec 31 (folderlib+fleet union shell was
+             # 55,026 gz, 26 over cap); lazy on first More open,
+             # measured 3,270/1,034, shell after 198,397/54,442
+             "moderation.js": (3_600, 1_200)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 

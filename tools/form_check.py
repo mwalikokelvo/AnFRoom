@@ -29,7 +29,8 @@ STATIC = ROOT / "anfroom" / "static"
 HELPERS = {"app.js", "partner-runs.js", "workflow-files.js",
            "listing-pack.js", "key-shield.js", "seven-layers.js",
            "stack-desk.js", "drift-gates.js", "decisions.js",
-           "control-room.js", "fleet-board.js", "ack-forms.js"}
+           "control-room.js", "fleet-board.js", "ack-forms.js",
+           "folderlib.js"}
 
 
 class Page(HTMLParser):
@@ -121,6 +122,15 @@ def audit(root=ROOT):
     counts["ack-forms"] = len(re.findall(r'\["ack-', ack))
     counts["listing-pack"] = len(re.findall(
         r'lpField\(box', js.get("listing-pack.js", ""))) - 1  # definition
+    # folderlib (#182): flField calls (folder path/name/purpose +
+    # filled prompt) + the per-swap-in input, wrapped in its label
+    # (pinned below); repeats inherit the visible label.
+    counts["folderlib"] = len(re.findall(
+        r'flField\(box', js.get("folderlib.js", ""))) - 1 + 1
+    if "label.append(input)" not in js.get("folderlib.js", ""):
+        problems.append(
+            "folderlib.js swap-in input lost its wrapping visible "
+            "label (label.append(input))")
     counts["partner-runs"] = len(re.findall(
         r'= field\(', js.get("partner-runs.js", "")))
     # workflow: field() calls + the owner-approval checkbox
@@ -188,7 +198,10 @@ def audit(root=ROOT):
                         # fleet-board: text + select helpers +
                         # registry textarea + needs-data checkbox,
                         # each labelled via field()/registry label
-                        ("fleet-board.js", 4)):
+                        ("fleet-board.js", 4),
+                        # folderlib: per-swap-in input only; the
+                        # rest go through flField (createElement(kind))
+                        ("folderlib.js", 1)):
         direct = len(re.findall(
             r'(?:createElement|el)\((?:"(?:input|textarea|select)"'
             r'|multiline \? "textarea" : "input")', js.get(name, "")))
@@ -214,7 +227,8 @@ def audit(root=ROOT):
             ("drift-gates.js", "opinionLabel.htmlFor = input.id"),
             ("decisions.js", "lab.htmlFor = id"),
             ("control-room.js", "lab.htmlFor = input.id"),
-            ("fleet-board.js", "label.htmlFor = input.id")):
+            ("fleet-board.js", "label.htmlFor = input.id"),
+            ("folderlib.js", "lab.htmlFor = id")):
         if needle not in js.get(name, ""):
             problems.append(f"{name} labelled-field helper lost {needle!r}")
     for name, text in js.items():
