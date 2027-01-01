@@ -31,5 +31,14 @@ class PresenceTests(unittest.TestCase):
         self.assertEqual(presence(float("nan"), NOW)["state"], "unknown")
 
 
+    def test_invalid_now_unknown_not_crash(self):
+        self.assertEqual(presence(NOW, None)["state"], "unknown")
+        self.assertEqual(presence(NOW, "soon")["state"], "unknown")
+
+    def test_bool_is_not_an_epoch(self):
+        self.assertEqual(presence(True, True)["state"], "unknown")
+        self.assertEqual(presence(NOW, True)["state"], "unknown")
+
+
 if __name__ == "__main__":
     unittest.main()

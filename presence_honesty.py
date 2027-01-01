@@ -12,8 +12,10 @@ STALE_WINDOW_SECONDS = 15 * 60
 
 def presence(last_heartbeat, now):
     """Return {state, label, age_seconds} from a heartbeat epoch or None."""
-    if last_heartbeat is None or not isinstance(last_heartbeat, (int, float)) \
-            or not math.isfinite(last_heartbeat) or not math.isfinite(now):
+    def _valid_epoch(value):
+        return isinstance(value, (int, float)) and not isinstance(value, bool) \
+            and math.isfinite(value)
+    if not _valid_epoch(last_heartbeat) or not _valid_epoch(now):
         return {"state": "unknown", "label": "Presence unknown", "age_seconds": None}
     age = now - last_heartbeat
     if age < 0:
