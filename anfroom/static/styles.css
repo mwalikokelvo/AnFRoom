@@ -196,8 +196,7 @@ body{background:linear-gradient(180deg,#efe6d0,var(--cream) 340px);color:var(--i
 .rail button{color:var(--muted)}
 .rail button[aria-pressed="true"]{background:var(--green);color:var(--cream)}
 section{background:var(--paper);border-color:var(--line2);box-shadow:0 8px 26px rgba(11,61,46,.09);backdrop-filter:none}
-
-  border-color:rgba(184,134,11,.5);box-shadow:0 18px 44px rgba(11,61,46,.3)}
+.hero{border-color:rgba(184,134,11,.5);box-shadow:0 18px 44px rgba(11,61,46,.3)}
 .hero h1{font-family:var(--serif);font-weight:600}
 h1,h2{font-family:var(--serif);font-weight:600;color:var(--green)}
 .hero h1{color:var(--cream)}

@@ -61,6 +61,14 @@ class MobileNavTests(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion:reduce)", css)
 
 
+    def test_styles_braces_balanced_and_hero_rule_intact(self):
+        # Dead-declaration offsets must never eat a selector: an
+        # orphan declaration block unbalances the sheet and drops
+        # the rule it belonged to.
+        css = (STATIC / "styles.css").read_text(encoding="utf-8")
+        self.assertEqual(css.count("{"), css.count("}"))
+        self.assertIn(".hero{border-color:rgba(184,134,11,.5)", css)
+
     def test_non_bar_drawer_not_tab_grid_and_rail_sub_hidden_in_bar(self):
         css = (STATIC / "styles.css").read_text(encoding="utf-8")
         block = css[css.index("Mobile bottom tab bar"):]

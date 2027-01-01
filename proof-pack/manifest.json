@@ -4,6 +4,17 @@
   {
    "path": "proof-pack/mobile-nav-receipt.txt",
    "kind": "receipt"
+  },
+  {
+   "path": "docs/proof-pack/mobile-nav.json",
+   "kind": "qc-manifest"
   }
- ]
+ ],
+ "budget": {
+  "shell_raw": 200599,
+  "shell_gzip": 54767,
+  "deferred_raw": 43352,
+  "deferred_gzip": 14732
+ },
+ "device": "UNVERIFIED"
 }
