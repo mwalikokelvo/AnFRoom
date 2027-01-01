@@ -18,7 +18,21 @@ concurrency:
 env:
   APP_VERSION: "0.2.2"
 jobs:
+  release-notes:
+    # Fails the release build before anything is published if the
+    # notes for this version are a wall or carry verifier jargon.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Release notes for this version stay short and plain
+        run: >-
+          python tools/release_notes_check.py
+          "docs/release-notes/v$APP_VERSION.md"
   linux:
+    needs: release-notes
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -96,6 +110,7 @@ jobs:
             anfroom-mobile.png
             SHA256SUMS.txt
   windows:
+    needs: release-notes
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -155,6 +170,7 @@ jobs:
             AnFRoom-*-windows-x64.zip
             SHA256SUMS.txt
   android:
+    needs: release-notes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -216,6 +232,7 @@ jobs:
             AnFRoom-*-android*.apk
             SHA256SUMS.txt
   macos:
+    needs: release-notes
     # Unsigned/ad-hoc only: no Apple Developer account, no
     # notarization, no secrets. Gatekeeper will warn on first
     # launch; packaging/README-PACKAGING.md gives honest steps.
