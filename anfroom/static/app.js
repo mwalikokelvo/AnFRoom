@@ -1971,9 +1971,19 @@ document.getElementById("update-check-now")?.addEventListener(
 
 // First-run bootstrap form lazy-loads only when no owner exists
 // and no token is stored (SPEED.md shell budget).
-if (!localStorage.getItem(tokenKey)) fetch("/health")
-  .then(r => r.json())
-  .then(d => d.bootstrap_required && document.body.append(
-    Object.assign(document.createElement("script"),
-      {src: "/bootstrap.js"})))
-  .catch(() => {});
+if (!localStorage.getItem(tokenKey)) {
+  const bFail = (m) => { const p = document.createElement("p");
+    p.textContent = m; $("signin").append(p); };
+  fetch("/health")
+    .then(r => { if (!r.ok) throw new Error(r.status);
+      return r.json(); })
+    .then(d => { if (!d.bootstrap_required) return;
+      const s = document.createElement("script");
+      s.src = "/bootstrap.js";
+      s.onerror = () => bFail("First-run form failed to load. " +
+        "Reload to retry.");
+      document.body.append(s); })
+    .catch(() => bFail("Could not check whether first-run " +
+      "setup is needed (room server unreachable?). " +
+      "Reload to retry."));
+}
