@@ -32,10 +32,11 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || r.status);
       localStorage.setItem(tokenKey, d.token);
-      box.hidden = true;
+      code.value = ""; name.value = ""; box.remove();
       document.dispatchEvent(new Event("anfroom-signed-in"));
       setStatus("Owner created.");
-      await load();
+      await load().catch(() =>
+        setStatus("Owner created; reload to finish loading."));
     } catch (e) { fieldError(code, e.message); }
   };
 })();

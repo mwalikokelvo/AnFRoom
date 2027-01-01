@@ -3,10 +3,15 @@ package app.kevoroom;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PersistableBundle;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebSettings;
@@ -54,6 +59,38 @@ public class MainActivity extends Activity {
     private static final int FILE_PICK = 41;
     private final ArrayList<Uri> pendingShared = new ArrayList<>();
     private int localGeneration;
+    private String pendingBootstrapCode;
+    private long bootstrapClipboardExpiryAt;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Android 10+ blocks clipboard reads while unfocused, so
+        // the 2-minute handler may have missed; re-check here.
+        clearBootstrapClipboardIfExpired();
+    }
+
+    private void clearBootstrapClipboardIfExpired() {
+        if (pendingBootstrapCode == null
+                || System.currentTimeMillis()
+                        < bootstrapClipboardExpiryAt) return;
+        ClipboardManager cb = (ClipboardManager)
+                getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cb == null || !cb.hasPrimaryClip()) return;
+        ClipData clip = cb.getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0
+                || !pendingBootstrapCode.equals(String.valueOf(
+                        clip.getItemAt(0).getText()))) {
+            pendingBootstrapCode = null;
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            cb.clearPrimaryClip();
+        } else {
+            cb.setPrimaryClip(ClipData.newPlainText("", ""));
+        }
+        pendingBootstrapCode = null;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -291,20 +328,45 @@ public class MainActivity extends Activity {
                 .setTitle("First run: bootstrap code")
                 .setMessage("No owner yet. Copy this one-time code "
                         + "into the first-run form. It burns on "
-                        + "first use; restarting the app replaces it.")
+                        + "first use; restarting the app replaces it. "
+                        + "A copied code clears itself from the "
+                        + "clipboard after 2 minutes if still there; "
+                        + "paste promptly.")
                 .setView(view)
                 .setPositiveButton("Copy code", (dialog, which) -> {
                     ClipboardManager clipboard = (ClipboardManager)
                             getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (clipboard != null) {
-                        clipboard.setPrimaryClip(
-                                ClipData.newPlainText(
-                                        "bootstrap code", code));
+                    if (clipboard == null) {
+                        toast("Copy unavailable; type the code "
+                                + "from the dialog.");
+                        return;
                     }
-                    toast("Bootstrap code copied.");
+                    ClipData clip = ClipData.newPlainText(
+                            "bootstrap code", code);
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        PersistableBundle extras =
+                                new PersistableBundle();
+                        extras.putBoolean(ClipDescription
+                                .EXTRA_IS_SENSITIVE, true);
+                        clip.getDescription().setExtras(extras);
+                    }
+                    clipboard.setPrimaryClip(clip);
+                    pendingBootstrapCode = code;
+                    bootstrapClipboardExpiryAt =
+                            System.currentTimeMillis() + 120_000;
+                    toast("Bootstrap code copied; clipboard "
+                            + "clears in 2 minutes.");
+                    // Expiry: clear only if clipboard still holds
+                    // this code, never clobber a later copy.
+                    // onResume re-checks if unfocused at expiry.
+                    new Handler(Looper.getMainLooper()).postDelayed(
+                            this::clearBootstrapClipboardIfExpired,
+                            120_000);
                 })
                 .setNegativeButton("Close", null)
-                .show();
+                .show()
+                .setOnDismissListener(
+                        dialog -> view.setText(""));
     }
 
     private static boolean isBoundLocalUrl(String value) {
