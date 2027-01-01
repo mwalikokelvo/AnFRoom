@@ -1980,6 +1980,78 @@ class Room:
         from .marketplace import require_installed_scope
         with self.lock: return require_installed_scope(self, slug, scope)
 
+    # -- folder-as-agent template + lint (see folder_agent.py) --------------
+    def folder_agent_template(self, actor, name, purpose="", shelves=None):
+        self._require_active(actor)
+        from .folder_agent import template_files
+        return {"files": template_files(name, purpose, shelves)}
+    def folder_agent_write(self, actor, root, name, purpose="", shelves=None):
+        self._require_owner(actor)
+        from .folder_agent import write_template
+        with self.lock:
+            out = write_template(root, name, purpose, shelves)
+            self._audit(actor["id"], "folder_agent_write", out["root"])
+            return out
+    def folder_agent_lint(self, actor, root):
+        self._require_owner(actor)
+        from .folder_agent import lint_folder
+        with self.lock:
+            out = lint_folder(root)
+            self._audit(actor["id"], "folder_agent_lint",
+                        f"{out['root']} ok={out['ok']}")
+            return out
+    def folder_agent_inject(self, actor, existing_text, name, purpose="",
+                            shelves=None):
+        self._require_active(actor)
+        from .folder_agent import inject_agents
+        return {"text": inject_agents(existing_text, name, purpose, shelves)}
+
+    # -- per-member tool allowlists + audit (see tool_allowlist.py) ----------
+    def tool_allowlist_set(self, actor, agent_id, tools):
+        from .tool_allowlist import set_allowlist
+        with self.lock: return set_allowlist(self, actor, agent_id, tools)
+    def tool_allowlist_clear(self, actor, agent_id):
+        from .tool_allowlist import clear_allowlist
+        with self.lock: return clear_allowlist(self, actor, agent_id)
+    def tool_allowlist_list(self, actor):
+        from .tool_allowlist import list_allowlists
+        with self.lock: return list_allowlists(self, actor)
+    def tool_call_check(self, actor, tool):
+        from .tool_allowlist import check_tool_call
+        with self.lock: return check_tool_call(self, actor, tool)
+    def tool_call_audit(self, actor, agent_id=None, limit=100):
+        from .tool_allowlist import audit_trail
+        with self.lock: return audit_trail(self, actor, agent_id, limit)
+
+    # -- prompt/recipe library with swap-ins (see prompt_library.py) ---------
+    def prompt_library_create(self, actor, slug, title, body, tags=None):
+        from .prompt_library import create
+        with self.lock: return create(self, actor, slug, title, body, tags)
+    def prompt_library_update(self, actor, slug, title=None, body=None, tags=None):
+        from .prompt_library import update
+        with self.lock: return update(self, actor, slug, title, body, tags)
+    def prompt_library_delete(self, actor, slug):
+        from .prompt_library import delete
+        with self.lock: return delete(self, actor, slug)
+    def prompt_library_list(self, actor, query=""):
+        from .prompt_library import list_entries
+        with self.lock: return list_entries(self, actor, query)
+    def prompt_library_get(self, actor, slug):
+        from .prompt_library import get
+        with self.lock: return get(self, actor, slug)
+    def prompt_library_fill(self, actor, slug, values=None):
+        from .prompt_library import fill
+        with self.lock: return fill(self, actor, slug, values)
+    def prompt_library_export(self, actor, slug=None, fmt="json"):
+        from .prompt_library import export
+        with self.lock: return export(self, actor, slug, fmt)
+    def prompt_library_import(self, actor, text):
+        from .prompt_library import import_entries
+        with self.lock: return import_entries(self, actor, text)
+    def prompt_library_seed(self, actor):
+        from .prompt_library import seed_starters
+        with self.lock: return seed_starters(self, actor)
+
     # -- laptop runner (see runner.py; code only, installs nothing) ----------
     def runner_register(self, actor, agent_id, name, transport="pinggy-fallback",
                         repos=None, command_profiles=None, host_fingerprint="",
