@@ -115,23 +115,95 @@ def _creator_actor(room, creator_id):
 
 # -- missions (#118) ---------------------------------------------------
 
+def _mission_room_tasks(room, row, mission):
+    """Read only the real task attached to this mission's own room."""
+    return {
+        t["task_id"]: room.db.execute(
+            "SELECT * FROM tasks WHERE id=? AND room_id=?",
+            (mission.get("room_tasks", {}).get(t["role"], {}).get("task_id"),
+             row["room_id"])).fetchone()
+        for t in mission["tasks"]
+    }
+
+
+def _has_gate(task):
+    if task is None or not task["prompt_gate"]:
+        return False
+    from .prompting import validate_gate
+    try:
+        validate_gate(json.loads(task["prompt_gate"]), task["title"])
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _outcome_matches(task, event_type):
+    if not _has_gate(task):
+        return False
+    if event_type == "task_completed":
+        # A submitted task is only In review. The real task's independent
+        # verification (not a mission button) makes the outcome terminal.
+        return (task["status"] in ("Done", "Verified") and
+                bool(task["evidence"] and task["owner_id"] and
+                     task["verifier_id"]) and
+                task["verifier_id"] != task["owner_id"])
+    return task["status"] in ("Blocked", "Rejected")
+
+
+def _unconfirmed_outcomes(mission, live):
+    outcomes = {e["task_id"]: e["type"] for e in mission["events"]
+                if e["type"] in ("task_completed", "task_failed")}
+    tasks = {t["task_id"]: t for t in mission["tasks"]}
+    unconfirmed = {tid for tid, kind in outcomes.items()
+                   if not _outcome_matches(live.get(tid), kind)}
+    while True:
+        linked = {tid for tid in outcomes
+                  if any(d in unconfirmed for d in tasks[tid]["depends_on"])}
+        if linked <= unconfirmed:
+            return unconfirmed
+        unconfirmed.update(linked)
+
+
+def _mission_state(mission, live):
+    state = orchestration.resume_mission(mission)
+    # Reportable failure only; never a runnable task.
+    state["failed_task"] = None
+    unconfirmed = _unconfirmed_outcomes(mission, live)
+    if unconfirmed:
+        # Keep the historical log intact, but never treat an old
+        # unconfirmed receipt as proof or suggest the next dependency.
+        state.update(status="blocked", next_task=None, needs_you=True,
+                     completed=[t for t in state["completed"] if t not in unconfirmed],
+                     failed=[t for t in state["failed"] if t not in unconfirmed],
+                     unconfirmed_outcomes=sorted(unconfirmed))
+    elif state["next_task"]:
+        next_live = live.get(state["next_task"])
+        if _outcome_matches(next_live, "task_failed"):
+            state["failed_task"] = state["next_task"]
+        if (not _has_gate(next_live) or
+                next_live["status"] in ("Proposed", "Blocked", "Needs User", "Rejected")):
+            state.update(status="paused" if state["status"] == "paused" else "blocked",
+                         next_task=None, needs_you=True)
+    return state
+
+
 def _mission_view(room, row):
     mission = json.loads(row["mission_json"])
+    live = _mission_room_tasks(room, row, mission)
     tasks = []
     for t in mission["tasks"]:
         room_task = mission.get("room_tasks", {}).get(t["role"], {})
-        live = room.db.execute(
-            "SELECT status FROM tasks WHERE id=?",
-            (room_task.get("task_id"),)).fetchone()
+        actual = live[t["task_id"]]
         tasks.append({**t, "room_task_id": room_task.get("task_id"),
-                      "room_task_status": live[0] if live else "missing"})
+                      "room_task_status": actual["status"] if actual else "missing",
+                      "room_task_gate": "passed" if _has_gate(actual) else "missing"})
     return {"mission_id": mission["mission_id"], "job": mission["job"],
             "asking_thread": mission["asking_thread"],
             "result_routing": mission["result_routing"],
             "tasks": tasks, "events": mission["events"],
             "memory_receipt": mission["memory_receipt"],
             "routine": mission["routine"],
-            "state": orchestration.resume_mission(mission),
+            "state": _mission_state(mission, live),
             "recording_id": row["recording_id"],
             "executes": "nothing: partners claim the room tasks and "
                         "build in their own worktrees; this room runs "
@@ -143,9 +215,12 @@ def mission_create(room, actor, room_id, job, asking_thread, team,
                    learned_rules=None, routine=None, gate=None):
     _ensure(room)
     rm = _context(room, actor, room_id, write=True)
-    mission = orchestration.plan_mission(
+    legacy = orchestration.plan_mission(
         job, asking_thread, team, learned_rules=learned_rules,
         routine=routine)
+    mission = orchestration.plan_mission(
+        job, asking_thread, team, learned_rules=learned_rules,
+        routine=routine, scope=[rm["id"], actor["id"]])
     _scan(mission["job"], json.dumps(team))
     for t in mission["tasks"]:
         agent = room.db.execute(
@@ -165,9 +240,12 @@ def mission_create(room, actor, room_id, job, asking_thread, team,
     if gate is not None:
         for title in titles.values():
             validate_gate(gate, title)  # fail before anything is written
+    # Keep legitimate pre-scope repeats in their original room/creator,
+    # but do not return an existing mission from another context.
     existing = room.db.execute(
-        "SELECT * FROM partner_missions WHERE id=?",
-        (mission["mission_id"],)).fetchone()
+        "SELECT * FROM partner_missions WHERE id IN (?,?) "
+        "AND room_id=? AND created_by=?",
+        (mission["mission_id"], legacy["mission_id"], rm["id"], actor["id"])).fetchone()
     if existing:
         view = _mission_view(room, dict(existing))
         view["receipt"] = {"action": "mission_create",
@@ -175,6 +253,9 @@ def mission_create(room, actor, room_id, job, asking_thread, team,
                                         "dispatched; not duplicated",
                            "room_tasks_created": 0}
         return view
+    if room.db.execute("SELECT 1 FROM partner_missions WHERE id=?",
+                       (mission["mission_id"],)).fetchone():
+        raise ValueError("mission identity already in use; nothing dispatched")
     recording_id = replay.start_recording(
         room, actor, f"Mission: {mission['job']}"[:120])["recording_id"]
     created_tasks = []
@@ -189,7 +270,8 @@ def mission_create(room, actor, room_id, job, asking_thread, team,
             room_tasks[t["role"]] = {"task_id": out["task_id"],
                                      "status": out["status"]}
             _record(room, actor, recording_id,
-                    f"task/{out['task_id']}", "queued",
+                    f"task/{out['task_id']}",
+                    "queued" if out["status"] == "Queued" else "waiting",
                     f"{t['role']} dispatched to {t['agent']}")
         mission["room_tasks"] = room_tasks
         room.db.execute(
@@ -267,35 +349,50 @@ def mission_event(room, actor, mission_id, event_type, task_id=None,
             raise PermissionError(
                 "only the assigned partner, the mission creator, or "
                 "the owner records this task's outcome")
+        live = _mission_room_tasks(room, row, mission)
+        if _unconfirmed_outcomes(mission, live):
+            raise ValueError("a prior outcome lacks current room task proof; "
+                             "no next task can be reported")
+        if not _outcome_matches(live.get(task_id), event_type):
+            raise ValueError("room task must have a passed prompt gate and "
+                             "matching durable outcome before recording")
     elif actor["role"] != "owner" and row["created_by"] != actor["id"]:
         raise PermissionError(
             "only the mission creator or the owner pauses/resumes")
     mission = orchestration.record_event(mission, event_type, task_id)
-    room.db.execute(
-        "UPDATE partner_missions SET mission_json=?, updated=? WHERE id=?",
-        (json.dumps(mission, sort_keys=True), _now(), mission_id))
-    room.db.commit()
     if task is not None:
         room_task_id = mission.get("room_tasks", {}).get(
             task["role"], {}).get("task_id")
         if room_task_id:
+            # A refused/sealed replay must not leave a new mission event
+            # committed behind an error. The real outcome already exists.
             _record(room, _creator_actor(room, row["created_by"])
                     or actor, row["recording_id"],
                     f"task/{room_task_id}",
                     "done" if event_type == "task_completed" else "failed",
                     f"{task['role']} {event_type.split('_')[1]}")
+    room.db.execute(
+        "UPDATE partner_missions SET mission_json=?, updated=? WHERE id=?",
+        (json.dumps(mission, sort_keys=True), _now(), mission_id))
+    room.db.commit()
     return _mission_view(room, _row(room, "partner_missions", mission_id))
 
 
 # -- approve-every-edit gate (#122) -------------------------------------
 
-def _summary_hash(agent_id, tool, summary):
+def _legacy_summary_hash(agent_id, tool, summary):
     return hashlib.sha256(
         f"{agent_id}\n{tool}\n{summary}".encode()).hexdigest()
 
 
+def _summary_hash(room_id, agent_id, tool, summary):
+    return hashlib.sha256(json.dumps([room_id, agent_id, tool, summary],
+                                     separators=(",", ":")).encode()).hexdigest()
+
+
 def _edit_view(row):
     return {"request_id": row["id"], "tool": row["tool"],
+            "room_id": row["room_id"],
             "summary": row["summary"], "status": row["status"],
             "requested_by": row["requested_by"],
             "decided_by": row["decided_by"], "expires": row["expires"],
@@ -319,12 +416,13 @@ def edit_gate_request(room, actor, room_id, tool, summary):
         return {"decision": "allow", "request_id": None,
                 "reason": "owner authority: the gate approves partner "
                           "edits, the owner is the approver"}
-    digest = _summary_hash(actor["id"], tool, summary)
+    digest = _summary_hash(rm["id"], actor["id"], tool, summary)
+    legacy_digest = _legacy_summary_hash(actor["id"], tool, summary)
     existing = room.db.execute(
-        "SELECT * FROM edit_gate_requests WHERE requested_by=? AND "
-        "summary_hash=? AND status IN ('pending','approved') AND "
-        "expires>? ORDER BY created DESC", (actor["id"], digest,
-                                            _now())).fetchone()
+        "SELECT * FROM edit_gate_requests WHERE room_id=? AND requested_by=? AND "
+        "summary_hash IN (?,?) AND status IN ('pending','approved') AND "
+        "expires>? ORDER BY created DESC", (rm["id"], actor["id"], digest,
+                                            legacy_digest, _now())).fetchone()
     if existing:
         return {"decision": "ask", **_edit_view(dict(existing)),
                 "receipt": "identical request already open; not duplicated"}
@@ -398,9 +496,10 @@ def edit_gate_consume(room, actor, request_id, tool, summary):
             (request_id,))
         room.db.commit()
         raise PermissionError("approval expired; ask again")
-    digest = _summary_hash(actor["id"], edit_gate._norm_tool(tool),
-                           str(summary or "").strip())
-    if digest != row["summary_hash"]:
+    tool, summary = edit_gate._norm_tool(tool), str(summary or "").strip()
+    digest = _summary_hash(row["room_id"], actor["id"], tool, summary)
+    legacy_digest = _legacy_summary_hash(actor["id"], tool, summary)
+    if row["summary_hash"] not in (digest, legacy_digest):
         raise PermissionError(
             "tool/summary does not match the approved edit; "
             "approval covers exactly what was shown")
@@ -411,7 +510,7 @@ def edit_gate_consume(room, actor, request_id, tool, summary):
     if cur.rowcount != 1:
         raise PermissionError("approval already consumed; ask again")
     return {"decision": "allow", "request_id": request_id,
-            "tool": row["tool"],
+            "room_id": row["room_id"], "tool": row["tool"],
             "receipt": "owner approval consumed exactly once for the "
                        "exact tool + summary shown"}
 

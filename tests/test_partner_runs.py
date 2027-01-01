@@ -5,10 +5,13 @@ own unit tests: mission dispatch creates room tasks, edit approval is
 owner-decided and consumed once, sessions persist with receipts, and
 partner-run events land in replay.
 """
+import hashlib
+import json
 import unittest
 
 from anfroom import edit_gate, orchestration, partner_runs, replay
 from anfroom.core import Room
+from anfroom.prompting import GATE_TEMPLATE
 from anfroom.server import TOOLS, dispatch
 from anfroom.session_tree import SessionTree
 
@@ -45,14 +48,44 @@ class PartnerRunsTest(unittest.TestCase):
         self.assertIn("missing", m["receipt"]["gate"])
         self.assertTrue(all(t["room_task_status"] == "Proposed"
                             for t in m["tasks"]))
-        self.assertEqual(m["state"]["next_task"],
-                         m["mission_id"] + ":coder")
+        self.assertEqual(m["state"]["status"], "blocked")
+        self.assertIsNone(m["state"]["next_task"])
+        self.assertIsNone(m["state"]["failed_task"])
+        initial_events = m["events"]
+        # Proposed is not proof; reporting a synthetic outcome changes
+        # neither the mission nor its replay recording.
+        with self.assertRaisesRegex(ValueError, "durable outcome"):
+            partner_runs.mission_event(
+                self.room, self.builder, m["mission_id"],
+                "task_completed", role="coder")
+        self.assertEqual(partner_runs.mission_get(
+            self.room, self.owner, m["mission_id"])["events"], initial_events)
+        self.assertEqual([e["state"] for e in replay.view(
+            self.room, self.owner, m["recording_id"])["events"]],
+            ["waiting", "waiting"])
+        by_role = {t["role"]: t["room_task_id"] for t in m["tasks"]}
+        for task_id in by_role.values():
+            self.room.attach_prompt_gate(self.owner, task_id, GATE_TEMPLATE)
+        self.assertEqual(partner_runs.mission_get(
+            self.room, self.owner, m["mission_id"])["state"]["next_task"],
+            m["mission_id"] + ":coder")
         # Reviewer cannot complete before the coder (dependency order).
+        self.room.claim_task(self.critic, by_role["reviewer"])
+        self.room.complete_task(self.critic, by_role["reviewer"], "review notes")
+        self.room.verify_task(self.owner, by_role["reviewer"])
         with self.assertRaises(ValueError):
             partner_runs.mission_event(
                 self.room, self.critic, m["mission_id"],
                 "task_completed", role="reviewer")
-        # Assigned partner records their own outcome.
+        # The real task is claimed, submits evidence, then independently
+        # verified using normal room APIs before the partner reports it.
+        self.room.claim_task(self.builder, by_role["coder"])
+        self.room.complete_task(self.builder, by_role["coder"], "fixture checks")
+        with self.assertRaisesRegex(ValueError, "durable outcome"):
+            partner_runs.mission_event(
+                self.room, self.builder, m["mission_id"],
+                "task_completed", role="coder")
+        self.room.verify_task(self.critic, by_role["coder"])
         m = partner_runs.mission_event(
             self.room, self.builder, m["mission_id"],
             "task_completed", role="coder")
@@ -67,10 +100,78 @@ class PartnerRunsTest(unittest.TestCase):
         # Events recorded into replay (#119 auto-record).
         view = replay.view(self.room, self.owner, m["recording_id"])
         states = [e["state"] for e in view["events"]]
-        self.assertEqual(states, ["queued", "queued", "done"])
+        self.assertEqual(states, ["waiting", "waiting", "done"])
         listed = self.dispatch(self.owner_reg, "mission_list",
                                {"room": "ops"})
         self.assertEqual(len(listed["missions"]), 1)
+
+    def test_mission_old_unconfirmed_outcome_cannot_unlock_dependency(self):
+        m = partner_runs.mission_create(
+            self.room, self.owner, "ops", "ship slice", "t", TEAM,
+            gate=GATE_TEMPLATE)
+        row = self.room.db.execute(
+            "SELECT mission_json FROM partner_missions WHERE id=?",
+            (m["mission_id"],)).fetchone()
+        # A synthetic historical receipt (before this guard) claimed a
+        # queued task was finished. Retain the log, not its false state.
+        old = orchestration.record_event(json.loads(row[0]), "task_completed",
+                                         m["mission_id"] + ":coder")
+        self.room.db.execute(
+            "UPDATE partner_missions SET mission_json=? WHERE id=?",
+            (json.dumps(old), m["mission_id"]))
+        self.room.db.commit()
+        view = partner_runs.mission_get(self.room, self.owner, m["mission_id"])
+        self.assertEqual(view["events"], old["events"])
+        self.assertEqual(view["state"]["completed"], [])
+        self.assertEqual(view["state"]["unconfirmed_outcomes"],
+                         [m["mission_id"] + ":coder"])
+        self.assertIsNone(view["state"]["next_task"])
+        self.assertEqual(view["state"]["status"], "blocked")
+        self.assertIsNone(view["state"]["failed_task"])
+        with self.assertRaisesRegex(ValueError, "prior outcome"):
+            partner_runs.mission_event(self.room, self.critic, m["mission_id"],
+                                       "task_completed", role="reviewer")
+
+    def test_mission_failed_uses_real_blocked_task(self):
+        m = partner_runs.mission_create(
+            self.room, self.owner, "ops", "finish", "t", TEAM,
+            gate=GATE_TEMPLATE)
+        coder = next(t["room_task_id"] for t in m["tasks"] if t["role"] == "coder")
+        with self.assertRaisesRegex(ValueError, "durable outcome"):
+            partner_runs.mission_event(self.room, self.builder, m["mission_id"],
+                                       "task_failed", role="coder")
+        self.room.claim_task(self.builder, coder)
+        self.room.complete_task(self.builder, coder, "fixture checks failed")
+        self.room.verify_task(self.critic, coder, approve=False)
+        view = partner_runs.mission_get(self.room, self.owner, m["mission_id"])
+        self.assertIsNone(view["state"]["next_task"])
+        reportable = view["state"]["failed_task"]
+        self.assertEqual(reportable, m["mission_id"] + ":coder")
+        with self.assertRaisesRegex(ValueError, "durable outcome"):
+            partner_runs.mission_event(self.room, self.builder, m["mission_id"],
+                                       "task_completed", task_id=reportable)
+        out = partner_runs.mission_event(self.room, self.builder, m["mission_id"],
+                                         "task_failed", task_id=reportable)
+        self.assertIsNone(out["state"]["failed_task"])
+        self.assertEqual(out["state"]["failed"], [m["mission_id"] + ":coder"])
+        self.assertEqual(out["state"]["status"], "blocked")
+        self.assertIsNone(out["state"]["next_task"])
+
+    def test_mission_sealed_replay_refusal_does_not_advance(self):
+        m = partner_runs.mission_create(
+            self.room, self.owner, "ops", "finish", "t", TEAM,
+            gate=GATE_TEMPLATE)
+        coder = next(t["room_task_id"] for t in m["tasks"] if t["role"] == "coder")
+        self.room.claim_task(self.builder, coder)
+        self.room.complete_task(self.builder, coder, "fixture evidence")
+        self.room.verify_task(self.critic, coder)
+        replay.seal_recording(self.room, self.owner, m["recording_id"])
+        with self.assertRaisesRegex(ValueError, "recording is sealed"):
+            partner_runs.mission_event(self.room, self.builder, m["mission_id"],
+                                       "task_completed", role="coder")
+        again = partner_runs.mission_get(self.room, self.owner, m["mission_id"])
+        self.assertEqual(again["events"], m["events"])
+        self.assertEqual(again["state"]["completed"], [])
 
     def test_mission_refuses_phantom_team_and_secret_values(self):
         with self.assertRaisesRegex(ValueError, "not a registered"):
@@ -267,6 +368,86 @@ class PartnerRunsTest(unittest.TestCase):
         listed = partner_runs.mission_list(
             self.room, self.builder, "ops")
         self.assertEqual(len(listed["missions"]), 1)
+
+    def test_mission_identity_is_room_and_creator_scoped(self):
+        self.room.create_room(self.owner, "second")
+        for name in (self.builder_reg, self.critic_reg):
+            self.room.add_member(self.owner, "second", name["agent_id"])
+        first = partner_runs.mission_create(
+            self.room, self.owner, "ops", "ship it", "t", TEAM)
+        second = partner_runs.mission_create(
+            self.room, self.owner, "second", "ship it", "t", TEAM)
+        other_creator = partner_runs.mission_create(
+            self.room, self.builder, "ops", "ship it", "t", TEAM)
+        self.assertEqual(len({first["mission_id"], second["mission_id"],
+                              other_creator["mission_id"]}), 3)
+        repeat = partner_runs.mission_create(
+            self.room, self.owner, "second", "ship it", "t", TEAM)
+        self.assertEqual(repeat["mission_id"], second["mission_id"])
+        self.assertEqual(repeat["receipt"]["room_tasks_created"], 0)
+        self.assertEqual(partner_runs.mission_list(
+            self.room, self.owner, "second")["missions"][0]["mission_id"],
+            second["mission_id"])
+
+    def test_mission_legacy_same_scope_repeat_preserves_record(self):
+        self.room.create_room(self.owner, "second")
+        historical = orchestration.plan_mission("old work", "t", TEAM)
+        room_id = self.room._room("ops")["id"]
+        self.room.db.execute(
+            "CREATE TABLE IF NOT EXISTS partner_missions ("
+            "id TEXT PRIMARY KEY, room_id TEXT, created_by TEXT, mission_json TEXT,"
+            "recording_id TEXT, created INTEGER, updated INTEGER)")
+        self.room.db.execute("INSERT INTO partner_missions VALUES (?,?,?,?,?,?,?)",
+            (historical["mission_id"], room_id, self.owner["id"],
+             json.dumps(historical), None, 1, 1))
+        self.room.db.commit()
+        same = partner_runs.mission_create(
+            self.room, self.owner, "ops", "old work", "t", TEAM)
+        self.assertEqual(same["mission_id"], historical["mission_id"])
+        self.assertEqual(same["receipt"]["room_tasks_created"], 0)
+        other = partner_runs.mission_create(
+            self.room, self.owner, "second", "old work", "t", TEAM)
+        self.assertNotEqual(other["mission_id"], historical["mission_id"])
+        self.assertEqual(other["receipt"]["room_tasks_created"], 2)
+
+    def test_edit_request_identity_is_room_scoped(self):
+        self.room.create_room(self.owner, "second")
+        self.room.add_member(self.owner, "second", self.builder_reg["agent_id"])
+        a = partner_runs.edit_gate_request(
+            self.room, self.builder, "ops", "edit_file", "update notes")
+        b = partner_runs.edit_gate_request(
+            self.room, self.builder, "second", "edit_file", "update notes")
+        self.assertNotEqual(a["request_id"], b["request_id"])
+        partner_runs.edit_gate_decide(self.room, self.owner, a["request_id"], True)
+        b_repeat = partner_runs.edit_gate_request(
+            self.room, self.builder, "second", "edit_file", "update notes")
+        self.assertEqual(b_repeat["request_id"], b["request_id"])
+        self.assertEqual(b_repeat["status"], "pending")
+        partner_runs.edit_gate_decide(self.room, self.owner, b["request_id"], True)
+        out = partner_runs.edit_gate_consume(
+            self.room, self.builder, b["request_id"], "edit_file", "update notes")
+        self.assertEqual(out["room_id"], self.room._room("second")["id"])
+
+    def test_legacy_edit_receipt_remains_room_scoped(self):
+        self.room.create_room(self.owner, "second")
+        self.room.add_member(self.owner, "second", self.builder_reg["agent_id"])
+        a = partner_runs.edit_gate_request(
+            self.room, self.builder, "ops", "edit_file", "update notes")
+        legacy = hashlib.sha256(
+            f"{self.builder['id']}\n{a['tool']}\n{a['summary']}".encode()).hexdigest()
+        self.room.db.execute("UPDATE edit_gate_requests SET summary_hash=? WHERE id=?",
+                             (legacy, a["request_id"]))
+        self.room.db.commit()
+        same = partner_runs.edit_gate_request(
+            self.room, self.builder, "ops", "edit_file", "update notes")
+        self.assertEqual(same["request_id"], a["request_id"])
+        b = partner_runs.edit_gate_request(
+            self.room, self.builder, "second", "edit_file", "update notes")
+        self.assertNotEqual(b["request_id"], a["request_id"])
+        partner_runs.edit_gate_decide(self.room, self.owner, a["request_id"], True)
+        out = partner_runs.edit_gate_consume(
+            self.room, self.builder, a["request_id"], "edit_file", "update notes")
+        self.assertEqual(out["room_id"], self.room._room("ops")["id"])
 
     def test_edit_decide_requires_real_bool(self):
         req = partner_runs.edit_gate_request(
