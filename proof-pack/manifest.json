@@ -11,8 +11,8 @@
   }
  ],
  "budget": {
-  "shell_raw": 200599,
-  "shell_gzip": 54767,
+  "shell_raw": 200348,
+  "shell_gzip": 54676,
   "deferred_raw": 43352,
   "deferred_gzip": 14732
  },

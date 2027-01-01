@@ -2,8 +2,8 @@ Mobile bottom tab bar, updated onto main with nav varieties, bootstrap,
 UI proof-pack QC and bootstrap fixes.
 Local: test_mobile_nav + test_nav_varieties + test_thumb + UI proof-pack
 checker on the combined tree (counts in PR body).
-Budget: shell 200599/205000 raw, 54767/55000 gzipped; deferred
+Budget: shell 200348/205000 raw, 54676/55000 gzipped; deferred
 43352/48000 raw, 14732/16400 gzipped. Caps unchanged.
-SW cache anfroom-shell-v21 with /mobile-nav.js precached.
+SW cache anfroom-shell-v22 with /mobile-nav.js precached.
 Device/taste/screenshot UNVERIFIED.
 - AnF
