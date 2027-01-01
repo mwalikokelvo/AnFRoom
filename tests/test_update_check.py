@@ -172,16 +172,29 @@ class ReleaseInfoTest(unittest.TestCase):
                      "**Installations**", "## Downloads\n### Fixes",
                      "## Platforms", "## Operating systems", "## OS",
                      "## Chrome", "## Chromebooks", "## Crostinis",
+                     "## Chrome OSes", "## CrOSes", "## OSes",
+                     "## Chromes", "## Chromes'", "## Chrome's",
+                     "## CrOS's", "## Linuxes", "## macOSes",
+                     "## Systems", "## Supported OSes",
                      "## iPhones", "## Supported platforms",
                      "## System requirements"):
-            body = head + "\nRun the setup wizard\n" \
+            # Neutral leak line: a wall-shaped line would drop on
+            # its own and hide a heading-state leak.
+            body = head + "\nSecret folded thing\n" \
                 "## What changed\n- Faster sync\n"
             self.assertEqual(brief_notes(body), ["Faster sync"], head)
         # Plural/OS label lines drop; genuine mentions stay.
         body = ("- Downloads below\n- Installations: run setup\n"
                 "- Chrome OS: use the web version\n"
+                "- Chrome_OS build ready\n- OSes: pick yours\n"
+                "- Operating systems listed below\n"
                 "- OS build for every device\n"
                 "- Chromebooks get a separate build\n"
+                "- Chromes get a separate build\n"
+                "- Chromes' build is ready\n"
+                "- Chrome's build is ready\n"
+                "- CrOSes get a separate build\n"
+                "- CrOS's build is ready\n"
                 "- Downloads resume after pause\n"
                 "- Installations are faster\n- Faster sync\n")
         self.assertEqual(brief_notes(body),
@@ -563,3 +576,100 @@ class HttpAndUiTest(unittest.TestCase):
                      "Install update", "No download is running"):
             self.assertIn(text, update)
         self.assertNotIn("window.open", update)  # never rerouted
+
+
+class PopupBehaviorTest(unittest.TestCase):
+    def test_popup_behavior_executed_in_node(self):
+        # Executed regression, not string pins: Chrome OS never
+        # guesses a Linux build, chooser pick enables Download,
+        # Cancel/failure re-enable the chooser, picking after a
+        # checksum failure resets Retry, sums failure is plain
+        # words (no raw code), Later snoozes 24h, shown-once holds
+        # and manual force reopens.
+        import shutil, subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node unavailable")
+        script = r"""
+const fs = require('fs'), assert = require('assert');
+class El { constructor(t){this.tagName=t;this.children=[];this.className='';
+  this._text='';this.listeners={};this.disabled=false;this.hidden=false;}
+  set textContent(v){this._text=String(v);this.children=[];}
+  get textContent(){return this._text+' '+
+    this.children.map(c=>c.textContent).join(' ');}
+  append(...cs){cs.forEach(c=>{c.parent=this;this.children.push(c);});}
+  insertBefore(c,r){const i=this.children.indexOf(r);
+    this.children.splice(i<0?this.children.length:i,0,c);c.parent=this;}
+  setAttribute(k,v){this[k]=v;}
+  addEventListener(k,f){(this.listeners[k]??=[]).push(f);}
+  async click(){for(const f of this.listeners.click||[])
+    await f({currentTarget:this});}
+  querySelectorAll(s){const o=[];const w=e=>e.children.forEach(c=>{
+    if(s==='button'&&c.tagName==='button')o.push(c);w(c);});w(this);return o;}
+  focus(){} showModal(){this.open=true;}
+  close(){(this.listeners.close||[]).forEach(f=>f());}
+  remove(){if(this.parent)this.parent.children=
+    this.parent.children.filter(c=>c!==this);} }
+let dialogs = [];
+global.document = {getElementById:()=>null,
+  createElement:t=>new El(t), head:new El('head'), body:new El('body')};
+global.el = (t,text,cls)=>{const e=new El(t); if(text)e.textContent=text;
+  if(cls)e.className=cls; if(t==='dialog')dialogs.push(e); return e;};
+global.navigator = {userAgent:'Mozilla/5.0 (X11; CrOS x86_64) Chrome/120',
+  userAgentData:{platform:'Chrome OS'}, maxTouchPoints:0};
+const store = {tok:'x'};
+global.localStorage = {getItem:k=>store[k]??null,
+  setItem:(k,v)=>store[k]=String(v)};
+global.tokenKey='tok'; global.updateSnoozeKey='snooze';
+global.updateSkipKey='skip';
+let mode = 'downloading';
+global.fetch = async (path) => ({ok:true, json:async()=>(
+  path.endsWith('/cancel') ? {status:'cancelled',name:'app-linux.tar.gz'}
+  : mode === 'failed' ? {status:'failed',name:'app-linux.tar.gz',
+                         error:'checksum_unavailable'}
+  : {status:'downloading',name:'app-linux.tar.gz',percent:10,
+     downloaded:10,size:100})});
+eval(fs.readFileSync(process.argv[1],'utf8'));
+const info = {latest:'9.9.9',current:'0.1.0',notes:['Faster sync'],
+  licence:'Free',checksums_url:'https://x/SHA256SUMS.txt',assets:[
+  {name:'app-linux.tar.gz',size:100,sha256:null},
+  {name:'app.apk',size:50,sha256:null}]};
+(async () => {
+  showUpdate(info, true);
+  const dlg = dialogs[0];
+  const by = t => dlg.querySelectorAll('button')
+    .find(b=>b.textContent.startsWith(t));
+  assert(by('No build') && by('No build').disabled, 'CrOS guessed a build');
+  await by('app-linux').click();
+  assert(by('Download now') && !by('Download now').disabled);
+  await by('Download now').click();
+  assert(by('app.apk').disabled, 'chooser live while downloading');
+  await by('Cancel download').click();
+  assert(!by('app.apk').disabled, 'Cancel left chooser disabled');
+  assert(dlg.textContent.includes('Cancelled; partial removed.'));
+  mode = 'failed';
+  await by('Download now').click();
+  assert(by('Retry check'), 'no Retry check after sums failure');
+  assert(dlg.textContent.includes("Published sums couldn't be checked"));
+  assert(!dlg.textContent.includes('checksum_unavailable'), 'raw code');
+  assert(!by('app.apk').disabled, 'failure left chooser disabled');
+  await by('app.apk').click();
+  assert(by('Download now'), 'pick did not reset Retry label');
+  const before = Date.now();
+  await by('Remind me later').click();
+  const snooze = Number(store.snooze);
+  assert(snooze >= before + 86399000 &&
+         snooze <= Date.now() + 86401000, 'Later is not 24h');
+  const n = dialogs.length;
+  showUpdate(info, false);
+  assert.equal(dialogs.length, n, 'shown-once broken');
+  showUpdate(info, true);
+  assert.equal(dialogs.length, n + 1, 'manual force did not reopen');
+  console.log('popup behavioral pass');
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+        r = subprocess.run([node, "-e", script,
+                            str(STATIC / "update.js")],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("popup behavioral pass", r.stdout)

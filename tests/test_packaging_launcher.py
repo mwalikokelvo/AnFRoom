@@ -240,6 +240,10 @@ class MacPackagingTest(unittest.TestCase):
         # Picker moved app.js -> lazy update.js; mac gets the .dmg
         # in-app, iOS (no build) gets no asset, never a wrong one.
         upd = (ROOT / "anfroom/static/update.js").read_text()
-        self.assertIn(r"if (/macintosh|mac os/.test(ua))", upd)
-        self.assertIn(r"find(/\.dmg$/i)", upd)
-        self.assertIn(r"if (/iphone|ipad|ipod/.test(ua)) return null", upd)
+        # mac ?os also matches the browser-reported "macOS"
+        # platform; touch Macs (iPad) and Chrome OS get no guess.
+        self.assertIn(r"if (/macintosh|mac ?os/.test(ua))", upd)
+        self.assertIn(r"find(/\.dmg$/)", upd)
+        self.assertIn(
+            r"if (/iphone|ipad|ipod|cros|chrome\s?os|chromebook/"
+            r".test(ua)) return null", upd)

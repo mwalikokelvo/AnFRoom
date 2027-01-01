@@ -90,9 +90,12 @@ def _clean_text(value, limit):
 
 
 _PLATFORM_RE = re.compile(
-    r"\b(androids?|windows|win32|win64|linux|macos|macs?|ios|iphones?|"
-    r"chrome|chrome\s?os(?:es)?|cros|chromebooks?|crostinis?|os|"
-    r"ipads?|ipods?|ubuntu|debian|fedora|x86_64|arm64)\b|apple silicon",
+    r"\b(androids?|windows|win32|win64|linux(?:es)?|macos(?:es)?|"
+    r"macs?|ios(?:es)?|iphones?|"
+    r"chromes?|chrome[\s_-]?os(?:es)?|cros(?:es)?|chromebooks?|"
+    r"crostinis?|os(?:es)?|operating systems?|"
+    r"ipads?|ipods?|ubuntus?|debians?|fedoras?|x86_64|arm64)\b|"
+    r"apple silicon",
     re.I)
 # Walls, not mentions: checksum/licence/asset/download *instructions*
 # drop, while a genuine change that merely names one ("Install is
@@ -112,16 +115,18 @@ _NOTE_WALL = re.compile(
     r"\bverify (the|your|its|a)\b|"
     r"^licen[cs]es?\b\s*[:.-]|licensed under|no licen[cs]e file|"
     r"^(assets?|downloads?|installations?|installs?|platforms?|"
-    r"operating systems?|systems?|checksums?|licen[cs]es?)\b\s*[:.-]|"
+    r"operating systems?|systems?|os(?:es)?|checksums?|licen[cs]es?)"
+    r"\b\s*[:.-]|"
     r"^(assets?|downloads?|installations?|installs?|platforms?|"
-    r"operating systems?|checksums?|licen[cs]es?)$|"
+    r"operating systems?|systems?|os(?:es)?|checksums?|licen[cs]es?)$|"
     r"^release notes?$|^changelog$", re.I)
 _HEAD_SKIP = re.compile(
     r"^(how to |getting started|setups?|upgrades?|"
     r"(downloads?|installs?|installing|installations?|checksums?|"
     r"sha-?256|verify|verifications?|assets?|licen[cs]es?|"
-    r"platforms?|operating systems?|os|system requirements?|"
-    r"supported (platforms?|operating systems?|os)|"
+    r"platforms?|operating systems?|os(?:es)?|systems?|"
+    r"system requirements?|"
+    r"supported (platforms?|operating systems?|os(?:es)?)|"
     r"update instructions?)\b"
     r"(?!\s+(speed|progress|resume|manager|button|picker|page|"
     r"improvements?|fixes|reliability|is|are)\b))", re.I)
