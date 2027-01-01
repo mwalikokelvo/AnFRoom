@@ -35,8 +35,9 @@ def make_root(css=GOOD_CSS, js=GOOD_JS, manifest=None):
     if manifest is not None:
         pack = root / "docs" / "proof-pack"
         pack.mkdir(parents=True)
-        (pack / "shell.json").write_text(
-            json.dumps(manifest), encoding="utf-8")
+        if manifest != "EMPTY":
+            (pack / "shell.json").write_text(
+                json.dumps(manifest), encoding="utf-8")
     return tmp, root
 
 
@@ -124,6 +125,93 @@ class UiProofpackCheck(unittest.TestCase):
         bad = dict(GOOD_MANIFEST, targets=[])
         problems, _ = self.run_check(manifest=bad)
         self.assertTrue(any(p.startswith("UIP-004") for p in problems),
+                        problems)
+
+    def test_important_small_tap_target_fails(self):
+        # !important is priority, not size: 20px!important must
+        # not slip past UIP-003 unparsed.
+        problems, _ = self.run_check(
+            css=GOOD_CSS + "\nbutton.tiny{min-height:20px!important}\n",
+            manifest=GOOD_MANIFEST)
+        self.assertTrue(any(p.startswith("UIP-003") for p in problems),
+                        problems)
+
+    def test_important_large_tap_target_passes(self):
+        problems, _ = self.run_check(
+            css=GOOD_CSS + "\nbutton.big{min-height:3rem !important}\n",
+            manifest=GOOD_MANIFEST)
+        self.assertEqual(problems, [])
+
+    def test_checkbox_exemption_does_not_cover_selector_list(self):
+        # The checkbox exempts only itself, never the button
+        # sharing its rule.
+        problems, _ = self.run_check(
+            css=GOOD_CSS +
+            "\nbutton.tiny,input[type=checkbox]{min-height:20px}\n",
+            manifest=GOOD_MANIFEST)
+        self.assertTrue(any(p.startswith("UIP-003") for p in problems),
+                        problems)
+
+    def test_checkbox_radio_only_list_still_exempt(self):
+        problems, _ = self.run_check(
+            css=GOOD_CSS +
+            "\ninput[type=checkbox],input[type=radio]"
+            "{min-height:20px}\n",
+            manifest=GOOD_MANIFEST)
+        self.assertEqual(problems, [])
+
+    def test_multiline_gesture_without_alternative_fails(self):
+        # Ordinary formatting must not drop the handler count
+        # to zero.
+        for js in ('el.addEventListener(\n  "touchstart", onTap);\n',
+                   'el.addEventListener\n  ("touchstart", onTap);\n'):
+            problems, counts = self.run_check(
+                js=js, manifest=GOOD_MANIFEST)
+            self.assertEqual(counts["gesture_handlers"], 1, js)
+            self.assertTrue(
+                any(p.startswith("UIP-001") for p in problems),
+                (js, problems))
+
+    def test_multiline_gesture_with_marker_passes(self):
+        problems, counts = self.run_check(
+            js='// gesture-alternative: tap the drop zone or '
+               'press Enter to pick files\n'
+               'drop.addEventListener(\n  "drop", onDrop);\n',
+            manifest=GOOD_MANIFEST)
+        self.assertEqual(problems, [])
+        self.assertEqual(counts["gesture_handlers"], 1)
+
+    def test_commented_radius_token_is_not_live(self):
+        # A commented token must neither false-fail the real
+        # value nor hide a real violation.
+        problems, _ = self.run_check(
+            css=GOOD_CSS + "\n/* --radius-s:1rem; */\n",
+            manifest=GOOD_MANIFEST)
+        self.assertEqual(problems, [])
+        bad = GOOD_CSS.replace(
+            "--radius-s:calc(var(--radius) - var(--radius-gap))",
+            "--radius-s:1rem") + "\n/* --radius-s:.65rem; */\n"
+        problems, _ = self.run_check(css=bad, manifest=GOOD_MANIFEST)
+        self.assertTrue(any(p.startswith("UIP-002") for p in problems),
+                        problems)
+
+    def test_missing_proof_pack_fails(self):
+        problems, counts = self.run_check()
+        self.assertEqual(counts["manifests"], 0)
+        self.assertTrue(any(p.startswith("UIP-004") for p in problems),
+                        problems)
+
+    def test_empty_proof_pack_fails(self):
+        problems, counts = self.run_check(manifest="EMPTY")
+        self.assertEqual(counts["manifests"], 0)
+        self.assertTrue(any(p.startswith("UIP-004") for p in problems),
+                        problems)
+
+    def test_renamed_radius_tokens_fail_vacuous(self):
+        problems, counts = self.run_check(
+            css="button{min-height:3rem}\n", manifest=GOOD_MANIFEST)
+        self.assertEqual(counts["radius_pairs"], 0)
+        self.assertTrue(any(p.startswith("UIP-002") for p in problems),
                         problems)
 
     def test_real_repo_passes(self):

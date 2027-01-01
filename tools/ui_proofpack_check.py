@@ -8,31 +8,37 @@ loudly and names its replacement (correction -> check):
 - UIP-001 gesture-only path ban. A swipe / long-press / touch / drag /
   hover handler in anfroom/static must carry a visible alternative
   marker within 6 lines: `gesture-alternative: <what a person taps
-  instead, >=12 chars>`. A gesture is never the only path
-  (WCAG 2.5.1 / 2.5.7). Replacement: add a button/menu equivalent,
-  then name it in the marker.
+  instead, >=12 chars>`. Registration split across lines
+  (addEventListener( then the event name) is still a handler.
+  A gesture is never the only path (WCAG 2.5.1 / 2.5.7).
+  Replacement: add a button/menu equivalent, then name it in
+  the marker.
 - UIP-002 concentric radius. CSS radius tokens must obey
   inner = outer - gap (clamped >= 0), not inner == outer. Checked
   for --radius/--radius-s (+ --radius-gap) and any
   --radius-outer/--radius-inner/--radius-gap set, including
-  calc(var(--radius) - var(--radius-gap)) derivations.
-  Replacement: derive the inner token with calc(), do not copy
-  the outer value.
+  calc(var(--radius) - var(--radius-gap)) derivations. Commented
+  tokens are not live tokens. No radius pair found at all fails:
+  renamed-away tokens must not pass vacuously. Replacement:
+  derive the inner token with calc(), do not copy the outer value.
 - UIP-003 tap targets >= 44px. Interactive CSS selectors
   (button/input/select/textarea/a/.button-link/[role=button])
-  may not declare min-height/min-width below 44px (2.75rem);
-  checkbox/radio inputs are exempt because their label is the
-  target. A base interactive min-height >= 44px must exist, so
-  the check cannot pass vacuously. Replacement: raise the
-  minimum to at least 2.75rem.
+  may not declare min-height/min-width below 44px (2.75rem),
+  !important or not; checkbox/radio inputs are exempt because
+  their label is the target, but only when every interactive
+  selector in the list is checkbox/radio. A base interactive
+  min-height >= 44px must exist, so the check cannot pass
+  vacuously. Replacement: raise the minimum to at least 2.75rem.
 - UIP-004 proof-pack manifest governance. Every
   docs/proof-pack/*.json manifest must name a maker and a
   different checker (maker/checker separation), list at least
   one target, and every target's width and height must be
   >= 44 (CSS px). Gesture entries must name their visible
   alternative. A manifest with no targets is a claim without
-  evidence and fails. Replacement: measure/declare the real
-  targets and name an independent checker.
+  evidence and fails, and so does a missing or empty
+  docs/proof-pack: manifests=0 is a failure, not a pass.
+  Replacement: measure/declare the real targets and name an
+  independent checker.
 
 Stdlib only. Exit 1 with one line per problem; exit 0 prints the
 counts actually checked (receipt, not just "ok").
@@ -51,7 +57,7 @@ import sys
 from pathlib import Path
 
 GESTURE = re.compile(
-    r"addEventListener\(\s*['\"](?:touchstart|touchend|touchmove|"
+    r"addEventListener\s*\(\s*['\"](?:touchstart|touchend|touchmove|"
     r"pointerdown|pointerup|contextmenu|gesturestart|gesturechange|"
     r"dragstart|dragenter|dragleave|dragover|drop|mouseenter|"
     r"mouseover)['\"]"
@@ -71,8 +77,14 @@ MIN_PX = 44.0
 REM_PX = 16.0
 
 
+IMPORTANT = re.compile(r"!\s*important\s*$", re.IGNORECASE)
+CSS_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+
+
 def to_px(value):
-    m = LENGTH.match(value.strip())
+    # !important changes priority, not size: 20px!important is
+    # still a 20px target and must not escape UIP-003.
+    m = LENGTH.match(IMPORTANT.sub("", value.strip()).strip())
     if not m:
         return None
     n = float(m.group(1))
@@ -89,15 +101,19 @@ def check_gestures(root, problems):
     for path in sorted(static.rglob("*")):
         if path.suffix not in (".js", ".html") or not path.is_file():
             continue
-        lines = path.read_text(encoding="utf-8",
-                               errors="replace").splitlines()
-        for i, line in enumerate(lines):
-            if not GESTURE.search(line):
-                continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
+        # Match across the full source: registration split over
+        # lines (addEventListener( / "touchstart") is ordinary
+        # formatting, not a way out of UIP-001. Map each match
+        # offset back to its line for the marker window.
+        for match in GESTURE.finditer(text):
+            i = text.count("\n", 0, match.start())
             checked += 1
             window = lines[max(0, i - 6):i + 7]
             if not any(MARKER.search(w) for w in window):
                 rel = path.relative_to(root).as_posix()
+                line = lines[i] if i < len(lines) else ""
                 problems.append(
                     f"UIP-001 {rel}:{i + 1} gesture handler without a "
                     f"visible alternative; add a button/menu path and "
@@ -110,7 +126,7 @@ def eval_token(name, tokens, seen=()):
     """Resolve a CSS token to px: literal, var(), or calc(a - b)."""
     if name in seen or name not in tokens:
         return None
-    raw = tokens[name].strip()
+    raw = IMPORTANT.sub("", tokens[name].strip()).strip()
     px = to_px(raw)
     if px is not None:
         return px
@@ -136,6 +152,9 @@ def eval_token(name, tokens, seen=()):
 def check_radius(css_texts, problems):
     tokens = {}
     for text in css_texts.values():
+        # A commented token is not a live token: it must neither
+        # false-fail the real value nor hide a real violation.
+        text = CSS_COMMENT.sub("", text)
         for name, value in TOKEN.findall(text):
             tokens[name] = value  # later definitions win, like CSS
     pairs = [("--radius", "--radius-s", "--radius-gap"),
@@ -167,19 +186,48 @@ def check_radius(css_texts, problems):
                 f"UIP-002 {inner_n}={inner:g}px is not smaller "
                 f"than {outer_n}={outer:g}px; concentric corners "
                 f"need inner = outer - gap, never inner == outer")
+    if checked == 0:
+        problems.append(
+            "UIP-002 no radius token pair found "
+            "(--radius/--radius-s or --radius-outer/--radius-inner); "
+            "radius_pairs=0 is a failure, not a pass — renamed-away "
+            "tokens must not vacate the concentric-radius check")
     return checked
+
+
+def split_selectors(selector):
+    """Split a selector list on top-level commas only, so commas
+    inside [attr="a,b"] or :not(...) do not split a selector."""
+    parts, depth, current = [], 0, []
+    for ch in selector:
+        if ch in "[(":
+            depth += 1
+        elif ch in "])":
+            depth = max(0, depth - 1)
+        if ch == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+    parts.append("".join(current))
+    return [p.strip() for p in parts if p.strip()]
 
 
 def check_tap_targets(css_texts, problems):
     checked = 0
     base_ok = False
     for rel, text in css_texts.items():
-        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        text = CSS_COMMENT.sub("", text)
         for selector, body in RULE.findall(text):
             selector = selector.strip()
-            if not INTERACTIVE.search(selector):
+            # Judge each selector in the list on its own: a
+            # checkbox in the list exempts only itself, never a
+            # button sharing the rule.
+            interactive = [s for s in split_selectors(selector)
+                           if INTERACTIVE.search(s)]
+            if not interactive:
                 continue
-            if EXEMPT_INPUT.search(selector):
+            if all(EXEMPT_INPUT.search(s) for s in interactive):
                 continue
             for prop in ("min-height", "min-width"):
                 for value in re.findall(prop + r"\s*:\s*([^;]+)", body):
@@ -206,8 +254,19 @@ def check_manifests(root, problems):
     pack = root / "docs" / "proof-pack"
     checked = 0
     if not pack.is_dir():
+        problems.append(
+            "UIP-004 docs/proof-pack missing; manifests=0 is a "
+            "failure, not a pass — a proof pack with no manifest "
+            "is a claim without evidence")
         return checked
-    for path in sorted(pack.glob("*.json")):
+    paths = sorted(pack.glob("*.json"))
+    if not paths:
+        problems.append(
+            "UIP-004 docs/proof-pack holds no *.json manifest; "
+            "manifests=0 is a failure, not a pass — a proof pack "
+            "with no manifest is a claim without evidence")
+        return checked
+    for path in paths:
         rel = path.relative_to(root).as_posix()
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
