@@ -122,7 +122,7 @@ function showUpdate(info, force) {
   }
   list.forEach((a) => choices.append(btn(a.name + (a.size != null ? " · " + size(a.size) : ""), "secondary", () => { pick = a; describe(); now.focus(); })));
   if (info.rate_limited) {
-    const note = meta("Rate-limited; source update only.");
+    const note = meta("Rate-limited.");
     const again = btn("Check again", "secondary", async () => {
       again.disabled = true;
       try {
@@ -147,6 +147,7 @@ function showUpdate(info, force) {
     bar.value = pct;
     const got = size(st.downloaded || 0) + (st.size != null ? " of " + size(st.size) : "");
     const busy = (label) => { now.hidden = true;
+      choices.querySelectorAll("button").forEach(b => b.disabled = true);
       pauseB.hidden = cancelB.hidden = false;
       pauseB.textContent = label; };
     if (st.status === "downloading") {
@@ -172,7 +173,7 @@ function showUpdate(info, force) {
       if (st.sha256) fileP.textContent = "File: " + st.name + ". SHA-256 " + st.sha256 + (st.verified ? " (verified)."
         : " (unverified).");
       now.hidden = pauseB.hidden = cancelB.hidden = true;
-      dlg.querySelectorAll(".update-choices button").forEach(b => b.disabled = true);
+      choices.querySelectorAll("button").forEach(b => b.disabled = true);
       showActivate(st);
     } else {
       bar.hidden = true;
@@ -217,7 +218,7 @@ function showUpdate(info, force) {
       if (!pick || st.name !== pick.name) {
         if (["downloading", "paused"].includes(st.status)) {
           status.hidden = false;
-          status.textContent = "Already " + st.status + ": " + st.name;
+          status.textContent = st.status + ": " + st.name;
         }
         return;
       }

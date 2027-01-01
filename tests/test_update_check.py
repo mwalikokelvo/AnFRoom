@@ -79,6 +79,11 @@ class ReleaseInfoTest(unittest.TestCase):
                      "No published check for this file.",
                      "Install unverified update"):
             self.assertIn(text, client)
+        # Chooser disable selector must match the created class.
+        import re as _re
+        created = _re.search(r'"row (update-[a-z]+)"', client).group(1)
+        self.assertIn("choices.querySelectorAll", client)
+        self.assertNotIn("update-choices", client)
         downloads = (STATIC.parent / "downloads.py").read_text()
         self.assertIn("checksum_unavailable", downloads)
         # Checksum asset skipped; the real asset is offered with size.
