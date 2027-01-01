@@ -3,7 +3,7 @@ import pathlib
 
 import unittest
 
-from kevoroom.factory_dispatch import (
+from anfroom.factory_dispatch import (
     claim_check, skill_mastery_plan, story_shorts_pack, synthetic_proof)
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -128,15 +128,15 @@ class FactoryDispatchTests(unittest.TestCase):
                          "caption_chunks": proof["caption_chunks"],
                          "unlicensed_refused": True}
         assert proof["caption_chunks"] >= 8
-        js = (ROOT / "kevoroom" / "static" /
+        js = (ROOT / "anfroom" / "static" /
               "factory-dispatch.js").read_text(encoding="utf-8")
         for needle in ("fetch(", "XMLHttpRequest", "sendBeacon",
                        "WebSocket", "http://", "https://"):
             assert needle not in js, needle
         assert "min-height:48px" in js
         assert "textContent" in js and "innerHTML" not in js
-        server = ROOT / "kevoroom" / "server.py"
-        index = ROOT / "kevoroom" / "static" / "index.html"
+        server = ROOT / "anfroom" / "server.py"
+        index = ROOT / "anfroom" / "static" / "index.html"
         if server.exists() and index.exists():
             src = server.read_text(encoding="utf-8")
             for needle in ("factory_skill_plan", "factory_story_shorts",
@@ -147,6 +147,6 @@ class FactoryDispatchTests(unittest.TestCase):
             # Lazy on first More open (shell caps restored,
             # SPEED.md): loader in app.js, no defer tag in index.
             assert 'src="/factory-dispatch.js"' not in html
-            app = (ROOT / "kevoroom" / "static" / "app.js").read_text(
+            app = (ROOT / "anfroom" / "static" / "app.js").read_text(
                 encoding="utf-8")
             assert 'lazy("factory-dispatch.js"' in app

@@ -17,7 +17,7 @@ also accepts share-sheet sends and the system file chooser.
 Attachments can be deleted by the member who attached them (or the
 owner), which frees quota.
 
-Formats (original stdlib-only parsers in `kevoroom/intake.py`, no
+Formats (original stdlib-only parsers in `anfroom/intake.py`, no
 new dependency, parsed outside the room lock):
 
 - Books/documents: PDF, MOBI/AZW/AZW3/PRC (DRM-free only), EPUB,

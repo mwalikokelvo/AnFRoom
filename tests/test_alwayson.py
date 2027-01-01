@@ -1,8 +1,8 @@
 import unittest
 from datetime import date, datetime, timezone
 
-from kevoroom import alwayson as ao
-from kevoroom.core import Room
+from anfroom import alwayson as ao
+from anfroom.core import Room
 
 UTC = timezone.utc
 

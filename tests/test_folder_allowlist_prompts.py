@@ -1,9 +1,9 @@
 import json, os, tempfile, unittest
-from kevoroom.core import Room
-from kevoroom.folder_agent import (inject_agents, lint_folder,
+from anfroom.core import Room
+from anfroom.folder_agent import (inject_agents, lint_folder,
                                    template_files, write_template)
-from kevoroom.server import dispatch
-from kevoroom.tool_allowlist import guard_tool_call
+from anfroom.server import dispatch
+from anfroom.tool_allowlist import guard_tool_call
 
 FAKE_SECRET = "ghp_" + "A" * 36  # synthetic, shaped like a token, not real
 

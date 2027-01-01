@@ -38,7 +38,7 @@ Unclear work: `"unclear": true` plus
 User first, write the spec, then resubmit. Placeholders
 (tbd/todo/none), unknown fields, specs over 4000 chars, 13+ numbered
 steps, IMPORTANT, 3+ ALL-CAPS words, and pressure phrases are
-rejected by `kevoroom/prompting.py`. The validator checks shape, not
+rejected by `anfroom/prompting.py`. The validator checks shape, not
 truth: research claims still need evidence + independent review,
 UNVERIFIED where unproven.
 
@@ -79,7 +79,7 @@ UNVERIFIED where unproven.
   Procedures go in skills/recipes; folder rules scoped by path.
 
 ## Harvest allocation (smart, all apps)
-- Shared/KevoRoom: this gate in `kevoroom/prompting.py`; Ask
+- Shared/AnFRoom: this gate in `anfroom/prompting.py`; Ask
   queue/assign interview path; registry rule above.
 - AnF: finished-thing + check for companion tasks; taste examples
   for voice/persona; short AGENTS.md, no architecture dumps.
@@ -101,7 +101,7 @@ defaults labelled as assumptions. Delivered spec is concise
 example, pressure/massive input rejected by the same validator.
 Memory note: do not save optimization sessions to memory —
 `compile_prompt` returns `save_to_memory: false` and stores
-nothing. Tool: `compile_prompt` in `kevoroom/prompting.py`,
+nothing. Tool: `compile_prompt` in `anfroom/prompting.py`,
 exposed via dispatch. Validation scenarios are distinct from
 context (10x AI-native prompting video, same day): the check
 field names scenarios to prove, not implementation steps.

@@ -1,10 +1,10 @@
 import json
 import unittest
 
-from kevoroom import Room
-from kevoroom.council import council_plan, diversity, validate_identity
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import TOOLS, dispatch
+from anfroom import Room
+from anfroom.council import council_plan, diversity, validate_identity
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import TOOLS, dispatch
 
 PASS = {"command": "python -m unittest", "result": "pass",
         "guard": "pass"}
@@ -46,7 +46,7 @@ class CouncilTest(unittest.TestCase):
             sensitivity="private", submit=True):
         self.n += 1
         t = self.r.create_task(self.owner, "ops", f"Job {self.n}",
-                               repo="KevoRoom", gate=GATE)
+                               repo="AnFRoom", gate=GATE)
         self.r.claim_task(self.builder, t["task_id"])
         self.r.factory_start(self.builder, t["task_id"], list(surfaces),
                              ["local only"], list(CRITERIA), risk,
@@ -486,7 +486,7 @@ class CouncilTest(unittest.TestCase):
         t = self.r.create_task(
             self.owner, "ops",
             "Job ![t](https://evil.example/t.png) <b>now</b>",
-            repo="KevoRoom", gate=GATE)
+            repo="AnFRoom", gate=GATE)
         tid = t["task_id"]
         self.r.claim_task(self.builder, tid)
         criteria = payloads("criteria") + [
@@ -537,7 +537,7 @@ class CouncilTest(unittest.TestCase):
                       md)
 
     def test_partial_council_schema_heals(self):
-        from kevoroom.council import _ensure_tables
+        from anfroom.council import _ensure_tables
         _ensure_tables(self.r)
         self.r.db.execute("DROP TABLE council_opinions")
         self.r.db.commit()
@@ -548,7 +548,7 @@ class CouncilTest(unittest.TestCase):
 
     def test_old_rows_migrate_to_unknown_private(self):
         t = self.r.create_task(self.owner, "ops", "Legacy job",
-                               repo="KevoRoom", gate=GATE)
+                               repo="AnFRoom", gate=GATE)
         self.r.db.executescript("""
         CREATE TABLE factory_jobs(task_id TEXT PRIMARY KEY,
          builder_id TEXT, surfaces TEXT, risk TEXT,

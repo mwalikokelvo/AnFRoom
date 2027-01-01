@@ -3,7 +3,7 @@
 Plain files an agent picks up cold: `AGENTS.md` with a marker-delimited
 injection block (purpose, rules, navigation map), `MAP.md`, `CONTEXT.md`,
 and shelf folders (`inbox/ work/ notes/ archive/` by default), each with
-its own `CONTEXT.md`. Code: `kevoroom/folder_agent.py`.
+its own `CONTEXT.md`. Code: `anfroom/folder_agent.py`.
 
 What actually works (tested in `tests/test_folder_allowlist_prompts.py`):
 - Template generation, preview or written to disk; refuses to overwrite

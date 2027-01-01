@@ -6,9 +6,9 @@ every install starts empty. Nothing here installs on the user's laptop.
 ## Backup / restore drill
 
 ```sh
-python3 -m kevoroom.hardening backup kevoroom.db backups/kevoroom-YYYYMMDD.db
-python3 -m kevoroom.hardening verify backups/kevoroom-YYYYMMDD.db
-python3 -m kevoroom.hardening restore backups/kevoroom-YYYYMMDD.db restored.db
+python3 -m anfroom.hardening backup anfroom.db backups/anfroom-YYYYMMDD.db
+python3 -m anfroom.hardening verify backups/anfroom-YYYYMMDD.db
+python3 -m anfroom.hardening restore backups/anfroom-YYYYMMDD.db restored.db
 ```
 
 - Consistent SQLite online backup, `integrity_check`, SHA-256 manifest
@@ -26,7 +26,7 @@ python3 -m kevoroom.hardening restore backups/kevoroom-YYYYMMDD.db restored.db
 ## Rate limits
 
 In-memory fixed-window limiter at the HTTP/dispatch boundary
-(`kevoroom/hardening.py`): 120 requests/minute per client by
+(`anfroom/hardening.py`): 120 requests/minute per client by
 default (never keyed on the unauthenticated token, so token rotation
 cannot mint fresh buckets; bucket memory is hard-capped), 10/minute for `register_agent`, 60/minute for `github_event`
 and the webhook endpoint. Excess returns HTTP 429. Per-process only —
@@ -65,10 +65,10 @@ over the raw body, constant-time compare) before parsing JSON.
 Environment-only configuration, secret never stored:
 
 ```sh
-KEVOROOM_GITHUB_WEBHOOK_SECRET=<set in host secret store, never commit>
-KEVOROOM_GITHUB_WEBHOOK_ROOM=ops
-KEVOROOM_GITHUB_WEBHOOK_AGENT_ID=<room-member sync agent id>
-KEVOROOM_GITHUB_WEBHOOK_REPO=owner/name   # optional repo binding
+ANFROOM_GITHUB_WEBHOOK_SECRET=<set in host secret store, never commit>
+ANFROOM_GITHUB_WEBHOOK_ROOM=ops
+ANFROOM_GITHUB_WEBHOOK_AGENT_ID=<room-member sync agent id>
+ANFROOM_GITHUB_WEBHOOK_REPO=owner/name   # optional repo binding
 ```
 
 Unconfigured or badly signed deliveries fail closed (403). Delivery IDs
@@ -79,7 +79,7 @@ room receives a real webhook.
 ## Scheduler tick wiring
 
 ```sh
-KEVOROOM_AUTOMATION_TICK_SECONDS=900 python3 -m kevoroom
+ANFROOM_AUTOMATION_TICK_SECONDS=900 python3 -m anfroom
 ```
 
 Starts a daemon thread calling `automation_tick` as the owner every
@@ -101,7 +101,7 @@ host running this for days is UNVERIFIED until deployment + soak.
 
 ## Token rotation / revoke (Dec 17, 2026)
 
-Several tokens per agent (`kevoroom/tokens.py`, table `agent_tokens`),
+Several tokens per agent (`anfroom/tokens.py`, table `agent_tokens`),
 each named by a non-secret id (`kr1.<token-id>.<secret>`), stored only
 as a SHA-256 hash, compared with `hmac.compare_digest`, with kind
 (partner/session/webhook/runner), label, expiry, last-used and a
@@ -131,8 +131,8 @@ Exposed-key flow, one command on the machine that holds the database
 works when the owner's own token is the leaked one):
 
 ```sh
-python3 -m kevoroom.tokens --db kevoroom.db list
-python3 -m kevoroom.tokens --db kevoroom.db rotate --agent <partner-name>
+python3 -m anfroom.tokens --db anfroom.db list
+python3 -m anfroom.tokens --db anfroom.db rotate --agent <partner-name>
 ```
 
 That kills **every** valid token of that partner immediately and
@@ -142,11 +142,11 @@ chat or room message. `revoke-all` kills without reissuing;
 `--grace-seconds 3600` is the deliberate overlap variant.
 
 The GitHub webhook HMAC secret stays environment-only.
-`python3 -m kevoroom.tokens webhook-secret` mints a fresh one; set it
+`python3 -m anfroom.tokens webhook-secret` mints a fresh one; set it
 in the host store and in GitHub, restart, and the old secret is dead.
 Deliberate overlap only: also set
-`KEVOROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS` and
-`KEVOROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS_UNTIL` (epoch, at most 24h
+`ANFROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS` and
+`ANFROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS_UNTIL` (epoch, at most 24h
 out — a past deadline is dead, and a far-future one is honoured
 only in its final 24 hours, so acceptance is never over 24h). A key that belongs
 to an outside service (a bot platform's own webhook key) must also be
@@ -160,7 +160,7 @@ keeping the attacker's origin. Every request now passes
 `hardening.WebPolicy` first:
 
 - **Host allowlist.** `localhost`, `127.0.0.1`, `[::1]` by default,
-  plus `KEVOROOM_ALLOWED_HOSTS` (comma list, `host` or `host:port`).
+  plus `ANFROOM_ALLOWED_HOSTS` (comma list, `host` or `host:port`).
   Rebinding hostnames, lookalikes, numeric encodings (`2130706433`,
   `0x7f000001`, `0177.0.0.1`), userinfo, underscores, duplicate or
   missing Host all fail closed (403). **A tunnel/proxy hostname must
@@ -169,7 +169,7 @@ keeping the attacker's origin. Every request now passes
 - **Origin/Referer on state-changing requests.** An `Origin`, when
   present, must match the allowlisted Host (same hostname and port;
   another local app on a different port is cross-origin) or be an
-  exact `KEVOROOM_ALLOWED_ORIGINS` entry. `null` and cross-site
+  exact `ANFROOM_ALLOWED_ORIGINS` entry. `null` and cross-site
   Referer are refused. The signed GitHub webhook is Origin-exempt
   (HMAC, no browser) but not Host-exempt.
 - **No-Origin partner API.** A non-browser partner sends no Origin
@@ -185,7 +185,7 @@ keeping the attacker's origin. Every request now passes
   configured origin is echoed (with `Vary: Origin`) and gets a bounded
   preflight; everything else gets no CORS headers.
 - **Forwarded headers** are ignored unless
-  `KEVOROOM_TRUST_FORWARDED=1` (only behind a proxy the owner runs);
+  `ANFROOM_TRUST_FORWARDED=1` (only behind a proxy the owner runs);
   even then `X-Forwarded-Host` must be allowlisted and chains are
   refused. `X-Forwarded-For` is never trusted for rate limits.
 - No WebSocket surface exists; `Upgrade` requests are refused rather

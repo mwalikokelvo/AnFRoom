@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.2
+
+- Renamed to AnFRoom everywhere user-facing and internal (package,
+  assets, installer, PWA). Install identity, signing, crypto domain
+  strings, relay address and sync namespace are unchanged, and
+  existing data folders, databases, storage keys and environment
+  names are read as before (dual-read migration), so updating over
+  0.2.1 keeps sign-in and room data.
+- Update system completed: automatic check on start and on close,
+  manual "Check for a newer release", popup with Download now /
+  Remind me later / Skip version (reminder and skip persisted),
+  one-click in-app download with progress, install over existing.
+  Release lookup and download allowlist accept both the current
+  and former repository slug across the repo rename.
+
 ## 0.2.1
 
 Corrective release. Supersedes the v0.2.0 packages, which are on
@@ -46,7 +61,7 @@ fails closed on an occupied port (#164).
 
 - Fresh-Context Probe: partner/model plain vs told-test vs persona vs reverse-coded prompts, probe_plan/probe_report dispatch, manual answers labelled, shift/effect-size, one-click JSON/CSV. Device UNVERIFIED.
 
-- Process folders: partners share one folder per process instead of an agent per process — `python -m kevoroom.process_folder` init/lint/packet/pack/verify/index, format v1 shared with AnF/Books/Spanish/spine; verify is the room gate for shared packs (zip-slip rejected, hash manifest when present, lint-only receipt for app-made zips, secrets withheld, nothing auto-executed). Folder does not run itself. Tests `tests/test_process_folder.py`. Device UNVERIFIED.
+- Process folders: partners share one folder per process instead of an agent per process — `python -m anfroom.process_folder` init/lint/packet/pack/verify/index, format v1 shared with AnF/Books/Spanish/spine; verify is the room gate for shared packs (zip-slip rejected, hash manifest when present, lint-only receipt for app-made zips, secrets withheld, nothing auto-executed). Folder does not run itself. Tests `tests/test_process_folder.py`. Device UNVERIFIED.
 
 - Stack Desk: 24 good/better/best platform picks claim-checked
   Dec 28, 2026, rule-filtered picker, egress/MAU/email/fee cost
@@ -75,7 +90,7 @@ only; now every platform gets a real app. The v0.2.0 assets were
 built locally on the build VM (GitHub Actions minutes exhausted
 until Jan 1, 2027) and smoke-tested there; CI re-verifies the
 packaging workflow when Actions resumes. Note the shipped Windows
-form (NSIS installer + embeddable-Python zip with KevoRoom.bat,
+form (NSIS installer + embeddable-Python zip with AnFRoom.bat,
 script in packaging/windows/) differs from the CI workflow's
 PyInstaller portable exe; both run the same room code.
 

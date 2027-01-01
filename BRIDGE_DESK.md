@@ -14,7 +14,7 @@ refused unless `--allow-writes` plus an approval token matching the
 approval token file, with pre-write backup and hash-chained audit
 receipt — is the bridge-builder tool (skill: `bridge-builder`).
 
-Code: `kevoroom/bridge_desk.py` (pure, text-only parsing),
+Code: `anfroom/bridge_desk.py` (pure, text-only parsing),
 owner-gated core methods `bridge_preview` / `bridge_checklist` /
 `bridge_export`, panel in `static/index.html` + `static/app.js`.
 Tests: `tests/test_bridge_desk.py`. Device panel UNVERIFIED.

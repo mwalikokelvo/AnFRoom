@@ -21,7 +21,7 @@ input never waits, and no animation is the only carrier of meaning.
 ## Why this shape
 
 The repo is Python contracts plus a static PWA, so the shared core is
-both, once: `kevoroom/motion_ui.py` (pure state machines, caller
+both, once: `anfroom/motion_ui.py` (pure state machines, caller
 passes the clock, so everything is testable without sleeping) and
 `static/motion.js` + `static/motion.css` mirroring it in the browser.
 Tests fail if tokens drift between the two. It extends the #88
@@ -87,7 +87,7 @@ per-app slices below are queued and device feel is UNVERIFIED.
   (49) · C 1–44 (44).
 - **Queued: 5.** A10 caption-sync onboarding (needs real content) ·
   A37 per-app list hierarchy by weight (visual slices) · A40 task
-  card ask + outcome in one card (KevoRoom slice) · B10 threshold
+  card ask + outcome in one card (AnFRoom slice) · B10 threshold
   haptics/detent (device) · C45 "visible in one viewing" taste call
   (the user's real-device judgement).
 - **Rejected lessons: 0; rejected routes: 31**, named with reasons
@@ -130,7 +130,7 @@ desktop + mobile) and the user's device verdict before Done.
   carry after the Books pilot; card flips become crossfades under
   reduced motion; nothing staggered or rolled in the answer loop —
   grading latency is learning latency.
-- **KevoRoom**: least motion on purpose — a work surface whose data
+- **AnFRoom**: least motion on purpose — a work surface whose data
   is other agents' claims. Queue make-room with verified-only checks
   and remote changes behind the pill (when it is safe to auto-apply
   is a design decision in that slice), modal/panel exits,

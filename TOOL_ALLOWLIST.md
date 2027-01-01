@@ -2,7 +2,7 @@
 
 The owner can pin a member to an exact set of room dispatch tools
 (`tool_allowlist_set`). Enforcement is in the server dispatch path
-(`kevoroom/server.py` + `kevoroom/tool_allowlist.py`): a pinned member's
+(`anfroom/server.py` + `anfroom/tool_allowlist.py`): a pinned member's
 non-allowlisted call is denied before it runs, and both allows and
 denies are written to `tool_call_audit` (`tool_call_audit` reads it,
 owner only). `guard_tool_call` gives the same guarantee to in-process

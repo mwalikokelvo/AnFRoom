@@ -73,7 +73,7 @@ original code. Their install commands were not followed.
   local data is unencrypted and never expires automatically. Task
   and selected page context go to the chosen provider.
 
-## Built here (original, `kevoroom/procedure.py`)
+## Built here (original, `anfroom/procedure.py`)
 
 Shared core on top of desk.py workflows (#77/#79) — same owner
 signing, same approval classifier, same secret scanning; AnF later
@@ -162,7 +162,7 @@ shapes). Real browser, real page, real model: UNVERIFIED.
 
 ## Per-app verdict
 
-- KevoRoom: shared core built here, once.
+- AnFRoom: shared core built here, once.
 - AnF: the slice that acts — executor, probe, teach capture, voice
   prompts. Queued gated.
 - AnFBooks / AnFSpanish: no browser automation; rejected for them.

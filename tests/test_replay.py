@@ -1,9 +1,9 @@
 import unittest
 
-from kevoroom import replay
-from kevoroom.core import Room
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import TOOLS, dispatch
+from anfroom import replay
+from anfroom.core import Room
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import TOOLS, dispatch
 
 
 class ReplayTest(unittest.TestCase):
@@ -101,7 +101,7 @@ class ReplayTest(unittest.TestCase):
 
     def test_blueprint_shareable_and_content_free(self):
         bp = replay.blueprint(self.room, self.owner, self.rid)
-        self.assertEqual(bp["kind"], "kevoroom-replay-blueprint")
+        self.assertEqual(bp["kind"], "anfroom-replay-blueprint")
         blob = str(bp)
         for leak in ("codex", "t1", "merge?", "CI billing", "run 1"):
             self.assertNotIn(leak, blob)
@@ -140,7 +140,7 @@ class ReplayTest(unittest.TestCase):
     def test_capture_from_room_state_excludes_e2ee(self):
         self.room.create_room(self.owner, "ops")
         self.room.add_member(self.owner, "ops", self.bot["agent_id"])
-        self.room.create_task(self.codex, "ops", "Visible task", "KevoRoom",
+        self.room.create_task(self.codex, "ops", "Visible task", "AnFRoom",
                               gate=GATE)
         self.room.create_room(self.owner, "vault", "private", True)
         self.room.db.execute(

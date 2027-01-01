@@ -1,8 +1,8 @@
 # Live agent activity views
 
-Kevo Room's front door is an agent mission-control console, modelled on the
+AnFRoom's front door is an agent mission-control console, modelled on the
 pattern in the user's screenshot (Ask, New view, `activity:waiting`, repos,
-elapsed timers) and implemented originally over Kevo Room state.
+elapsed timers) and implemented originally over AnFRoom state.
 
 ## States
 
@@ -37,6 +37,6 @@ live partner traffic remains UNVERIFIED until partners connect.
 
 ## Interfaces
 
-Orbit (partners around the Kevo orb), Mission Control, Inbox (asks first),
+Orbit (partners around the AnF orb), Mission Control, Inbox (asks first),
 Board, and Timeline are switchable front-door interfaces over the same
 live activity snapshot. Polling preserves the active Ask/view filter.

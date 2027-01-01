@@ -5,7 +5,7 @@ text, or interface skins. Private/free; v1 data/API preserved (additive
 tables/columns only, migration is `CREATE TABLE IF NOT EXISTS` + additive
 `saved_views.pinned/is_default`).
 
-## Conversation / run object (`kevoroom/work.py`)
+## Conversation / run object (`anfroom/work.py`)
 - One conversation links room + optional task + optional decision +
   repo + PR ref (`owner/repo#123`), with participants (room members +
   owner), messages, unread state, archive.

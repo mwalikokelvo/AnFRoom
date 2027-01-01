@@ -10,10 +10,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from kevoroom.core import Room
-from kevoroom import local_analytics
-from kevoroom.local_analytics import _bucket
-from kevoroom.server import TOOLS, dispatch
+from anfroom.core import Room
+from anfroom import local_analytics
+from anfroom.local_analytics import _bucket
+from anfroom.server import TOOLS, dispatch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -196,11 +196,11 @@ class LocalAnalyticsTest(unittest.TestCase):
         self.assertTrue(self.room.la_capture(self.bot, "again")["recorded"])
 
     def test_no_network_anywhere(self):
-        src = (ROOT / "kevoroom" / "local_analytics.py").read_text()
+        src = (ROOT / "anfroom" / "local_analytics.py").read_text()
         for banned in ("import socket", "urllib", "http.client",
                        "requests", "sendBeacon", "fetch("):
             self.assertNotIn(banned, src)
-        js = (ROOT / "kevoroom" / "static" / "analytics.js").read_text()
+        js = (ROOT / "anfroom" / "static" / "analytics.js").read_text()
         for banned in ("sendBeacon", "http://", "https://"):
             self.assertNotIn(banned, js)
         # Behavioural: every operation works with sockets exploding.
@@ -250,7 +250,7 @@ class LocalAnalyticsTest(unittest.TestCase):
         out = dispatch(self.room, self.owner_token, "la_capture",
                        {"name": "opened_app"})
         self.assertTrue(out["recorded"])
-        index = (ROOT / "kevoroom" / "static" / "index.html").read_text()
+        index = (ROOT / "anfroom" / "static" / "index.html").read_text()
         self.assertIn("Local analytics", index)
         self.assertIn("OFF by default", index)
         self.assertIn("NOT built", index)

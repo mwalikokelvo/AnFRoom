@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3d2e">
+<title>AnFRoom</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/motion.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="AnFRoom home">
+    <span class="crest" aria-hidden="true">&#9884;</span>
+    <span>AnFRoom<small>Always &amp; Forever</small></span>
+  </a>
+  <form id="ask-form" class="ask" role="search">
+    <label class="field-label-compact" for="ask">Ask</label>
+    <span class="ask-mark" aria-hidden="true">&#9884;</span>
+    <input id="ask" type="search" autocomplete="off" placeholder="Ask the room &#8212; needs, blocked, partners&#8230;">
+    <button type="submit">Ask</button>
+  </form>
+  <nav class="top-actions" aria-label="Display and refresh">
+    <button id="refresh" type="button" class="ghost">Refresh</button>
+    <button id="contrast" type="button" class="ghost" aria-pressed="false">Contrast</button>
+    <button id="text" type="button" class="ghost" aria-pressed="false">Larger text</button>
+    <button id="hide-details" type="button" class="ghost" aria-pressed="false">Hide details</button>
+    <button id="notify" type="button" class="ghost">Notifications</button>
+  </nav>
+</header>
+
+<nav class="rail" aria-label="AnFRoom sections">
+  <button type="button" data-group="overview" aria-pressed="true">Overview</button>
+  <button type="button" data-group="work" aria-pressed="false">Work</button>
+  <button type="button" data-group="partners" aria-pressed="false">Partners</button>
+  <button type="button" data-group="code" aria-pressed="false">Code &amp; Gate</button>
+  <button type="button" data-group="more" aria-pressed="false">More</button>
+</nav>
+<main id="top">
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="hero-copy">
+      <p class="eyebrow">Always &amp; Forever &#183; User &#183; AnF &#183; partners</p>
+      <h1 id="hero-h">One room.<br>One table.</h1>
+      <p id="summary" class="summary" aria-live="polite">Sign in to see what needs you.</p>
+      <div id="counts" class="counts" aria-label="Room counts"></div>
+      <div class="row">
+        <a class="button-link" href="#needs-h">What needs you</a>
+        <a class="button-link secondary-link" href="#activity-h">Activity</a>
+      </div>
+    </div>
+    <div class="table-scene" aria-label="Partners at the table">
+      <div class="arch" aria-hidden="true"><span class="arch-fleur">&#9884;</span></div>
+      <p class="table-label">At the table</p>
+      <div id="partner-table" class="seat-grid"></div>
+      <p class="table-note">Every partner has a seat. Every seat has a name.</p>
+    </div>
+  </section>
+
+  <section class="views-panel" aria-labelledby="views-h">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Ways to see the room</p>
+        <h2 id="views-h">Views</h2>
+      </div>
+      <button id="new-view" type="button" class="secondary">+ New view</button>
+    </div>
+    <div id="interfaces" class="views" aria-label="Interfaces">
+      <button type="button" class="view-chip" data-interface="table" aria-pressed="true">Table</button>
+      <button type="button" class="view-chip" data-interface="board" aria-pressed="false">Board</button>
+      <button type="button" class="view-chip" data-interface="inbox" aria-pressed="false">Inbox</button>
+      <button type="button" class="view-chip" data-interface="graph" aria-pressed="false">Graph</button>
+      <button type="button" class="view-chip" data-interface="timeline" aria-pressed="false">Timeline</button>
+      <button type="button" class="view-chip" data-interface="messenger" aria-pressed="false">Messenger</button>
+      <button type="button" class="view-chip" data-interface="arena" aria-pressed="false">Arena</button>
+      <button type="button" class="view-chip" data-interface="mission" aria-pressed="false">Steward</button>
+      <button type="button" class="view-chip" data-interface="focus" aria-pressed="false">Focus</button>
+    </div>
+    <p class="meta">Same work, nine ways to see it. Keys: 1-9 switch interface, / focuses Ask, j/k move, Enter opens, Esc closes.</p>
+    <div id="views" class="views" aria-label="Saved and room views"></div>
+    <p class="meta">Ask understands activity:waiting, repo:AnF, room:ops, agent:codex, age:&gt;20m — and commands: summarise waiting, approve &lt;decision&gt;, assign &lt;task&gt; to &lt;partner&gt;, nudge &lt;partner&gt;, switch board, open &lt;text&gt;. New view saves the current Ask query in the room.</p>
+  </section>
+
+  <section id="signin" aria-labelledby="signin-h">
+    <h2 id="signin-h">Owner sign-in</h2>
+    <p>Your owner token stays on this device only. It is never cached by the offline shell or sent anywhere except this room server.</p>
+    <label for="token">Owner token</label>
+    <input id="token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <div class="row form-actions">
+      <button id="save" type="button" class="save-pinned">Save and load</button>
+      <button id="forget" type="button" class="secondary">Forget token</button>
+    </div>
+  </section>
+
+
+  <section id="account-sync" aria-labelledby="as-h">
+    <h2 id="as-h">Account sync</h2>
+    <div id="as-form"><button id="as-open" type="button" class="secondary">Open account sync</button></div>
+    <noscript><p>Account sync needs JavaScript (encryption happens on this device).</p></noscript>
+  </section>
+
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section aria-labelledby="workflow-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Workflow, not agent</p><h2 id="workflow-h">Start a job as connected files</h2></div>
+      <p id="workflow-meta" class="meta">Gap-check first: missing inputs block work before credits burn.</p>
+    </div>
+    <div id="workflow-app"></div>
+  </section>
+
+  <section aria-labelledby="intake-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Files in</p><h2 id="intake-h">Drop a book or document</h2></div>
+      <p class="meta">Books, documents, archives, audio, images — preview first, then attach.</p>
+    </div>
+    <div id="intake-app"></div>
+  </section>
+
+  <section aria-labelledby="portable-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Portable context</p><h2 id="portable-h">Carry your context anywhere</h2></div>
+      <p class="meta">Export/import with hash receipts. No silo, no re-teaching.</p>
+    </div>
+    <div id="portable-app"></div>
+  </section>
+
+  <section aria-labelledby="decisions-h" class="work-panel"><h2 id="decisions-h">Decision board</h2><div id="decisions-app"></div><div id="launchpad-app"></div></section>
+
+  <section aria-labelledby="work-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">One work state</p><h2 id="work-h">Conversations &amp; runs</h2></div>
+      <p id="work-meta" class="meta">Sign in to load conversations.</p>
+    </div>
+    <div id="work-view"></div>
+  </section>
+
+  <section aria-labelledby="routines-h">
+    <h2 id="routines-h">Routines</h2>
+    <p>Scheduled partner work. Ask-before-run routines create a decision, never work.
+    Routines can never approve, merge, release, or spend.</p>
+    <div id="routines"></div>
+    <h3>New routine</h3>
+    <label for="routine-name">Name</label><input id="routine-name" type="text" autocomplete="off">
+    <label for="routine-room">Room name</label><input id="routine-room" type="text" autocomplete="off">
+    <label for="routine-partner">Partner name</label><input id="routine-partner" type="text" autocomplete="off">
+    <label for="routine-title">Task title</label><input id="routine-title" type="text" autocomplete="off">
+    <label for="routine-interval">Every (minutes, 15-10080)</label>
+    <input id="routine-interval" type="number" min="15" max="10080" value="1440">
+    <label><input id="routine-ask" type="checkbox"> Ask me before each run</label>
+    <div class="row"><button id="routine-create" type="button">Create routine</button></div>
+  </section>
+
+
+  <section aria-labelledby="tw-h">
+    <h2 id="tw-h">Open twins</h2>
+    <p>Add contact/issue/note, clean pasted dictation (recognition not
+    claimed; paste elsewhere manual). Deals/ledger/flows: API-only.</p>
+    <p id="tw-counts" class="meta">—</p>
+    <label for="tw-contact">Contact</label><input id="tw-contact" type="text">
+    <button id="tw-contact-add" type="button">Add</button>
+    <label for="tw-issue">Issue</label><input id="tw-issue" type="text">
+    <button id="tw-issue-add" type="button">Add</button>
+    <label for="tw-note">Note block</label><input id="tw-note" type="text">
+    <button id="tw-note-add" type="button">Add</button>
+    <label for="tw-dict">Dictation</label><input id="tw-dict" type="text">
+    <button id="tw-dict-add" type="button">Clean</button>
+    <p id="tw-dict-out" class="meta"></p>
+  </section>
+
+  <section aria-labelledby="tip-h">
+    <h2 id="tip-h">Tip ledger — everything stays free</h2>
+    <p>Tips are voluntary and unlock nothing. Every feature below is
+    free for everyone, tip or no tip. The tip jar opens externally;
+    no payment happens in this app. Records here are owner
+    bookkeeping, not a payment receipt.</p>
+    <p><a href="https://ko-fi.com/alwaysnforever1" target="_blank"
+      rel="noopener noreferrer">Voluntary tip jar (external, unlocks
+      nothing)</a></p>
+    <p id="tip-counts" class="meta">—</p>
+    <p id="tip-features" class="meta"></p>
+    <p id="tip-thanks" class="meta"></p>
+    <label for="tip-supporter">Supporter (optional)</label>
+    <input id="tip-supporter" type="text" autocomplete="off">
+    <label for="tip-amount">Tip amount (USD)</label>
+    <input id="tip-amount" type="number" min="0.01" step="0.01">
+    <label><input id="tip-optin" type="checkbox"> Supporter opted in
+      to the thanks list</label>
+    <button id="tip-add" type="button">Record tip</button>
+    <label for="tip-csv">CSV import/export (occurred,amount_cents,…)</label>
+    <textarea id="tip-csv" rows="4"></textarea>
+    <button id="tip-import" type="button">Import CSV</button>
+    <button id="tip-export" type="button">Export CSV</button>
+  </section>
+
+  <section aria-labelledby="la-h">
+    <h2 id="la-h">Local analytics</h2>
+    <p>Consent-first and on this device only. OFF by default: nothing
+    is recorded before you opt in, revoking deletes your local rows,
+    and no third party is ever contacted. Screen/session recording
+    is NOT built, on purpose: a private room is not watched back.
+    Loading this panel records nothing.</p>
+    <p id="la-state" class="meta">Consent: unknown until sign-in (default OFF).</p>
+    <p id="la-counts" class="meta">—</p>
+    <div class="row">
+      <button id="la-opt-in" type="button">Opt in (local only)</button>
+      <button id="la-revoke" type="button">Revoke + delete my rows</button>
+    </div>
+    <label for="la-funnel-steps">Funnel steps (comma-separated event names)</label>
+    <input id="la-funnel-steps" type="text" autocomplete="off"
+      placeholder="opened_app, started_task, finished_task">
+    <button id="la-funnel-run" type="button">Run funnel</button>
+    <p id="la-funnel-out" class="meta"></p>
+    <label for="la-flag-key">Feature flag key (evaluated locally)</label>
+    <input id="la-flag-key" type="text" autocomplete="off">
+    <button id="la-flag-run" type="button">Evaluate flag</button>
+    <p id="la-flag-out" class="meta"></p>
+    <div class="row">
+      <button id="la-export" type="button">Export my rows</button>
+      <button id="la-delete" type="button">Delete my rows</button>
+    </div>
+    <p id="la-export-out" class="meta"></p>
+  </section>
+
+  <section aria-labelledby="ack-tracker-h">
+    <h2 id="ack-tracker-h">Brief ACKs &amp; routine proof</h2>
+    <p>Who acknowledged their role brief, and when each cron routine next
+    fires in its own time zone. Proof ledger only: nothing here sends or
+    runs work. Empty until you add rows or load the synthetic seed.</p>
+    <p id="ack-counts" class="meta">Sign in to load the tracker.</p>
+    <h3>Bot briefs</h3>
+    <div id="ack-briefs" class="ack-scroll"></div>
+    <h3>Routines (cron + zone &rarr; next run)</h3>
+    <div id="ack-routines" class="ack-scroll"></div>
+    <h3>Lesson-quality gate</h3>
+    <p>Verified only with RAE/Cervantes check + retrieval drill +
+    yesterday recall; else needs-source-verification, gaps named.</p>
+    <div id="ack-lessons" class="ack-scroll"></div>
+    <h3>Completion receipts (receipt or fail)</h3>
+    <p>Promise-only (&ldquo;I&rsquo;ll execute&rdquo;) = failed receipt.
+    Receipted only with evidence, unchecked named (or &ldquo;none&rdquo;),
+    tool calls in budget. Routine model must verify as auto:mausbot.</p>
+    <div id="ack-completions" class="ack-scroll"></div>
+    <h3>Scholar duty proof</h3>
+    <p>Greeting alone is not duty done. Requires daily lesson + trusted
+    source, what changed, tokens in budget, brief ACK.</p>
+    <div id="ack-scholar" class="ack-scroll"></div>
+    <h3>Intake health</h3>
+    <p>Auth-failure run, stale Grok path, or empty roundup = flagged.
+    Healthy requires Windows private log path, real sources named,
+    synthetic routed proof, auto:mausbot.</p>
+    <div id="ack-intake" class="ack-scroll"></div>
+    <h3>Builder health</h3>
+    <p>Stale brief, wandering, commands not executing, or empty MCP
+    filesystem = flagged. Healthy requires corrected brief in
+    soul/memory, worktrees verified, synthetic PR proof, command receipt.</p>
+    <div id="ack-builder" class="ack-scroll"></div>
+    <h3>HR health</h3>
+    <p>Unfinished auth, wandering, or no notes = flagged. Healthy requires
+    auto:mausbot, batched gh (max 4), notes receipt or nothing-merged.</p>
+    <div id="ack-hr" class="ack-scroll"></div>
+    <h3>Room service health</h3>
+    <p>Unfinished auth or no audit = flagged. Healthy requires
+    auto:mausbot, receipt evidence, read-only audit, nothing deleted.</p>
+    <div id="ack-room" class="ack-scroll"></div>
+    <h3>Team prefect roster proof</h3>
+    <p>Claiming to monitor without roster proof = flagged. Duty requires
+    13-bot roster complete (brief ACK + routine model), last receipt,
+    tokens in budget.</p>
+    <div id="ack-prefect" class="ack-scroll"></div>
+    <div class="row">
+      <button id="ack-seed" type="button" class="secondary">Load synthetic seed (13 bots)</button>
+      <button id="ack-clear-seed" type="button" class="secondary">Clear synthetic seed</button>
+      <button id="ack-receipt" type="button">Export proof receipt (JSON)</button>
+    </div>
+    <p id="ack-receipt-meta" class="meta"></p>
+    <div id="ack-forms"></div>
+  </section>
+
+  <section aria-labelledby="notifications-h">
+    <h2 id="notifications-h">Notifications</h2>
+    <div id="notifications"></div>
+    <div class="row"><button id="notifications-read" type="button" class="secondary">Mark all read</button></div>
+  </section>
+
+  <section aria-labelledby="retention-h">
+    <h2 id="retention-h">Retention preview — dry run only</h2>
+    <p>See what a cleanup policy <em>would</em> remove before anything
+    is deleted. This preview deletes nothing: active tasks and undecided
+    decisions are protected, and every row gets a notice window first.</p>
+    <label for="retention-days">Keep days</label>
+    <input id="retention-days" type="number" min="1" max="3650" value="90">
+    <div class="row"><button id="retention-run" type="button" class="secondary">Preview cleanup</button></div>
+    <div id="retention-out" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="activity-h" class="activity-panel">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">activity:waiting</p>
+        <h2 id="activity-h">Live agent activity</h2>
+      </div>
+      <p id="live-state" class="live-state" aria-live="polite">Live updates off until sign-in.</p>
+    </div>
+    <div id="activity" class="repo-lanes"></div>
+  </section>
+
+  <section aria-labelledby="replay-h" class="activity-panel">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">local-only recording &#183; shareable blueprint</p>
+        <h2 id="replay-h">Run replay</h2>
+      </div>
+      <p id="replay-meta" class="live-state" aria-live="polite">Sign in to replay a run.</p>
+    </div>
+    <p class="meta">Mission/session events record themselves;
+    capture is manual, other work is not auto-recorded yet.</p>
+    <label for="replay-picker">Recording</label>
+    <select id="replay-picker"></select>
+    <div class="row">
+      <button id="replay-capture" type="button" class="secondary">Capture snapshot</button>
+      <button id="replay-incident" type="button" class="secondary">Incident</button>
+      <label for="replay-timeline">Timeline</label>
+      <select id="replay-timeline">
+        <option value="seq">Event sequence</option>
+        <option value="wall">Wall clock</option>
+      </select>
+    </div>
+    <label for="replay-cursor">Replay cursor <span id="replay-cursor-label" class="meta"></span></label>
+    <input id="replay-cursor" type="range" min="0" max="0" value="0" step="1">
+    <div id="replay-lanes" class="repo-lanes"></div>
+    <div id="replay-latest"></div>
+    <div id="replay-notes"></div>
+    <div class="row">
+      <label for="replay-note-text">Reviewer note</label>
+      <input id="replay-note-text" type="text" autocomplete="off" placeholder="Note at cursor">
+      <label for="replay-note-verdict">Reviewer verdict</label>
+      <select id="replay-note-verdict">
+        <option value="note">note</option><option value="pass">pass</option><option value="flag">flag</option>
+      </select>
+      <button id="replay-note-add" type="button" class="secondary">Add</button>
+      <button id="replay-blueprint" type="button" class="secondary">Shareable blueprint</button>
+      <button id="replay-apply-blueprint" type="button" class="secondary">Apply blueprint</button>
+    </div>
+    <pre id="replay-blueprint-out" class="meta" hidden></pre>
+  </section>
+
+  <section aria-labelledby="control-room-h" class="work-panel">
+    <h2 id="control-room-h">Agent control room</h2>
+    <div id="control-room-app"></div>
+  </section>
+
+  <section aria-labelledby="partner-runs-h" class="work-panel pr-panel">
+    <h2 id="partner-runs-h">Partner runs</h2>
+    <div id="partner-runs-app"></div>
+  </section>
+
+  <div class="panel-grid">
+    <section aria-labelledby="needs-h"><h2 id="needs-h">Asks waiting on you</h2><div id="needs"></div></section>
+    <section aria-labelledby="flight-h"><h2 id="flight-h">In flight</h2><div id="flight"></div></section>
+    <section aria-labelledby="blocked-h"><h2 id="blocked-h">Blocked</h2><div id="blocked"></div></section>
+    <section aria-labelledby="done-h"><h2 id="done-h">Done today</h2><div id="done"></div></section>
+  </div>
+
+  <section aria-labelledby="lanes-h">
+    <h2 id="lanes-h">Lanes — git, read-only</h2>
+    <p>Visual commit graph, branch lanes, WIP, worktrees and stashes from
+    repos registered on this host. Read-only: nothing here writes a repo,
+    a branch, or GitHub. Main and never-merge branches are locked.</p>
+    <div id="git-repos" class="views"></div>
+    <div id="lanes"></div>
+    <div id="commit-detail"></div>
+    <h3>File story</h3>
+    <label for="file-path">Repo-relative file path</label>
+    <input id="file-path" type="text" autocomplete="off" placeholder="anfroom/core.py">
+    <div class="row">
+      <button id="file-history" type="button" class="secondary">History / timeline</button>
+      <button id="file-blame" type="button" class="secondary">Blame</button>
+    </div>
+    <div id="file-story"></div>
+    <h3>Register a repo on this host</h3>
+    <label for="repo-name">Name</label><input id="repo-name" type="text" autocomplete="off">
+    <label for="repo-path">Path on this host</label><input id="repo-path" type="text" autocomplete="off">
+    <label for="repo-github">GitHub owner/name (optional)</label>
+    <input id="repo-github" type="text" autocomplete="off">
+    <label for="repo-never">Never-merge branches (comma separated)</label>
+    <input id="repo-never" type="text" autocomplete="off">
+    <div class="row"><button id="repo-register" type="button">Register repo (read-only)</button></div>
+  </section>
+
+  <section aria-labelledby="board-h">
+    <h2 id="board-h">Board — what needs you</h2>
+    <p>Needs User / blocked / review / waiting / working / queued / stale,
+    across conversations, PRs and issues. Pin or snooze; snoozed items hide
+    until their time. PR check/review state is UNVERIFIED until Gate evidence.</p>
+    <div id="board"></div>
+  </section>
+
+  <section aria-labelledby="seats-h">
+    <h2 id="seats-h">Seats</h2>
+    <div id="seats"></div>
+  </section>
+
+  <section aria-labelledby="integrations-h">
+    <h2 id="integrations-h">Integrations</h2>
+    <div id="integrations"></div>
+  </section>
+
+  <section aria-labelledby="gate-h">
+    <h2 id="gate-h">The Gate — merge queue &amp; gated git actions</h2>
+    <p>Merge only with green checks + independent review + evidence, then
+    your approval, one merge at a time. Never force-push, never main
+    direct. Rebase/cherry-pick land on new branches. Partner assists are
+    proposals only — accepting never applies anything.</p>
+    <div id="gate"></div>
+    <h3>New Gate proposal</h3>
+    <label for="gate-kind">Kind</label>
+    <select id="gate-kind">
+      <option value="merge">Merge PR (Gate queue)</option>
+      <option value="rebase">Rebase onto target (new branch)</option>
+      <option value="cherry_pick">Cherry-pick (new branch)</option>
+      <option value="stash">Stash WIP</option>
+      <option value="partial_stash">Partial stash (files below)</option>
+      <option value="conflict_resolve">Conflict patch (uncommitted)</option>
+    </select>
+    <label for="gate-repo">Registered repo name</label>
+    <input id="gate-repo" type="text" autocomplete="off">
+    <label for="gate-branch">Branch</label>
+    <input id="gate-branch" type="text" autocomplete="off">
+    <label for="gate-target">Target branch</label>
+    <input id="gate-target" type="text" autocomplete="off" value="main">
+    <label for="gate-pr">PR ref (merge only, owner/repo#123)</label>
+    <input id="gate-pr" type="text" autocomplete="off">
+    <label for="gate-author">Author (for independent-review check)</label>
+    <input id="gate-author" type="text" autocomplete="off">
+    <label for="gate-payload">Payload (commits/files comma list, or conflict patch)</label>
+    <textarea id="gate-payload" rows="3"></textarea>
+    <div class="row"><button id="gate-create" type="button">Create proposal</button></div>
+    <h3>Partner assists</h3>
+    <div id="assists"></div>
+    <label for="assist-kind">Assist kind</label>
+    <select id="assist-kind">
+      <option value="commit_message">Commit message</option>
+      <option value="pr_text">PR title + description</option>
+      <option value="explain_diff">Explain diff</option>
+      <option value="review">Review findings</option>
+      <option value="conflict_proposal">Conflict proposal</option>
+      <option value="changelog">Changelog</option>
+    </select>
+    <label for="assist-context">Context (diff / notes)</label>
+    <textarea id="assist-context" rows="3"></textarea>
+    <div class="row"><button id="assist-create" type="button" class="secondary">Request assist</button></div>
+  </section>
+
+  <section aria-labelledby="digest-h"><h2 id="digest-h">Digest</h2><p id="digest">No digest loaded yet.</p></section>
+  <section aria-labelledby="presence-h"><h2 id="presence-h">Partners</h2><div id="presence" class="partner-grid"></div></section>
+
+  <section aria-labelledby="offline-h">
+    <h2 id="offline-h">Offline relay — store &amp; forward</h2>
+    <p>A message for an offline partner is held, not failed. Attempts
+    never claim delivery: only the partner collecting it marks it
+    delivered, and only their acknowledgement closes it. Presence is
+    last-heard, honestly — never "online" past the fresh window.</p>
+    <div id="offline-presence" class="row" aria-label="Last-heard presence"></div>
+    <div id="offline-queue"></div>
+    <h3>Queue a message</h3>
+    <label for="offline-recipient">Partner name</label>
+    <input id="offline-recipient" type="text" autocomplete="off">
+    <label for="offline-body">Message</label>
+    <textarea id="offline-body" rows="3"></textarea>
+    <label for="offline-priority">Priority</label>
+    <select id="offline-priority">
+      <option value="normal">Normal</option>
+      <option value="urgent">Urgent — goes first</option>
+    </select>
+    <div class="row">
+      <button id="offline-send" type="button">Queue message</button>
+      <button id="offline-flush" type="button" class="secondary">Collect mine &amp; retry waiting</button>
+    </div>
+    <h3>Key backup</h3>
+    <p>Write the fingerprint groups on paper, store the paper away from
+    this device, then prove it by reading the first and last groups
+    back. Only the public fingerprint and checklist live here — the
+    key itself is never stored.</p>
+    <div id="key-backup"></div>
+    <label for="backup-label">Card label</label>
+    <input id="backup-label" type="text" autocomplete="off">
+    <label for="backup-fingerprint">Public fingerprint</label>
+    <input id="backup-fingerprint" type="text" autocomplete="off" spellcheck="false">
+    <div class="row"><button id="backup-create" type="button" class="secondary">New backup card</button></div>
+  </section>
+
+  <section aria-labelledby="harness-h">
+    <h2 id="harness-h">Harness runs — same task, three tools</h2>
+    <p>The tool around the model decides what it reads first, whether it
+    asks, and whether it proves the work. Paste same-task runs as JSON
+    (same task_id, prompt_hash and start_commit, or the comparison is
+    refused) and pick what you need. Unverified runs cannot win.</p>
+    <label for="hr-need">I need a tool that</label>
+    <select id="hr-need">
+      <option value="ask-first">asks before it starts</option>
+      <option value="decide-and-prove" selected>decides and proves itself</option>
+      <option value="decide-and-learn">decides and learns</option>
+      <option value="fastest-verified">is fastest, verified</option>
+      <option value="cheapest-verified">is cheapest, verified</option>
+    </select>
+    <label for="hr-runs">Runs (JSON list)</label>
+    <textarea id="hr-runs" rows="7" spellcheck="false" placeholder='[{"tool":"Tool A","model":"m1","task_id":"page","prompt_hash":"p1","start_commit":"abc","asked_before_code":3,"minutes":4,"verified":{"tests_pass":3,"tests_total":3,"build":true,"typecheck":true}}]'></textarea>
+    <div class="row"><button id="hr-compare" type="button">Compare runs</button></div>
+    <div id="hr-result" aria-live="polite"></div>
+    <h3>Dispatch one task to all three harnesses</h3>
+    <p>Same task, same prompt, same start commit — each lane gets its
+    own branch, tool allowlist and token budget, and runs in parallel
+    waves. Ask-first asks before code; decide-and-prove extracts and
+    proves; decide-and-learn decides, notes, and leaves a skill.</p>
+    <label for="hw-task">Task</label>
+    <input id="hw-task" type="text" placeholder="Build the resources page">
+    <label for="hw-commit">Start commit (same for every lane)</label>
+    <input id="hw-commit" type="text" spellcheck="false" placeholder="abc123">
+    <label for="hw-budget">Total token budget</label>
+    <input id="hw-budget" type="number" min="1" value="300000">
+    <div class="row"><button id="hw-dispatch" type="button">Plan parallel dispatch</button></div>
+    <div id="hw-result" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="teachback-h">
+    <h2 id="teachback-h">Teach-back</h2>
+    <p>Recognition is not production. You teach, I am the student: paste
+    your notes or chapter, explain it in your own words, and I keep asking
+    about what is vague or missing. Gaps are listed honestly at the end.
+    Nothing leaves this device.</p>
+    <label for="tb-mode">Mode</label>
+    <select id="tb-mode">
+      <option value="anf">AnF study notes</option>
+      <option value="anfbooks">AnFBooks chapter</option>
+      <option value="anfspanish">AnFSpanish — Spanish material, explain in Spanish</option>
+    </select>
+    <label for="tb-source" id="tb-source-label">Your material (notes, slides, chapter)</label>
+    <textarea id="tb-source" rows="4"></textarea>
+    <div class="row"><button id="tb-start" type="button">Start teaching</button></div>
+    <p id="tb-prompt" aria-live="polite"></p>
+    <label for="tb-explain">Your explanation</label>
+    <textarea id="tb-explain" rows="4"></textarea>
+    <div class="row"><button id="tb-check" type="button" class="secondary">Check my teaching</button></div>
+    <div id="tb-result" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="automation-h">
+    <h2 id="automation-h">Automation builder</h2>
+    <p>Recipes can only queue a task, post a digest, or notify Needs User. They can never approve, merge, release, or spend.</p>
+    <div id="recipes"></div>
+    <h3>New recipe</h3>
+    <label for="recipe-name">Name</label>
+    <input id="recipe-name" type="text" autocomplete="off">
+    <label for="recipe-room">Room name</label>
+    <input id="recipe-room" type="text" autocomplete="off">
+    <label for="recipe-trigger">When</label>
+    <select id="recipe-trigger">
+      <option value="pr_merged">A PR is merged</option>
+      <option value="blocker_stale">A blocker goes stale</option>
+      <option value="decision_approved">A decision is approved</option>
+      <option value="schedule">On a schedule</option>
+    </select>
+    <label for="recipe-action">Then</label>
+    <select id="recipe-action">
+      <option value="queue_task">Queue a task</option>
+      <option value="post_digest">Post a digest</option>
+      <option value="notify_needs_user">Notify Needs User</option>
+    </select>
+    <label for="recipe-title">Task / message title</label>
+    <input id="recipe-title" type="text" autocomplete="off" placeholder="Follow up: {task}">
+    <div class="row">
+      <button id="recipe-create" type="button">Create recipe (disabled)</button>
+      <button id="automation-tick" type="button" class="secondary">Run enabled recipes now</button>
+    </div>
+  </section>
+
+
+  <section aria-labelledby="bots-h">
+    <h2 id="bots-h">Your bots</h2>
+    <p>Make a helper in plain words. Every bot starts off, is tested with
+    fake tools first, and only runs after you approve that exact version.
+    Anything that sends, posts, or queues waits for your yes each time.
+    No bot can merge, spend, deploy, approve itself, or make itself stronger.</p>
+    <p id="bots-kill-state" class="meta">Bot state unknown until loaded.</p>
+    <div id="bots"></div>
+    <h3>Make a bot</h3>
+    <label for="bot-template">Start from</label>
+    <select id="bot-template">
+      <option value="">A blank draft</option>
+      <option value="0">Signal brief</option>
+      <option value="1">Repo watcher</option>
+      <option value="2">Missed-call text-back</option>
+      <option value="3">Study miner</option>
+    </select>
+    <label for="bot-name">Name</label>
+    <input id="bot-name" type="text" autocomplete="off">
+    <label for="bot-outcome">Its job, finished</label>
+    <textarea id="bot-outcome" rows="3" placeholder="A short brief of what changed, with sources, drafted for me."></textarea>
+    <label for="bot-room">Room (required for room tools; the bot stays in it)</label>
+    <input id="bot-room" type="text" autocomplete="off">
+    <label for="bot-trigger">When it may run</label>
+    <select id="bot-trigger">
+      <option value="manual">Only when I ask</option>
+      <option value="schedule">On a schedule</option>
+      <option value="pr_merged">When a PR merges</option>
+      <option value="blocker_stale">When a blocker goes stale</option>
+      <option value="request_ready">When a request is ready</option>
+      <option value="missed_call">When I miss a call</option>
+    </select>
+    <label for="bot-interval">Schedule, minutes between runs</label>
+    <input id="bot-interval" type="number" min="15" max="10080" value="1440">
+    <fieldset><legend>What it may use</legend>
+      <label><input type="checkbox" class="bot-tool" value="room.read"> Read a room</label>
+      <label><input type="checkbox" class="bot-tool" value="repo.read"> Read repository state</label>
+      <label><input type="checkbox" class="bot-tool" value="public.read"> Read a public page</label>
+      <label><input type="checkbox" class="bot-tool" value="memory.propose"> Propose memory for me</label>
+      <label><input type="checkbox" class="bot-tool" value="digest.post"> Post a digest (asks me each time)</label>
+      <label><input type="checkbox" class="bot-tool" value="task.queue"> Queue a task (asks me each time)</label>
+      <label><input type="checkbox" class="bot-tool" value="decision.request"> Ask me a decision</label>
+      <label><input type="checkbox" class="bot-tool" value="message.send"> Missed-call text-back only (my exact words below)</label>
+    </fieldset>
+    <label for="bot-tier">Model</label>
+    <select id="bot-tier">
+      <option value="local">Local first, on this computer</option>
+      <option value="A">My private-ok cloud key</option>
+      <option value="B">Public-only cloud</option>
+    </select>
+    <label for="bot-textback">Missed-call only: your exact words</label>
+    <textarea id="bot-textback" rows="2" placeholder="Sorry I missed your call. I will get back to you when I can."></textarea>
+    <p class="meta">An acknowledgement in your words only — never a model-written
+    answer, promise, price, or time. No SMS provider is wired; each text waits
+    for your yes unless you pre-approve exact numbers. STOP is forever.</p>
+    <label for="bot-runs">Most runs a day</label>
+    <input id="bot-runs" type="number" min="1" max="48" value="6">
+    <label for="bot-calls">Most tool calls a run</label>
+    <input id="bot-calls" type="number" min="1" max="20" value="8">
+    <div class="row">
+      <button id="bot-create" type="button">Create draft (off)</button>
+      <button id="bots-kill" type="button" class="danger">Stop all bots</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="catalogue-h">
+    <h2 id="catalogue-h">Private catalogue</h2>
+    <p>Owner-only. Signed skills, bot roles, room templates, adapters and
+    automation recipes. Free and private &#8212; no paid listings, no public
+    marketplace. Installs show their sandbox scopes and need your approval.</p>
+    <label for="catalogue-query">Search catalogue</label>
+    <input id="catalogue-query" type="search" autocomplete="off">
+    <div class="row">
+      <button id="catalogue-search" type="button" class="secondary">Search</button>
+    </div>
+    <div id="catalogue"></div>
+  </section>
+
+
+<section aria-labelledby="listing-h">
+<h2 id="listing-h">Project pack — honest listing draft</h2>
+<div id="lp-form"></div>
+<noscript><p>Project pack needs JavaScript; nothing is posted or priced here.</p></noscript>
+</section>
+
+  <section aria-labelledby="folderlib-h"><h2 id="folderlib-h">Folder agents, tool allowlists &amp; prompt library</h2><div id="folderlib-form">Loading…</div></section>
+  <section aria-labelledby="moderation-h">
+    <h2 id="moderation-h">Public rooms &amp; moderation</h2>
+    <p>Public-read showcase and moderated public-join rooms. AI posts are
+    labelled. Public rooms never grant decision, merge, release, or
+    spending authority, and there is no public marketplace.</p>
+    <p id="public-pause-state">Public rooms state unknown until loaded.</p>
+    <div class="row">
+      <button id="public-stop" class="danger" type="button">Pause all public rooms</button>
+    </div>
+    <div id="moderation"></div>
+  </section>
+
+  <section aria-labelledby="optimizer-h">
+    <h2 id="optimizer-h">Optimizer — held proposals</h2>
+    <p>Overnight review of bot instructions. Proposals only: sources are
+    never edited here. Pricing, permissions, releases and spending are
+    held for your approval; approving returns the exact patch to apply
+    in the source repo.</p>
+    <div id="optimizer"></div>
+  </section>
+
+  <section aria-labelledby="doctor-h">
+    <h2 id="doctor-h">Room Doctor — agent setup health</h2>
+    <p>One read-only check: skills, unused tools eating context,
+    saved memories vs chats, your own export, and agent roles.
+    Unknown is reported unknown, never healthy. Nothing here
+    deletes, hides, or edits; every fix is reviewed and reversible.</p>
+    <div class="row"><button id="doctor-run" type="button">Run Room Doctor</button></div>
+    <div id="doctor"></div>
+    <h3>Local signal proof</h3>
+    <p class="meta">Owner only. Self-test: owner access and host database probe.
+      Live partners, soak, journeys and crashes stay UNVERIFIED. No room contents, names or logs.</p>
+    <div class="row form-actions">
+      <button id="signal-prepare" type="button">Prepare signal proof</button>
+      <button id="signal-save" type="button" class="secondary" disabled>Save proof (JSON)</button>
+    </div>
+    <p id="signal-status" role="status" aria-live="polite"></p>
+    <pre id="signal-preview" class="update-notes"></pre>
+  </section>
+
+  <section aria-labelledby="desk-h">
+    <h2 id="desk-h">Desk — what leaves this computer</h2>
+    <p>Local first, no account needed. Cloud is a per-task choice; the
+    table shows exactly what each route sends before you pick it.
+    Updates ask before downloading and again before restarting.
+    Esc stops; Esc again hides.</p>
+    <div id="desk-first-run" class="meta"></div>
+    <div id="desk-what-leaves"></div>
+  </section>
+
+  <section aria-labelledby="update-h"><h2 id="update-h">Update</h2>
+    <button id="update-check-now" type="button">Check for a newer release</button>
+    <p id="update-status" class="meta" role="status"></p></section>
+
+  <section><h2 id="bridge-h">Bridge</h2><div id="br-app"></div></section>
+
+  <section><h2 id="fleet-h">Fleet Board</h2><div id="fleet-app"></div></section>
+
+  <section aria-labelledby="stop-h">
+    <h2 id="stop-h">Emergency stop</h2>
+    <p id="pause-state">Pause state unknown until loaded.</p>
+    <button id="stop" class="danger" type="button">Pause all agents</button>
+  </section>
+  <section aria-labelledby="reel-h" class="reel-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Video pipeline</p><h2 id="reel-h">Reel Studio — render receipt</h2></div>
+    </div>
+    <p class="meta">Folder contract: <strong>raw/</strong> · <strong>style-reference/</strong> · <strong>export/</strong>.
+    An original <strong>style.md</strong> always-on rule (cuts · motion · sound) applies to every render; preview is approved before rendering.</p>
+    <ul class="meta">
+      <li>Long video first — Shorts are cut from the long, never standalone.</li>
+      <li>Sound always: dialogue scenes talk; other scenes ambient/foley, mouth closed, no invented narration. Silent = reject.</li>
+      <li>EN + ES tracks · neither the owner's face nor voice · nothing uploads without the owner's tap.</li>
+      <li>Local lane only: Piper voice, Whisper captions, FFmpeg cuts. Edge-TTS refused (cloud, rights unclear); HyperFrames only local with telemetry off.</li>
+    </ul>
+    <p class="meta">Receipt gate: <code>render_receipt()</code> in <code>anfroom/reel_studio.py</code> — plan only, nothing executes or uploads here. Device/render UNVERIFIED.</p>
+  </section>
+  <section aria-labelledby="toolbox-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Local-first toolbox</p><h2 id="toolbox-h">Toolbox — 92 tools, honestly labelled</h2></div>
+      <p class="meta">Functioning tools run here; manual = planner/reference only; not built = labelled, never a feature. Nothing leaves the room.</p>
+    </div>
+    <div id="toolbox-app"></div>
+  </section>
+  <section aria-labelledby="app-shelf-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Always&amp;Forever app shelf</p><h2 id="app-shelf-h">Our apps — one click, download starts here</h2></div>
+      <p class="meta">Free and ad-free, nothing locked. Downloads stream from this shelf; you are never rerouted to another site. iPhone free route (AltStore, 7-day refresh) stated honestly on each card.</p>
+    </div>
+    <div id="app-shelf-app"></div>
+  </section>
+  <section aria-labelledby="free-shelf-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Free Shelf</p><h2 id="free-shelf-h">Free resources — official sites, honest labels</h2></div>
+      <p class="meta">Dev, tools, privacy and learning. This shelf downloads nothing itself; each card opens the official site. Verify-on-site means licence and cost must be checked there.</p>
+    </div>
+    <div id="free-shelf-app"></div>
+  </section>
+  <section aria-labelledby="security-desk-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Static scan desk</p><h2 id="security-desk-h">Security scan — static only, not a pentest</h2></div>
+      <p class="meta">Owner only. Reads a local repo path: dependencies and lockfiles, redacted secret shapes, CSP in HTML, tracker hosts. Nothing executes, nothing leaves the room. A clean receipt is not proof of safety.</p>
+    </div>
+    <div id="security-desk-app"></div>
+  </section>
+  <section aria-labelledby="agent-guard-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Agent-threat guards</p><h2 id="agent-guard-h">Connected tools — least privilege, approvals, monitor</h2></div>
+      <p class="meta">Enforced in dispatch before any handler: per-agent tool+action scopes (default-deny), sensitive-data fence, approval for send/delete/publish/spend bound to the exact payload, lethal-trifecta check, and an append-only hash-chained monitor no agent can disable. With no executor wired for a tool, its calls park with a receipt — nothing leaves the room and nothing fakes success.</p>
+    </div>
+    <div id="agent-guard-app"></div>
+  </section>
+  <section aria-labelledby="key-shield-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Key Shield</p><h2 id="key-shield-h">Key Shield — agents hold placeholders, never keys</h2></div>
+      <p class="meta">Owner only. Memory-only on this machine, clears on restart, expires on TTL. Not a vault against local malware; OS keychain self-delete is the desktop side.</p>
+    </div>
+    <div id="key-shield-app"></div>
+  </section>
+  <section aria-labelledby="self-improve-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Granted in the buildup</p><h2 id="self-improve-h">Self-improvement — ON by default</h2></div>
+      <p class="meta">Observe local check failures → propose → fresh hostile review by a different reviewer → fix weakest → proof → apply with rollback snapshot. Hard fences in code: never spends, posts/sends externally, uses secrets, merges, releases or publishes. The loop cannot turn itself off — turning off needs your permission first (agent requests wait for you, never applied alone); off really stops forward steps. Danger-anticipated actions pause and ask you in plain words; safe improvements proceed freely. Honest scope: local targets only, no external AI called, nothing leaves the room.</p>
+    </div>
+    <div id="self-improve-app"></div>
+  </section>
+  <section aria-labelledby="drift-gates-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Slow down to go faster</p><h2 id="drift-gates-h">Drift gates — your opinion along the process</h2></div>
+      <p class="meta">Every factory stage (plan → build → review → fix → proof → land) is measured intended vs actual: drift score and band, early-correction vs restart cost estimate in the receipt. A gate that opens joins ONE numbered needs-you list; only that stage waits, safe parallel work continues. Presets: every stage / drift threshold / danger only / off — off needs your permission, an agent can only tighten gates, and danger still pauses. Drift measures declared intent vs actual; it does not inspect code or call external AI. Device UNVERIFIED.</p>
+    </div>
+    <div id="drift-gates-app"></div>
+  </section>
+  <section aria-labelledby="seven-layers-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Seven-Layers Desk</p><h2 id="seven-layers-h">Company AI in seven layers — plan, clean, guard</h2></div>
+      <p class="meta">Server/partner/factory side: residency, right-sized fine-tuned model, batching + KV cache, quantization, idle/serverless economics, local dataset cleaning, injection guard. Math, cleaning, dataset build and guard run here (owner-only for data); legal sign-off, GPU rental, training run and serving deployment are manual and labelled. Raw chats are never sent out to be cleaned.</p>
+    </div>
+    <div id="seven-layers-app"></div>
+  </section>
+  <section aria-labelledby="stack-desk-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Stack Desk</p><h2 id="stack-desk-h">Good / better / best stack — under house rules</h2></div>
+      <p class="meta">24 platform picks checked against official pricing Dec 28, 2026, filtered by no-spend, tracker-free, local-first, no-card, no-pause; egress/MAU/email/event/fee cost math; ours-map and Cloudflare consolidation plan. Signups, domains, payments and deploys are your taps — the desk creates no accounts.</p>
+    </div>
+    <div id="stack-desk-app"></div>
+  </section>
+  <section aria-labelledby="paved-paths-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Watch people, then pave</p><h2 id="paved-paths-h">Paved Paths — shortcuts learned from use</h2></div>
+      <p class="meta">On-device counts of named places you open only — no content, no network, no trackers. After 3 visits in 14 days a dirt path appears; pave it for a one-tap jump, or dismiss it until use doubles. Manual paths are labelled Manual. Destructive, sending and paying actions are never recorded or paved. Device UNVERIFIED.</p>
+    </div>
+    <div id="paved-paths-app"></div>
+  </section>
+  <section aria-labelledby="fresh-probe-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Fresh-Context Probe</p><h2 id="fresh-probe-h">Plain vs told-test vs persona — before you trust one reply</h2></div>
+      <p class="meta">Isolated one-question prompts, repeated fresh with no history; paste 1-7 answers back (Manual — no model is called), distribution, shift vs plain and effect size computed here. Persona answers are caricatures, not people. Tracker-free, on this device. Device UNVERIFIED.</p>
+    </div>
+    <div id="fresh-probe-app"></div>
+  </section>
+  <section aria-labelledby="factory-dispatch-h" class="work-panel">
+    <div class="section-head">
+      <div><p class="eyebrow">Factory Dispatch</p><h2 id="factory-dispatch-h">Skill plans + story Shorts — honestly</h2></div>
+      <p class="meta">30-day practice plan (no mastery/income guarantee) and a story-Shorts pack from your own or licensed footage only — unlicensed pulled footage refused, sound always, word-cued captions. Uploading is your manual tap. Device UNVERIFIED.</p>
+    </div>
+    <div id="factory-dispatch-app"></div>
+  </section>
+</main>
+<div id="pill" data-state="idle" role="region" aria-label="AnF listening pill">
+  <span id="pill-dot" aria-hidden="true"></span>
+  <div class="pill-main">
+    <p class="pill-line"><strong id="pill-label">Talk or type</strong>
+    <span id="pill-text" aria-live="polite">Talk or type</span></p>
+    <ul id="pill-lanes" aria-label="Parallel task lanes"></ul>
+    <div class="pill-row">
+      <button id="pill-talk" type="button" aria-pressed="false">Talk</button>
+      <label class="field-label-compact" for="pill-input">Type</label>
+      <input id="pill-input" type="text" autocomplete="off"
+             placeholder="Talk or type — try: build the app, then play music">
+      <button id="pill-go" type="button" class="secondary">Go</button>
+      <button id="pill-confirm" type="button" hidden>Confirm</button>
+      <button id="pill-reject" type="button" class="secondary" hidden>Reject</button>
+      <button id="pill-kill" type="button" class="pill-stop">Stop</button>
+    </div>
+    <p class="pill-note meta">Push-to-talk. Nothing recorded while idle.
+    Send/pay/delete/release/spend always wait for your confirm.</p>
+  </div>
+</div>
+<dialog id="drawer" aria-labelledby="drawer-title">
+  <div class="drawer-head">
+    <h2 id="drawer-title">Conversation</h2>
+    <button id="drawer-close" type="button" class="secondary">Close (Esc)</button>
+  </div>
+  <div id="drawer-body"></div>
+  <label for="drawer-input">Message</label>
+  <textarea id="drawer-input" rows="3"></textarea>
+  <div class="row"><button id="drawer-send" type="button">Send</button></div>
+</dialog>
+<script src="/motion.js" defer></script>
+<script src="/app.js" defer></script>
+<script src="/workflow-files.js" defer></script>
+<script src="/intake.js" defer></script>
+<script src="/portable.js" defer></script>
+<script src="/partner-runs.js" defer></script>
+<script src="/twins.js" defer></script>
+<footer class="meta">AnFRoom — AnF</footer>
+</body>
+</html>

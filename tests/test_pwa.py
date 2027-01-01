@@ -1,8 +1,8 @@
 import json, threading, unittest, urllib.request
 from http.server import ThreadingHTTPServer
-from kevoroom.core import Room
-from kevoroom.server import STATIC, dispatch, make_handler
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.core import Room
+from anfroom.server import STATIC, dispatch, make_handler
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 class PwaTest(unittest.TestCase):
     def setUp(self):
@@ -16,7 +16,7 @@ class PwaTest(unittest.TestCase):
 
     def test_dashboard_buckets_owner_only_and_while_paused(self):
         self.room.request_decision(self.codex, "ops", "Ship it?", "Yes")
-        t = self.room.create_task(self.codex, "ops", "Build PWA", "KevoRoom", gate=GATE)["task_id"]
+        t = self.room.create_task(self.codex, "ops", "Build PWA", "AnFRoom", gate=GATE)["task_id"]
         self.room.claim_task(self.codex, t)
         done = self.room.create_task(self.codex, "ops", "Old work", gate=GATE)["task_id"]
         self.room.claim_task(self.codex, done)
@@ -65,7 +65,7 @@ class PwaTest(unittest.TestCase):
         self.assertNotIn("localStorage", sw)
         app = (STATIC / "app.js").read_text(encoding="utf-8")
         self.assertNotIn("innerHTML", app)  # room text can never inject markup
-        self.assertIn("kevoroom-owner-token", app)
+        self.assertIn("anfroom-owner-token", app)
         self.assertIn("clearDashboard", app)  # forget/auth-fail clears screen
         self.assertIn("Showing ", app)  # truncation surfaced
         css = (STATIC / "styles.css").read_text(encoding="utf-8")
@@ -84,11 +84,11 @@ class PwaTest(unittest.TestCase):
         try:
             base = f"http://127.0.0.1:{srv.server_address[1]}"
             with urllib.request.urlopen(base + "/") as r:
-                self.assertIn(b"Kevo Room", r.read())
+                self.assertIn(b"AnFRoom", r.read())
                 self.assertIn("default-src 'self'", r.headers["Content-Security-Policy"])
                 self.assertEqual(r.headers["X-Content-Type-Options"], "nosniff")
             with urllib.request.urlopen(base + "/manifest.webmanifest") as r:
-                self.assertEqual(json.load(r)["short_name"], "Kevo Room")
+                self.assertEqual(json.load(r)["short_name"], "AnFRoom")
             with self.assertRaises(Exception):
                 urllib.request.urlopen(base + "/../core.py")
         finally:

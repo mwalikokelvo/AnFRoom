@@ -3,7 +3,7 @@
 Reusable prompts whose variable parts are swap-ins: `{{topic}}`
 required, `{{tone:plain}}` with a default. Owner creates/edits/deletes;
 any active member lists, reads, fills, exports. Code:
-`kevoroom/prompt_library.py`; UI highlights swap-ins with `<mark>` and
+`anfroom/prompt_library.py`; UI highlights swap-ins with `<mark>` and
 renders one input per swap-in.
 
 What actually works (tested): CRUD with slug/secret/malformed-swap-in

@@ -22,7 +22,7 @@ file-policy warn/redact/block, default-deny shared/server, loopback
 default. Skills agentskills.io, Hermes/OpenClaw 13.7k import = supply
 chain risk.
 
-Against AnF Kevo: 8.3 GB laptop, 4B pinned residency, instant 44/44,
+Against AnF: 8.3 GB laptop, 4B pinned residency, instant 44/44,
 deterministic wake, second-brain, pruning cache 99.5%, generation paging
 bottleneck. Python+Ollama+9b presets fit RAM no better; duplicates much.
 
@@ -31,7 +31,7 @@ bottleneck. Python+Ollama+9b presets fit RAM no better; duplicates much.
 1. Morning digest preset sections+spoken+cache/history+good-morning
    trigger, local TTS only (AnF).
 2. Cost/energy/latency per-call dashboard local-only, no leaderboard.
-3. Doctor/data-boundary scan UI (AnF+KevoRoom).
+3. Doctor/data-boundary scan UI (AnF+AnFRoom).
 4. Scheduler SQLite pause/resume/logs for monitors (shared).
 5. Hardware-tier init presets (AnF, extends first-run gate).
 6. Guardrails secret/PII scan pre/post (shared).

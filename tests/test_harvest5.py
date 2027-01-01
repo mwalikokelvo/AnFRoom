@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.harvest5 import (opml_export, parse_feed, study_request_mode,
+from anfroom.harvest5 import (opml_export, parse_feed, study_request_mode,
                                validate_claim, validate_lesson)
 
 ATOM = """<feed xmlns="http://www.w3.org/2005/Atom">

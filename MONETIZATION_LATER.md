@@ -4,7 +4,7 @@
 monetize and have a business plan and a business/platform of our own"
 (Dec 15). This study changes nothing: no SaaS, no signup, no spending,
 no payment integration, no upsell in the free apps. It leaves a gate
-(`kevoroom/monetization_gate.py`) so a future decision starts from
+(`anfroom/monetization_gate.py`) so a future decision starts from
 evidence, not a video.
 
 ## The video

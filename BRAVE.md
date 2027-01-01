@@ -81,7 +81,7 @@ paid VPN, copied filter-list scriptlets aimed at defeating a service's ads.
    per-source privacy panel in AnF (what was blocked, what storage, clear
    site data "Shred"); cookie-banner dismissal in own webviews; debounce/
    redirect tracking URLs to canonical; "copy clean link" (strip params);
-   vertical tabs/split view → KevoRoom board density, not now; Brave Search
+   vertical tabs/split view → AnFRoom board density, not now; Brave Search
    independent index → no, use existing search, no crawler.
 
 ## Allocation (smart, shared core once)
@@ -95,7 +95,7 @@ paid VPN, copied filter-list scriptlets aimed at defeating a service's ads.
   per-source clear data.
 - **AnFSpanish:** private practice session (no history), clean-link share,
   article extractor for licence-checked graded texts only.
-- **KevoRoom:** queue/registry only; per-partner data clear ("Shred" a
+- **AnFRoom:** queue/registry only; per-partner data clear ("Shred" a
   partner's stored data) as marketplace/public-rooms hygiene.
 
 ## Prompt Pyramid gates (queued slices)

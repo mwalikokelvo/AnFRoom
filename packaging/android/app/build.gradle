@@ -5,7 +5,7 @@ plugins {
 
 // The room package itself is copied in at build time from the repo
 // root (single source of truth, never a forked copy in git).
-def roomSrc = layout.projectDirectory.dir("../../../kevoroom")
+def roomSrc = layout.projectDirectory.dir("../../../anfroom")
 def roomGen = layout.buildDirectory.dir("generated/roompython")
 
 tasks.register("copyRoomPackage", Copy) {
@@ -13,7 +13,7 @@ tasks.register("copyRoomPackage", Copy) {
         include "**/*.py"
         include "static/**"
     }
-    into roomGen.map { it.dir("kevoroom") }
+    into roomGen.map { it.dir("anfroom") }
 }
 
 android {
@@ -24,8 +24,8 @@ android {
         applicationId "app.kevoroom"
         minSdk 24
         targetSdk 34
-        versionCode 201
-        versionName "0.2.1"
+        versionCode 202
+        versionName "0.2.2"
         ndk {
             abiFilters "arm64-v8a", "x86_64" // Chaquopy Python 3.12 has no armeabi-v7a build
         }
@@ -40,13 +40,13 @@ android {
     // signing. See packaging/README-PACKAGING.md.
     signingConfigs {
         release {
-            def ks = System.getenv("KEVOROOM_KEYSTORE_PATH")
+            def ks = System.getenv("ANFROOM_KEYSTORE_PATH") ?: System.getenv("KEVOROOM_KEYSTORE_PATH")
             if (ks) {
                 storeFile file(ks)
                 storeType "PKCS12"
-                storePassword System.getenv("KEVOROOM_KEYSTORE_PASS")
-                keyAlias System.getenv("KEVOROOM_KEY_ALIAS")
-                keyPassword System.getenv("KEVOROOM_KEY_PASS")
+                storePassword System.getenv("ANFROOM_KEYSTORE_PASS") ?: System.getenv("KEVOROOM_KEYSTORE_PASS")
+                keyAlias System.getenv("ANFROOM_KEY_ALIAS") ?: System.getenv("KEVOROOM_KEY_ALIAS")
+                keyPassword System.getenv("ANFROOM_KEY_PASS") ?: System.getenv("KEVOROOM_KEY_PASS")
             }
         }
     }
@@ -54,7 +54,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            if (System.getenv("KEVOROOM_KEYSTORE_PATH")) {
+            if (System.getenv("ANFROOM_KEYSTORE_PATH") || System.getenv("KEVOROOM_KEYSTORE_PATH")) {
                 signingConfig signingConfigs.release
             } else {
                 signingConfig signingConfigs.debug

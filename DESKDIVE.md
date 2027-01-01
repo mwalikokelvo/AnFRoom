@@ -120,7 +120,7 @@ were not followed.
 
 ## Built this slice
 
-kevoroom/controlplane.py + tests/test_controlplane.py (30 tests):
+anfroom/controlplane.py + tests/test_controlplane.py (30 tests):
 ControlSession states active/paused/reviewing/terminated with
 revision-fenced envelope actions, HUD-exclusion fail-closed
 observe, physical-takeover deadband pausing and releasing held
@@ -135,7 +135,7 @@ inconclusive, flicker-tolerant roi_diff, doctor_report fix lines
 with probe disclosure, bench_report percentiles with named scope,
 mcp_dispatch observe/act/annotate/status/resume/stop.
 
-Allocation: KevoRoom shared deterministic core; AnF device side
+Allocation: AnFRoom shared deterministic core; AnF device side
 (capture, input injection, overlay, ears) UNVERIFIED; AnFBooks
 and AnFSpanish no slice.
 

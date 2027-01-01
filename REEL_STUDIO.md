@@ -10,7 +10,7 @@ excluded: library licence is not Microsoft voice/service rights.
 Interview: user approved build Dec 15; original style only.
 Examples: style sheet, storyboard, SRT/VTT in tests.
 
-Allocation: KevoRoom catalogue/core now; AnF primary later
+Allocation: AnFRoom catalogue/core now; AnF primary later
 (preview UI); AnFBooks/AnFSpanish reject.
 No network, no cloning another creator's style or content.
 Device UNVERIFIED; render execution verified Dec 27 (below).
@@ -27,7 +27,7 @@ Piper/Whisper/FFmpeg; Edge-TTS refused (cloud, commercial rights not
 cleared); HyperFrames (Apache-2.0) only local with telemetry disabled.
 No agent-vendor dependence.
 
-Dec 27 render execution (`kevoroom/reel_render.py`): the gates above
+Dec 27 render execution (`anfroom/reel_render.py`): the gates above
 now execute. `render_project(project, output.mp4)` refuses unless
 `render_receipt` passes (long-first, sound-always, preview approved),
 then runs FFmpeg (argv list, no shell, local files only) over the

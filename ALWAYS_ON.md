@@ -46,7 +46,7 @@ deterministic checks, which is what was built.
 | Grounded numbers, turn checks, status honesty | nothing (job tiles have a skeleton *state*, not a claim checker) | Built |
 | Memory vetoes, retrieval gate, tools-off final answer | AnF's lane, not this repo | Queued for AnF, not duplicated here |
 
-## Built: `kevoroom/alwayson.py` (+ Room facade)
+## Built: `anfroom/alwayson.py` (+ Room facade)
 
 - **Event inbox.** One row = one event, unique per source + external
   id. A redelivery is a named no-op; a redelivery whose payload changed

@@ -5,7 +5,7 @@ no code copied): an assistant works better when it can see a system's
 outer shape in few tokens, unfold one group at a time, have bad wiring
 refused before anything runs, park human decisions instead of guessing,
 and rehearse a piece on made-up data. We do not need a new language for
-that — `kevoroom/foldmap.py` is the Ponytail version in stdlib Python.
+that — `anfroom/foldmap.py` is the Ponytail version in stdlib Python.
 
 Claims checked against primary sources: the public repo exists
 (WeaveMindAI/weft, Rust, active) and the language does fold node groups

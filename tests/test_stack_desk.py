@@ -1,7 +1,7 @@
 import unittest
-from kevoroom import stack_desk as sd
-from kevoroom import Room
-from kevoroom.server import dispatch
+from anfroom import stack_desk as sd
+from anfroom import Room
+from anfroom.server import dispatch
 
 class StackDeskTest(unittest.TestCase):
     def test_catalog_24_all_sourced(self):
