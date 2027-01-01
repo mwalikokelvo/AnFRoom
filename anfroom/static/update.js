@@ -61,13 +61,12 @@ function showUpdate(info) {
   const dlg = el("dialog", "", "update-dialog");
   dlg.id = "update-dialog";
   dlg.setAttribute("aria-labelledby", "update-title");
-  const title = el("h2", "Update available"); title.id = "update-title";
+  const title = el("h2", "AnFRoom " + info.latest); title.id = "update-title";
   const head = el("div", "", "update-head");
   head.append(el("span", "Update available", "update-badge"), title);
   dlg.append(head);
   const when = info.published_at ? " · " + info.published_at.slice(0, 10) : "";
-  dlg.append(el("p", "Version " + info.latest + when +
-    " (you have " + info.current + ")", "meta"));
+  dlg.append(el("p", "You have " + info.current + when, "meta"));
   const notes = Array.isArray(info.notes) ? info.notes.slice(0, 3) : [];
   if (notes.length) {
     const box = el("div", "", "update-whatsnew");
