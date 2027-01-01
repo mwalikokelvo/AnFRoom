@@ -6,21 +6,33 @@ install-over warning up front, and other-platform file buttons when
 no build matched this device.
 
 Fix: server brief_notes returns at most 3 brief plain What's-new
-bullets (markdown stripped; platform-named, download and checksum
-lines dropped — server does not know the client platform, so those
-lines are dropped rather than risk another platform's instructions).
-Popup: Update available badge + accent top bar (restrained, reduced
-motion honored), size + checked-before-install in one short line,
-install-over / do-not-uninstall warning up front, no licence/filename
-wall, no other-platform chooser — no build for this device is said
-plainly with Later/Skip. Download now stays one tap in-app with
-progress, pause/resume, cancel, retry and streaming SHA-256 (chunked
-read + hash in downloads.py — audited, unchanged); activating stays
-the labelled OS step. Once per version per session, manual check
-bypasses skip/snooze, Later snoozes 24h, Skip persists.
+bullets (markdown stripped; platform-named sections/lines and
+download/checksum walls dropped — server does not know the client
+platform, so those drop rather than show another platform's
+instructions; generic changes and mere mentions stay). Popup:
+Update available badge + accent top bar, size + checked-before-
+install in one short line, install-over / do-not-uninstall warning
+up front. Decluttered, not deleted: licence, release name, asset
+filename, checksum detail and the other-build chooser live folded
+in a collapsed "More detail", labelled secondary. No build for this
+device is said plainly, Download disabled and labelled so, with
+Later/Skip. Download now stays one tap in-app; its progress panel
+yields immediately with pause/resume/cancel/retry, streaming
+SHA-256 (chunked read + hash in downloads.py — audited, unchanged),
+and a labelled activate step; never a browser/site reroute. Once
+per version per session (start/close), Later snoozes 24h, Skip
+persists; manual check bypasses skip/snooze/shown-once and always
+answers honestly (up to date / available / no build for this
+device / rate-limited / could not check / signed out / dialog
+load failure).
 
-Proof: unit tests for brief_notes + payload shape in CI. Screenshots
-proof-pack/anfroom-update-popup-{desktop,mobile}.png are rendered
-replicas of the shipped popup text/layout, labelled in-image.
-Device/E2EE: UNVERIFIED.
+Budgets, measured: shell 201,871 raw / 54,982 gzipped (cap
+205,000/55,000, not raised); lazy update.js 13,684/4,368 (cap
+13,700/4,500, not raised).
+
+Proof: brief_notes hostile-case + payload + surface tests in CI.
+Screenshots proof-pack/anfroom-update-popup-{desktop,mobile}.png
+are rendered replicas of the primary popup, labelled in-image;
+the collapsed More detail sits below the size line and is not
+shown expanded. Device/E2EE: UNVERIFIED.
 — AnF

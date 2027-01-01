@@ -62,7 +62,8 @@ class ReleaseInfoTest(unittest.TestCase):
         self.assertEqual(info["current"], "0.1.0")
         self.assertIsInstance(info["notes"], list)
         self.assertLessEqual(len(info["notes"]), 3)
-        self.assertNotIn("licence", info)
+        # Licence restored folded in More detail, not deleted.
+        self.assertIn("licence", info)
         # Checksum asset skipped; the real asset is offered with size.
         self.assertEqual(info["asset"]["name"], "anfroom.zip")
         self.assertEqual(info["asset"]["size"], 123456)
@@ -78,6 +79,58 @@ class ReleaseInfoTest(unittest.TestCase):
                          ["Faster sync", "Clearer popup", "Fixed a crash"])
         self.assertEqual(brief_notes(None), [])
         self.assertLessEqual(len(brief_notes("x" * 900)[0]), 90)
+
+    def test_brief_notes_heading_state_and_walls(self):
+        # Setext/bold/quoted/no-space headings open a skipped
+        # section; subheadings of a skipped section stay skipped;
+        # a generic heading recovers.
+        for head in ("Download\n===", "**Download**", "> ## Download",
+                     "##Download", "## Download\n### Fixes"):
+            body = head + "\nRun the setup wizard\n" \
+                "## What changed\n- Faster sync\n"
+            self.assertEqual(brief_notes(body), ["Faster sync"], head)
+        nested = ("## Changes\n### Android\n#### Fixes\n"
+                  "- Secret thing\n### Details\n- Faster sync\n")
+        self.assertEqual(brief_notes(nested), ["Faster sync"])
+        # Walls: plural checksums, bare digest, reference links,
+        # tables, rules, fences, indented code, HTML comments,
+        # bare platform builds, www links, nested image-links.
+        walls = ("- SHA256SUMS\n- checksums: abc\n- " + "a" * 64 +
+                 "\n- [Release notes][1]\n[1]: https://e.com\n"
+                 "File | Size\n---|---\n---\n~~~\ncertutil x\n~~~\n"
+                 "    certutil x\n<!-- hidden\nsecret\n-->\n"
+                 "- APK build\n- iPhone build\n- Win64 build\n"
+                 "- See www.example.com\n"
+                 "- [![alt](x.png)](https://e.com)\n- Faster sync\n")
+        self.assertEqual(brief_notes(walls), ["Faster sync"])
+        details = ("<details><summary>Windows</summary>\n"
+                   "Run the setup wizard\n</details>\n- Faster sync\n")
+        self.assertEqual(brief_notes(details), ["Faster sync"])
+
+    def test_brief_notes_mentions_are_not_walls(self):
+        # Genuine changes merely naming a noise word stay; a
+        # heading naming one is not a download section either.
+        body = ("## Machine learning fixes\n- Install is faster\n"
+                "- Download resumes after pause\n"
+                "- Verify button is clearer\n")
+        self.assertEqual(brief_notes(body),
+                         ["Install is faster",
+                          "Download resumes after pause",
+                          "Verify button is clearer"])
+        self.assertEqual(brief_notes(
+            "## Installation improvements\n- Faster sync\n"),
+            ["Faster sync"])
+        # Deduped, checkbox marks stripped, cap lets a short
+        # later bullet fit instead of stopping at a long one.
+        self.assertEqual(brief_notes(
+            "- [ ] Faster sync\n- Faster sync\n- Clearer popup\n"),
+            ["Faster sync", "Clearer popup"])
+        long = "- " + "word " * 17 + "\n- " + "word " * 17 + \
+            "\n- " + "word " * 17 + "\n- Short fix\n"
+        notes = brief_notes(long)
+        self.assertLessEqual(len(notes), 3)
+        self.assertLessEqual(len(" ".join(notes)), 240)
+        self.assertIn("Short fix", notes)
 
     def test_equal_older_draft_and_malformed_are_silent(self):
         for bad in (payload("v0.1.0"), payload("v0.0.1"),
@@ -401,3 +454,23 @@ class HttpAndUiTest(unittest.TestCase):
         self.assertIn("pickUpdateAsset", update)
         self.assertIn('"cancel"', update)  # Esc snoozes like Remind me later
         self.assertNotIn("innerHTML", update)
+        # Declutter folds, never deletes: licence/file/checksum/
+        # other-build chooser live in collapsed More detail.
+        for text in ('el("details"', '"More detail"', "info.licence",
+                     "info.name", "Published:", "SHA-256 verified",
+                     "update-chooser", "No build for this device"):
+            self.assertIn(text, update)
+        # Manual check answers every outcome and bypasses
+        # skip/snooze/shown-once; load failure is said, not silent.
+        for text in ("manual: true", "signed_out", "load_failed",
+                     "rate-limited", "no build",
+                     "showUpdate(info, force)"):
+            self.assertIn(text, update + app)
+        self.assertIn("opts?.manual", app)
+        self.assertIn("s.onerror", app)
+        # Download yields its panel immediately, with every control.
+        for text in ("Starting download in app", '"Pause"', '"Resume"',
+                     "Cancel download", "Retry download",
+                     "Install update", "No download is running"):
+            self.assertIn(text, update)
+        self.assertNotIn("window.open", update)  # never rerouted
