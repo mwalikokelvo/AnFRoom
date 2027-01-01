@@ -32,7 +32,7 @@ function pickUpdateAsset(info) {
   return list.length === 1 && /-source\.zip$/i.test(list[0].name || "") ? list[0] : null;
 }
 function activateLabel(name) {
-  if (/\.apk$/i.test(name)) return "Android will ask you to confirm installing over the existing app.";
+  if (/\.apk$/i.test(name)) return "Android will ask to confirm installing over the existing app.";
   if (/\.exe$/i.test(name)) return "Run the installer; your room data is kept.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in.";
   if (/\.appimage$/i.test(name)) return "Make it executable and run it.";
@@ -99,10 +99,10 @@ function showUpdate(info, force) {
   let poll = null;
   function describe() {
     if (!pick) {
-      line.textContent = "No build for this device yet.";
+      line.textContent = "No build for this device.";
       fileP.textContent = list.length
         ? "Picking one downloads in-app."
-        : "No downloadable build was published.";
+        : "No downloadable build published.";
       now.disabled = true;
       now.textContent = "No build for this device";
       return;
@@ -133,8 +133,8 @@ function showUpdate(info, force) {
         note.textContent = fresh.available
           ? "Still rate-limited."
           : fresh.status === "up_to_date"
-          ? "Up to date (" + fresh.current + ") after all."
-          : "Could not check just now" + (fresh.reason === "rate_limited" ? ": rate-limited" : "") + "; nothing claimed.";
+          ? "Up to date (" + fresh.current + ")."
+          : "Could not check now" + (fresh.reason === "rate_limited" ? ": rate-limited" : "") + "; nothing claimed.";
       } catch (e) { note.textContent = "Failed."; }
       again.disabled = false;
     });
@@ -178,7 +178,7 @@ function showUpdate(info, force) {
     } else {
       bar.hidden = true;
       status.textContent = st.status === "cancelled"
-        ? "Done."
+        ? "Cancelled; partial removed."
         : "No download is running.";
       now.hidden = false; now.disabled = !pick;
       now.textContent = pick ? "Download now"
