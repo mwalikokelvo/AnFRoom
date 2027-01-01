@@ -81,6 +81,8 @@ function showUpdate(info, force) {
   if (info.licence) more.append(meta(info.licence));
   const fileP = meta("");
   const choices = el("div", "", "row update-chooser");
+  const chooserOff = (v) => choices.querySelectorAll("button")
+    .forEach(b => b.disabled = v);
   more.append(fileP, choices);
   const line = meta("");
   const bar = document.createElement("progress");
@@ -148,7 +150,7 @@ function showUpdate(info, force) {
     bar.value = pct;
     const got = size(st.downloaded || 0) + (st.size != null ? " of " + size(st.size) : "");
     const busy = (label) => { now.hidden = true;
-      choices.querySelectorAll("button").forEach(b => b.disabled = true);
+      chooserOff(true);
       pauseB.hidden = cancelB.hidden = false;
       pauseB.textContent = label; };
     if (st.status === "downloading") {
@@ -162,7 +164,7 @@ function showUpdate(info, force) {
         ? "SHA-256 mismatch. Cannot install."
         : "Failed: " + (st.error || "unknown") + ".";
       now.hidden = false; now.textContent = "Retry download";
-      choices.querySelectorAll("button").forEach(b => b.disabled = false);
+      chooserOff(false);
       now.disabled = false; pauseB.hidden = true;
       cancelB.hidden = false;
     } else if (st.status === "done") {
@@ -175,14 +177,14 @@ function showUpdate(info, force) {
       if (st.sha256) fileP.textContent = "File: " + st.name + ". SHA-256 " + st.sha256 + (st.verified ? " (verified)."
         : " (unverified).");
       now.hidden = pauseB.hidden = cancelB.hidden = true;
-      choices.querySelectorAll("button").forEach(b => b.disabled = true);
+      chooserOff(true);
       showActivate(st);
     } else {
       bar.hidden = true;
       status.textContent = st.status === "cancelled"
         ? "Cancelled; partial removed."
         : "No download is running.";
-      choices.querySelectorAll("button").forEach(b => b.disabled = false);
+      chooserOff(false);
       now.hidden = false; now.disabled = !pick;
       now.textContent = pick ? "Download now"
         : "No build for this device";
