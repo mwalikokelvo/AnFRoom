@@ -67,6 +67,11 @@ class ReleaseInfoTest(unittest.TestCase):
         from anfroom.server import STATIC_FILES
         self.assertEqual(STATIC_FILES["/update.css"],
                          ("update.css", "text/css; charset=utf-8"))
+        # Payload contract: server emits assets, client reads assets.
+        self.assertIn("assets", info)
+        client = (STATIC / "update.js").read_text(encoding="utf-8")
+        self.assertIn("info.assets", client)
+        self.assertNotIn("info.list", client)
         # Checksum asset skipped; the real asset is offered with size.
         self.assertEqual(info["asset"]["name"], "anfroom.zip")
         self.assertEqual(info["asset"]["size"], 123456)

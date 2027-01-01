@@ -11,7 +11,7 @@ function size(b) {
   return Math.round(b / (u === " KB" ? 102.4 : 104857.6)) / 10 + u;
 }
 function pickUpdateAsset(info) {
-  const list = Array.isArray(info.list) ? info.list
+  const list = Array.isArray(info.assets) ? info.assets
     : (info.asset ? [info.asset] : []);
   const ua = (navigator.userAgent || "").toLowerCase();
   const arch = /arm64|aarch64/.test(ua) ? /x86_64|amd64|x64/
@@ -33,8 +33,8 @@ function pickUpdateAsset(info) {
 }
 function activateLabel(name) {
   if (/\.apk$/i.test(name)) return "Android will ask you to confirm installing over the existing app.";
-  if (/\.exe$/i.test(name)) return "Run the installer; Windows may " + "ask for confirmation. Your room data is kept.";
-  if (/\.dmg$/i.test(name)) return "Open it and drag the app in; " + "macOS may warn it is unsigned.";
+  if (/\.exe$/i.test(name)) return "Run the installer; your room data is kept.";
+  if (/\.dmg$/i.test(name)) return "Open it and drag the app in.";
   if (/\.appimage$/i.test(name)) return "Make it executable and " + "run it; your room data is kept.";
   return "Unzip beside the old folder (keep database/environment), " + "stop the old server, run python -m anfroom there, reload. " + "Rollback is the old folder.";
 }
@@ -73,7 +73,7 @@ function showUpdate(info, force) {
   }
   dlg.append(el("p", "Installs over your current AnFRoom — do not uninstall first.", "update-installover"));
   let pick = pickUpdateAsset(info);
-  const list = Array.isArray(info.list) ? info.list : [];
+  const list = Array.isArray(info.assets) ? info.assets : [];
   const more = el("details", "", "update-more");
   more.append(el("summary", "More detail"));
   if (info.name) more.append(meta(info.name));
@@ -110,13 +110,15 @@ function showUpdate(info, force) {
     now.disabled = false;
     if (now.textContent.startsWith("No build"))
       now.textContent = "Download now";
-    const checked = pick.sha256 || info.checksums_url;
     fileP.textContent = "File: " + pick.name + (pick.size != null ? " · " + size(pick.size) : "") +
-      (checked ? ". SHA-256 checked before use when listed." + (pick.sha256 ? " Published: " + pick.sha256 : "")
-        : ". No published checksum; SHA-256 shown after " + "download, unverified.");
+      (pick.sha256 ? ". SHA-256 checked before use. Published: " + pick.sha256
+        : info.checksums_url ? ". Published sums are checked when they list this file."
+        : ". No published checksum; SHA-256 shown after download, unverified.");
     line.textContent = (pick.size != null
-      ? size(pick.size) + " · " : "") + "Downloads here in the app." + (pick.size >= 20971520 ? " Wi-Fi recommended." : "") + (checked ? " Checked before install."
-               : " No published check for this file.");
+      ? size(pick.size) + " · " : "") + "Downloads here in the app." + (pick.size >= 20971520 ? " Wi-Fi recommended." : "") +
+      (pick.sha256 ? " Checked before install."
+        : info.checksums_url ? " Published sums checked when listed."
+        : " No published check for this file.");
   }
   list.forEach((a) => choices.append(btn(a.name + (a.size != null ? " · " + size(a.size) : ""), "secondary", () => { pick = a; describe(); now.focus(); })));
   if (info.rate_limited) {
