@@ -20,29 +20,29 @@ function pickUpdateAsset(info) {
   const ua = (navigator.userAgent || "").toLowerCase();
   const find = (re) => assets.find((a) => re.test(a.name || "")) || null;
   if (/android/.test(ua)) return find(/\.apk$/i);
-  if (/iphone|ipad|ipod/.test(ua)) return null; // no iOS build; chooser labels it
+  if (/iphone|ipad|ipod/.test(ua)) return null; // no iOS build; dialog says so plainly
   if (/windows/.test(ua)) return find(/windows.*\.exe$/i) ||
     find(/windows.*\.zip$/i);
   if (/macintosh|mac os/.test(ua)) return find(/\.dmg$/i) ||
     find(/mac.*\.zip$/i);
   if (/linux|x11/.test(ua)) return find(/\.appimage$/i) ||
     find(/linux.*\.tar\.gz$/i);
-  return assets.length === 1 ? assets[0] : null; // in-app chooser below
+  return assets.length === 1 ? assets[0] : null; // never guess a platform
 }
 function updateActivateLabel(name) {
   // Honest OS step after the in-app download: no silent installs.
   const ua = (navigator.userAgent || "").toLowerCase();
-  if (/\.apk$/i.test(name)) return "Android will ask you to confirm " +
-    "the install over the existing app. Nothing installs silently.";
-  if (/\.exe$/i.test(name)) return "Run the downloaded installer; " +
-    "Windows may ask for confirmation. Your room data is kept.";
-  if (/\.dmg$/i.test(name)) return "Open the downloaded disk image " +
-    "and drag the app in; macOS may warn it is unsigned.";
-  if (/\.appimage$/i.test(name)) return "Make the downloaded " +
-    "AppImage executable and run it; your room data is kept.";
-  return "Unzip beside the old folder (keep your database and " +
-    "environment), stop the old server, run python -m anfroom " +
-    "from the new folder, then reload. Rollback is the old folder.";
+  if (/\.apk$/i.test(name)) return "Android will ask you to " +
+    "confirm installing over the existing app.";
+  if (/\.exe$/i.test(name)) return "Run the installer; your " +
+    "room data is kept.";
+  if (/\.dmg$/i.test(name)) return "Open it and drag the app " +
+    "in; macOS may warn it is unsigned.";
+  if (/\.appimage$/i.test(name)) return "Make it executable " +
+    "and run it; your room data is kept.";
+  return "Unzip beside the old folder, stop the old server, " +
+    "run python -m anfroom from the new folder, then reload. " +
+    "Rollback is the old folder.";
 }
 async function updateApi(path, args) {
   const token = localStorage.getItem(tokenKey);
@@ -62,14 +62,24 @@ function showUpdate(info) {
   dlg.id = "update-dialog";
   dlg.setAttribute("aria-labelledby", "update-title");
   const title = el("h2", "Update available"); title.id = "update-title";
-  dlg.append(el("p", "AnFRoom update", "eyebrow"), title);
+  const head = el("div", "", "update-head");
+  head.append(el("span", "Update available", "update-badge"), title);
+  dlg.append(head);
   const when = info.published_at ? " · " + info.published_at.slice(0, 10) : "";
   dlg.append(el("p", "Version " + info.latest + when +
     " (you have " + info.current + ")", "meta"));
-  if (info.name) dlg.append(el("p", info.name));
-  if (info.notes) dlg.append(el("p", info.notes, "update-notes"));
-  if (info.licence) dlg.append(el("p", info.licence, "meta"));
-  const assets = Array.isArray(info.assets) ? info.assets : [];
+  const notes = Array.isArray(info.notes) ? info.notes.slice(0, 3) : [];
+  if (notes.length) {
+    const box = el("div", "", "update-whatsnew");
+    box.append(el("strong", "What's new"));
+    const list = el("ul");
+    notes.forEach((note) => list.append(el("li", String(note))));
+    box.append(list);
+    dlg.append(box);
+  }
+  dlg.append(el("p", "Installs over your current AnFRoom — do not " +
+    "uninstall first, or your room data goes with it.",
+    "update-installover"));
   let chosen = pickUpdateAsset(info);
   const detail = el("p", "", "meta");
   const bar = document.createElement("progress");
@@ -91,34 +101,20 @@ function showUpdate(info) {
   let poll = null;
   function describe() {
     if (!chosen) {
-      detail.textContent = "No build matches this device. Pick a " +
-        "file below to download it in the app, or update the room " +
-        "host instead. You are never sent to a website to fetch it.";
+      detail.textContent = "No build for this device yet. Nothing " +
+        "was downloaded — check again later, or update the room " +
+        "host from its own device.";
       return;
     }
-    const size = chosen.size != null ? " · " + updateSize(chosen.size) : "";
-    const large = chosen.size >= 20971520
-      ? " Large download — Wi-Fi recommended." : "";
-    const sha = (chosen.sha256 || info.checksums_url)
-      ? " SHA-256 will be verified before it can be used."
-      : " No published checksum for this file; its SHA-256 will be " +
-        "shown after download, unverified.";
-    detail.textContent = chosen.name + size + "." + large + sha +
-      " One tap starts the download here in the app.";
+    const size = chosen.size != null ? updateSize(chosen.size) + " · " : "";
+    const large = chosen.size >= 20971520 ? " Wi-Fi recommended." : "";
+    const checked = (chosen.sha256 || info.checksums_url)
+      ? " Checked before install."
+      : " No published check for this file.";
+    detail.textContent = size + "Downloads here in the app." +
+      large + checked;
   }
-  if (!chosen && assets.length) {
-    const chooser = el("div", "", "row update-chooser");
-    assets.forEach((a) => {
-      const b = el("button", a.name +
-        (a.size != null ? " · " + updateSize(a.size) : ""), "secondary");
-      b.type = "button";
-      b.addEventListener("click", () => { chosen = a; describe();
-        now.disabled = false; now.focus(); });
-      chooser.append(b);
-    });
-    dlg.insertBefore(chooser, bar);
-    now.disabled = true;
-  }
+  if (!chosen) now.disabled = true;
   if (info.rate_limited) {
     const note = el("p", "GitHub is rate-limiting the app-build " +
       "list right now, so only the source update can download. " +
@@ -162,8 +158,8 @@ function showUpdate(info) {
       pauseBtn.textContent = "Resume"; cancelBtn.hidden = false;
     } else if (st.status === "failed") {
       statusLine.textContent = st.error === "checksum_mismatch"
-        ? "SHA-256 mismatch — this file was NOT verified and cannot " +
-          "be installed. Retry downloads it again from scratch."
+        ? "That download did not check out, so it cannot be " +
+          "installed. Retry downloads it again."
         : "Download failed: " + (st.error || "unknown error") +
           ". Retry resumes where it stopped.";
       now.hidden = false; now.textContent = "Retry download";
@@ -177,9 +173,8 @@ function showUpdate(info) {
     } else if (st.status === "done") {
       bar.value = 100;
       statusLine.textContent = (st.verified
-        ? "Downloaded and SHA-256 verified. "
-        : "Downloaded. No published checksum, so SHA-256 " +
-          (st.sha256 || "").slice(0, 16) + "… is unverified. ") +
+        ? "Downloaded and checked. "
+        : "Downloaded (no published check for this file). ") +
         updateActivateLabel(st.name || "");
       now.hidden = true; pauseBtn.hidden = true; cancelBtn.hidden = true;
       showActivate(st);

@@ -7,9 +7,9 @@ from anfroom.core import Room
 from anfroom.server import STATIC, make_handler
 from anfroom.update_check import (CACHE_SECONDS,
                                     FAILURE_CACHE_SECONDS,
-                                    UpdateChecker,
-                                   is_newer, parse_semver, release_info,
-                                   should_prompt)
+                                    UpdateChecker, brief_notes,
+                                    is_newer, parse_semver, release_info,
+                                    should_prompt)
 
 
 def payload(tag="v0.2.0", **over):
@@ -60,11 +60,24 @@ class ReleaseInfoTest(unittest.TestCase):
         self.assertTrue(info["available"])
         self.assertEqual(info["latest"], "0.2.0")
         self.assertEqual(info["current"], "0.1.0")
-        self.assertLessEqual(len(info["notes"]), 603)
-        self.assertTrue(info["notes"].endswith("..."))
+        self.assertIsInstance(info["notes"], list)
+        self.assertLessEqual(len(info["notes"]), 3)
+        self.assertNotIn("licence", info)
         # Checksum asset skipped; the real asset is offered with size.
         self.assertEqual(info["asset"]["name"], "anfroom.zip")
         self.assertEqual(info["asset"]["size"], 123456)
+
+    def test_brief_notes_max_three_plain_no_platform_wall(self):
+        body = ("## Download\n- Windows: run the .exe\n"
+                "- Android: install the APK\n## What changed\n"
+                "- **Faster** sync\n- [Clearer](https://example.com) popup\n"
+                "- Fixed a crash\n- A fourth change\n"
+                "SHA256SUMS below; verify the checksum.\n"
+                "## Linux\n- Linux-only fix\n")
+        self.assertEqual(brief_notes(body),
+                         ["Faster sync", "Clearer popup", "Fixed a crash"])
+        self.assertEqual(brief_notes(None), [])
+        self.assertLessEqual(len(brief_notes("x" * 900)[0]), 90)
 
     def test_equal_older_draft_and_malformed_are_silent(self):
         for bad in (payload("v0.1.0"), payload("v0.0.1"),

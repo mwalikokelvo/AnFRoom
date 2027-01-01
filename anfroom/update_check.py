@@ -43,7 +43,7 @@ _DOWNLOAD_PREFIXES = tuple(
     for slug in _REPO_SLUGS)
 CACHE_SECONDS = 6 * 60 * 60
 FAILURE_CACHE_SECONDS = 15 * 60
-NOTES_MAX = 600
+NOTES_MAX = 240  # What's new: at most 3 short bullets
 _SEMVER = re.compile(
     r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
 
@@ -87,6 +87,67 @@ def _clean_text(value, limit):
     text = "".join(c for c in value if c in "\n\t" or ord(c) >= 32)
     text = text.strip()
     return text[:limit] + ("..." if len(text) > limit else "")
+
+
+_PLATFORMS = ("android", "windows", "linux", "macos", "mac", "ios")
+_NOTE_NOISE = re.compile(
+    r"\b(download|install|uninstall|checksum|sha-?256|verify|signature|"
+    r"smartscreen|extract|tarball|full changelog|licen[cs]e|assets?)\b|"
+    r"\.(apk|exe|dmg|appimage|tar\.gz|zip|msi)\b", re.I)
+
+
+def brief_notes(value):
+    """What's new, brief and plain: at most 3 short bullets.
+
+    Release bodies are markdown walls with every platform's download
+    instructions; none of that reaches the popup. Headings, links,
+    code, tables, platform-named sections/lines and download/checksum
+    lines are dropped and markdown marks stripped. The server does not
+    know the client's platform, so platform-specific lines are dropped
+    rather than risk showing another platform's instructions.
+    """
+    if not isinstance(value, str):
+        return []
+    out, section, fenced = [], "", False
+    for raw in value.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = "".join(c for c in raw if c == "\t" or ord(c) >= 32).strip()
+        if line.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced or not line or line.startswith("|"):
+            continue
+        if re.match(r"#{1,6}\s", line):
+            head = line.lower()
+            section = "skip" if (
+                any(p in head for p in _PLATFORMS) or
+                re.search(r"download|install|checksum|sha|verify|assets",
+                          head)) else ""
+            continue
+        if section == "skip":
+            continue
+        clean = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", line)
+        clean = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", clean)
+        clean = re.sub(r"https?://\S+", "", clean)
+        clean = re.sub(r"<[^>]+>", "", clean)
+        clean = re.sub(r"^>\s?", "", clean)
+        clean = re.sub(r"^(?:[-*\u2022]|\d+[.)])\s+", "", clean)
+        clean = re.sub(r"(\*\*|__|~~|`)", "", clean)
+        clean = re.sub(r"(^|\s)[*_]([^*_]+)[*_](?=\s|$|[.,;:])",
+                       r"\1\2", clean)
+        clean = re.sub(r"\s+", " ", clean).strip()
+        if not clean or _NOTE_NOISE.search(clean):
+            continue
+        if any(re.search(r"\b" + p + r"\b", clean, re.I)
+               for p in _PLATFORMS):
+            continue
+        if len(clean) > 90:
+            clean = clean[:89].rstrip() + "\u2026"
+        if len(" ".join(out)) + len(clean) > NOTES_MAX:
+            break
+        out.append(clean)
+        if len(out) >= 3:
+            break
+    return out
 
 
 def _safe_url(value, prefixes=_DOWNLOAD_PREFIXES):
@@ -212,7 +273,7 @@ def release_info(payload, current=CURRENT_VERSION):
         "status": "update_available", "reason": None,
         "name": _clean_text(payload.get("name"), 120),
         "published_at": _clean_text(payload.get("published_at"), 40),
-        "notes": _clean_text(payload.get("body"), NOTES_MAX),
+        "notes": brief_notes(payload.get("body")),
         # No release-page URL is carried at all: there is no route
         # out of the app to fetch an update (Dec 28 rule).
         # asset only when unambiguous; assets lets the client choose
@@ -220,10 +281,6 @@ def release_info(payload, current=CURRENT_VERSION):
         "asset": _asset_or_source(payload, tag.strip(), latest),
         "assets": _assets_or_source(payload, tag.strip(), latest),
         "checksums_url": _checksums_url(payload.get("assets")),
-        # No licence file is published in the repo; say so plainly
-        # instead of inventing one. Free and ad-free, nothing locked.
-        "licence": "Free and ad-free; no licence file is published "
-                   "with this release yet.",
     }
 
 
