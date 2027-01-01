@@ -4,7 +4,7 @@
    Sections toggle; permanent desktop rails stay put. Group map
    mirrors uiShell in app.js (test_nav_varieties asserts parity). */
 (function () {
-  const groups={overview:["hero-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
+  const groups={overview:["hero-h","live-board-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
     work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
