@@ -256,6 +256,27 @@ class BootstrapHostileExtra(unittest.TestCase):
         self.assertTrue(body["bootstrap_required"])
         self.assertNotIn(code, json.dumps(body))
 
+    def test_minors_clear_and_visible_failure(self):
+        # Review minors: code must not linger in DOM after
+        # registration; lazy/health failure must explain itself
+        # visibly, never a silent empty catch; Android copy
+        # expires from the clipboard.
+        root = Path(server_mod.STATIC)
+        js = (root / "bootstrap.js").read_text(encoding="utf-8")
+        self.assertIn('code.value = ""', js)
+        self.assertIn("box.remove()", js)
+        app = (root / "app.js").read_text(encoding="utf-8")
+        self.assertIn("First-run form failed to load", app)
+        self.assertIn("Could not check whether first-run", app)
+        self.assertNotIn(".catch(() => {})", app)
+        java = (root.parent.parent / "packaging" / "android" /
+                "app" / "src" / "main" / "java" / "app" /
+                "kevoroom" / "MainActivity.java").read_text(
+                    encoding="utf-8")
+        self.assertIn("clearPrimaryClip", java)
+        self.assertIn("clears itself from the", java)
+        self.assertIn('view.setText("")', java)
+
     def test_current_code_accessor_defaults_none(self):
         # serve() sets it in-process for the Android host UI; HTTP never does.
         self.assertIsNone(current_bootstrap_code())
