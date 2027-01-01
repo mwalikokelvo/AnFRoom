@@ -3,7 +3,7 @@
 Dec 27, 2026 functioning-honesty round. Slices #118 (orchestration
 plan), #122 (approve-every-edit gate) and #123 (session tree receipt)
 landed as libraries with no caller — panel/planner show. This is the
-wiring that makes each do its stated work, in `kevoroom/partner_runs.py`
+wiring that makes each do its stated work, in `anfroom/partner_runs.py`
 plus the Partner runs UI panel, recording into run replay (#119).
 
 ## What actually functions

@@ -7,8 +7,8 @@ controller reads, board HTML escaped, guests refused, junk refused.
 """
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.server import TOOLS, dispatch
+from anfroom.core import Room
+from anfroom.server import TOOLS, dispatch
 
 FLEET = {
     "machines": [

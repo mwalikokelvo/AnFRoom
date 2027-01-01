@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.skill_architect import (
+from anfroom.skill_architect import (
     audit_skills, parse_frontmatter, prune_plan, scaffold, validate_skill)
 
 GOOD = {"SKILL.md": "---\nname: demo-skill\ndescription: Does a demo "

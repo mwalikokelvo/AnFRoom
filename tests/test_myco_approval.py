@@ -4,7 +4,7 @@ Synthetic adapter only; no channel is read or sent to."""
 import hashlib
 import unittest
 
-from kevoroom.myco_approval import (ApprovalError, ApprovalInbox,
+from anfroom.myco_approval import (ApprovalError, ApprovalInbox,
                                     SyntheticAdapter, parse_signal)
 
 NOW = 1_800_000_000

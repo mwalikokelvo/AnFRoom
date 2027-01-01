@@ -9,7 +9,7 @@ unaudited.
 
 No file upload anywhere: no multipart, filename, avatar/attachment
 endpoint, archive/zip/tar handling, or Content-Encoding decoding in
-`kevoroom/`. The server is GET (fixed static allowlist + /health),
+`anfroom/`. The server is GET (fixed static allowlist + /health),
 POST JSON (`/api/*`, `/mcp`, signed `/webhooks/github`), OPTIONS; other
 methods 405. The PWA renders stored text with `textContent` only (no
 innerHTML in the tree). `gitread` is owner-only argv-list git with
@@ -22,7 +22,7 @@ image re-encode/EXIF strip, size caps, optional AV hook last, no cloud.
 
 ## Fixed in this round
 
-- `kevoroom/imports.py` — one bounded JSON parser for outside bytes:
+- `anfroom/imports.py` — one bounded JSON parser for outside bytes:
   byte cap, strict UTF-8, depth ≤ 32 scanned *before* the recursive C
   parser, NaN/Infinity/1e999 refused, duplicate keys refused, ≤ 50,000
   nodes. Used by the API/MCP body, the signed webhook payload, the

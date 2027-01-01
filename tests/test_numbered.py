@@ -1,7 +1,7 @@
 import unittest
 
-from kevoroom.numbered import MAX_CONTROLS, NumberedControls, SafetySettings
-from kevoroom.pill import PillBoard
+from anfroom.numbered import MAX_CONTROLS, NumberedControls, SafetySettings
+from anfroom.pill import PillBoard
 
 
 class Clock:

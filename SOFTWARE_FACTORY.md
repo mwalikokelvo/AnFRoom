@@ -46,7 +46,7 @@ card, escalation surfaces, never merges), Prompt Pyramid gate, guard,
 always-on plumbing, chaos drills, request triage, bot trust check,
 capability registry + harvest, corrections miner, AnF eval gate.
 
-## Built here: the learning loop (`kevoroom/factory_brain.py`)
+## Built here: the learning loop (`anfroom/factory_brain.py`)
 
 - Every CHANGES finding, owner note, red-check refusal and reported
   failure leaves a lesson automatically, fingerprinted (repeats raise
@@ -82,7 +82,7 @@ capability registry + harvest, corrections miner, AnF eval gate.
 
 ## Allocation
 
-KevoRoom owns it (shared coordination core). AnF/AnFBooks/AnFSpanish
+AnFRoom owns it (shared coordination core). AnF/AnFBooks/AnFSpanish
 get the benefit through jobs run for their repos; no copy per app.
 Queued, not built: comprehension-debt audit, test-the-tests checks,
 autonomy tier per loop, UI surface for metrics (screenshot proof owed

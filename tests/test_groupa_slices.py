@@ -2,7 +2,7 @@
 
 import unittest
 
-from kevoroom.groupa_slices import (BrainStore, CallLog, MorningDigest,
+from anfroom.groupa_slices import (BrainStore, CallLog, MorningDigest,
                            is_good_morning, validate_remix)
 
 
@@ -51,7 +51,7 @@ class DigestTests(unittest.TestCase):
         self.assertNotIn("Blocked", out["text"])
         with self.assertRaises(ValueError):
             d.build("2026-12-28", {}, enabled=())
-        self.assertTrue(is_good_morning("Good morning, Kevo"))
+        self.assertTrue(is_good_morning("Good morning, AnF"))
         self.assertFalse(is_good_morning("goodnight"))
 
 

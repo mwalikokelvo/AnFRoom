@@ -1,6 +1,6 @@
 # Shorts desk
 
-Functioning slice (Dec 27, item 14 lane B): `kevoroom/shorts_desk.py`,
+Functioning slice (Dec 27, item 14 lane B): `anfroom/shorts_desk.py`,
 wired as room actions `shorts_check` and `shorts_verdict`.
 
 - `check_script(spec)` computes spoken duration (~150 wpm), hook

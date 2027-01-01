@@ -7,7 +7,7 @@ requirements-e2ee.txt); the rest is stdlib.
 """
 import base64, hashlib, json, os, secrets, unittest
 
-from kevoroom.account_sync import AccountSync, merge_records
+from anfroom.account_sync import AccountSync, merge_records
 
 try:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -345,7 +345,7 @@ def _cbor_map(pairs):
 
 class PasskeyTests(unittest.TestCase):
     def setUp(self):
-        from kevoroom.account_sync import _ec_mul, _G, _N
+        from anfroom.account_sync import _ec_mul, _G, _N
         self._ec_mul, self._N = _ec_mul, _N
         self.srv = AccountSync(rp_id="localhost")
         salt = secrets.token_bytes(16)
@@ -369,7 +369,7 @@ class PasskeyTests(unittest.TestCase):
         while True:
             k = secrets.randbelow(self._N - 1) + 1
             r = self._ec_mul(k, __import__(
-                "kevoroom.account_sync", fromlist=["_G"])._G)[0] % self._N
+                "anfroom.account_sync", fromlist=["_G"])._G)[0] % self._N
             if not r:
                 continue
             s = pow(k, -1, self._N) * (digest + r * self.priv) % self._N
@@ -907,8 +907,8 @@ class HttpRoutingTests(unittest.TestCase):
 
     def test_account_routes_over_http(self):
         import http.client, tempfile, threading
-        from kevoroom.core import Room
-        from kevoroom.server import BoundedThreadingHTTPServer, make_handler
+        from anfroom.core import Room
+        from anfroom.server import BoundedThreadingHTTPServer, make_handler
         with tempfile.TemporaryDirectory() as tmp:
             room = Room(os.path.join(tmp, "room.db"))
             accounts = AccountSync(os.path.join(tmp, "accounts.db"))

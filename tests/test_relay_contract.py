@@ -7,13 +7,13 @@ import threading
 import unittest
 from pathlib import Path
 
-from kevoroom.core import Room
-from kevoroom.message_contract import decode, encode, validate
-from kevoroom.relay_client import (RelayRoom, connect, generate_identity,
+from anfroom.core import Room
+from anfroom.message_contract import decode, encode, validate
+from anfroom.relay_client import (RelayRoom, connect, generate_identity,
                                    open_typed, seal_typed)
 
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-STATIC = Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = Path(__file__).resolve().parents[1] / "anfroom" / "static"
 
 
 class ContractTest(unittest.TestCase):
@@ -210,7 +210,7 @@ class RelayClientTest(unittest.TestCase):
 
     def test_recv_timeout_mid_frame_keeps_stream_in_sync(self):
         import socket as _socket
-        from kevoroom.relay_client import RelayConnection
+        from anfroom.relay_client import RelayConnection
         left, right = _socket.socketpair()
         conn = RelayConnection.__new__(RelayConnection)
         conn._sock, conn._buf = left, b""
@@ -226,13 +226,13 @@ class RelayClientTest(unittest.TestCase):
     def test_no_proxy_wildcard_bypasses_proxy(self):
         import os
         from unittest import mock
-        from kevoroom.relay_client import RelayConnection
+        from anfroom.relay_client import RelayConnection
         import urllib.parse
         url = urllib.parse.urlsplit("https://relay.example.test")
         with mock.patch.dict(os.environ,
                              {"https_proxy": "http://127.0.0.1:9",
                               "no_proxy": "*"}, clear=False), \
-                mock.patch("kevoroom.relay_client.socket."
+                mock.patch("anfroom.relay_client.socket."
                            "create_connection") as dial:
             RelayConnection._dial(url, 443, 5)
             dial.assert_called_once_with(("relay.example.test", 443),
@@ -288,16 +288,25 @@ class SealedTypedTest(unittest.TestCase):
 
     def test_fragment_flood_capped(self):
         import socket as _socket
-        from kevoroom.relay_client import RelayConnection
+        from anfroom.relay_client import RelayConnection
         left, right = _socket.socketpair()
         conn = RelayConnection.__new__(RelayConnection)
         conn._sock, conn._buf, conn._parts = left, b"", []
         try:
             payload = b"x" * 60000
             frame = b"\x01\xfe" + struct.pack("!H", len(payload)) + payload
-            right.sendall(frame + frame)  # two fragments, never FIN
+            # Send from a thread: 120k exceeds the macOS socketpair
+            # buffer, so a blocking sendall here deadlocks before
+            # recv_text ever reads (hung the macos CI job to timeout).
+            def _send():
+                try:
+                    right.sendall(frame + frame)
+                except OSError:
+                    pass  # receiver capped and closed; that is the point
+            sender = threading.Thread(target=_send, daemon=True)
+            sender.start()  # two fragments, never FIN
             with self.assertRaises(ConnectionError):
-                conn.recv_text(timeout=2)
+                conn.recv_text(timeout=5)
         finally:
             left.close(); right.close()
 

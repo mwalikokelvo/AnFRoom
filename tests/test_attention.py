@@ -1,10 +1,10 @@
 import time
 import unittest
 
-from kevoroom.attention import needs_you
-from kevoroom.core import Room
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import dispatch
+from anfroom.attention import needs_you
+from anfroom.core import Room
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import dispatch
 
 
 class NeedsYouTest(unittest.TestCase):

@@ -14,7 +14,7 @@ controller's data.
    (atomic write) and rejects duplicate ids, duplicate addresses and
    malformed state (a serialized `"false"` is never awake). Fresh heartbeats
    do not override an explicit sleeping state; invalid/future clocks are unknown.
-2. **Orchestration** — `kevoroom/fleet.py`: declare machines (role, real/
+2. **Orchestration** — `anfroom/fleet.py`: declare machines (role, real/
    virtual, OS/arch, always-on, awake, capabilities, load), declare jobs,
    get a placement with human reasons plus a rejection reason per machine
    that was passed over.

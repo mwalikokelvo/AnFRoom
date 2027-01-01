@@ -90,7 +90,7 @@ lesson, build the safe thin slice, queue the rest gated.
 
 ## Built this slice
 
-`kevoroom/numbered.py` (original code) + pill wiring:
+`anfroom/numbered.py` (original code) + pill wiring:
 up to 48 numbered controls for one window (name/role/centre),
 duplicate names and overlapping badges skipped with reasons,
 editable/password/disabled controls excluded, 20s expiry,
@@ -108,7 +108,7 @@ real device (AnF side), real-window behaviour.
 
 ## Allocation
 
-- KevoRoom: this selection/settings core + pill surface (shared).
+- AnFRoom: this selection/settings core + pill surface (shared).
 - AnF: accessibility lookup, badge overlay, voice/typed number
   intake, local workflow store, what-leaves UI; ships its slice.
 - AnFBooks/AnFSpanish: no slice; numbered choice could serve
@@ -127,7 +127,7 @@ Registry 128 -> 130.
 
 ## Remainder built (Dec 16-17, 2026)
 
-`kevoroom/desk.py` (original code) + core/server dispatch + Desk UI
+`anfroom/desk.py` (original code) + core/server dispatch + Desk UI
 section: workflow replay with act/wait/expect steps and
 `{{variables}}` (unknown or secret-like variables refused before any
 step), dry-run default that plans and never sleeps or acts, live
@@ -141,7 +141,7 @@ returned), first-run no-account Hello label test, exact local
 commands with zero model calls, Esc stop then Esc-again hide, and
 an update gate that asks before download, verifies the checksum,
 and asks again before restart. Numbered-control actions are now
-wired through core/server dispatch too. KevoRoom plans and checks;
+wired through core/server dispatch too. AnFRoom plans and checks;
 live acting, accessibility lookup, and badge overlay stay on the
 device side (AnF) and remain UNVERIFIED on a real device.
 

@@ -6,8 +6,8 @@ try:
 except ImportError:
     HAVE_CRYPTO = False
 
-from kevoroom import Room
-from kevoroom import e2ee
+from anfroom import Room
+from anfroom import e2ee
 
 
 @unittest.skipUnless(HAVE_CRYPTO, "cryptography not installed (requirements-e2ee.txt)")

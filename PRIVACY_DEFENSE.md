@@ -31,7 +31,7 @@ known device, dictionary targets, repeat observation, limited
 candidate sets. It does not follow that ordinary calls, masked
 fields or random long passwords are routinely recoverable.
 
-## Built (`kevoroom/privacy_defense.py`, design gate)
+## Built (`anfroom/privacy_defense.py`, design gate)
 
 1. **Boundary** — refused capabilities listed; defensive intent may
    proceed, build/use/test intent never; zero-width tricks stripped.
@@ -94,7 +94,7 @@ classification on procedure's. Full consolidation stays queued.
   secret screens only, never on reading.
 - AnFSpanish: private typing on account fields, share-check before
   posting practice recordings.
-- KevoRoom: visibilitychange/blur + idle re-lock in the PWA,
+- AnFRoom: visibilitychange/blur + idle re-lock in the PWA,
   checklist UI, design-gate privacy states in PR checks.
 - Existing entries claimed, not duplicated: capture banner, capture
   lifecycle, per-source privacy panel, masking verification procedure

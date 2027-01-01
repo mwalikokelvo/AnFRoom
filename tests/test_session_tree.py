@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from kevoroom.session_tree import (FauxProvider, InputQueue, SessionTree,
+from anfroom.session_tree import (FauxProvider, InputQueue, SessionTree,
                                    run_session)
 
 

@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from kevoroom.name_gate import (FREE_MOVES, MAX_AGE_DAYS, REQUIRED_CHECKS,
+from anfroom.name_gate import (FREE_MOVES, MAX_AGE_DAYS, REQUIRED_CHECKS,
                                 SEED_RECORDS, analyze_name, evaluate,
                                 evasion_check, request_decision,
                                 validate_record)
@@ -19,7 +19,7 @@ def clean_record(name="Zorvane", when=TODAY, status="none_found"):
 
 class SchemaTest(unittest.TestCase):
     def test_seed_six_names_valid_and_complete(self):
-        self.assertEqual(set(SEED), {"Kevo", "KevoRoom", "AnF", "AnFBooks",
+        self.assertEqual(set(SEED), {"AnF", "AnFRoom", "AnFBooks",
                                      "AnFSpanish", "Always&Forever"})
         for r in SEED_RECORDS:
             validate_record(r, today=TODAY)
@@ -70,24 +70,24 @@ class SchemaTest(unittest.TestCase):
 
 
 class ScopeTest(unittest.TestCase):
-    def test_private_is_record_and_caveats_even_for_kevo(self):
-        out = evaluate(SEED["Kevo"], today=TODAY)
+    def test_private_is_record_and_caveats_even_for_anf(self):
+        out = evaluate(SEED["AnF"], today=TODAY)
         self.assertTrue(out["allowed"])
         self.assertEqual(out["verdict"], "private_recorded")
         self.assertFalse(out["legal_advice"])
         text = " ".join(out["warnings"])
-        self.assertIn("4604831", text)
-        self.assertIn("not abandonment", text)
+        self.assertIn("Atlanta News First", text)
+        self.assertIn("UNVERIFIED", text)
         self.assertIn("BLOCKED", text)
 
     def test_public_branding_needs_explicit_acknowledgement(self):
-        out = evaluate(SEED["KevoRoom"], surface="public_repo", today=TODAY)
+        out = evaluate(SEED["AnFRoom"], surface="public_repo", today=TODAY)
         self.assertFalse(out["allowed"])
         # truthy strings are not the user's acknowledgement
-        out = evaluate(SEED["KevoRoom"], surface="donation_page",
+        out = evaluate(SEED["AnFRoom"], surface="donation_page",
                        today=TODAY, user_acknowledged_risk="yes")
         self.assertFalse(out["allowed"])
-        out = evaluate(SEED["KevoRoom"], surface="public_release",
+        out = evaluate(SEED["AnFRoom"], surface="public_release",
                        today=TODAY, user_acknowledged_risk=True)
         self.assertTrue(out["allowed"])
         self.assertEqual(out["verdict"], "public_branding_warning")
@@ -159,7 +159,7 @@ class ScopeTest(unittest.TestCase):
         self.assertTrue(out["allowed"] and out["stale"])
 
     def test_fresh_none_found_added_does_not_mask_exact(self):
-        r = copy.deepcopy(SEED["Kevo"])
+        r = copy.deepcopy(SEED["AnF"])
         r["checks"].append({"category": "app_stores",
                             "status": "none_found", "source": "one search",
                             "date": TODAY, "note": "did not see it"})
@@ -170,10 +170,10 @@ class ScopeTest(unittest.TestCase):
 
 class AnalysisTest(unittest.TestCase):
     def test_descriptive_tails_and_contained_marks(self):
-        self.assertTrue(any("contains KEVO whole" in w
-                            for w in analyze_name("KevoRoom")))
+        self.assertTrue(any("contains ANF whole" in w
+                            for w in analyze_name("AnFRoom")))
         self.assertTrue(any("descriptive tail" in w
-                            for w in analyze_name("KevoRoom")))
+                            for w in analyze_name("AnFRoom")))
         self.assertTrue(any("contains ANF whole" in w
                             for w in analyze_name("AnFSpanish")))
         self.assertTrue(any("descriptive tail" in w
@@ -184,8 +184,8 @@ class AnalysisTest(unittest.TestCase):
         self.assertTrue(any("&" in w for w in analyze_name("Always&Forever")))
 
     def test_evasion_misspellings_refused(self):
-        for bad in ("Keevo", "Kev0", "Kevoo", "Kevo", "ANF", "anf",
-                    "Kavo", "Kevo-", "KevoRoom2", "GetKevo", "AnFPro"):
+        for bad in ("AnFo", "AnF", "ANF", "anf",
+                    "Kavo", "AnF-", "AnFRoom2", "GetAnF", "AnFPro"):
             self.assertFalse(evasion_check(bad)["allowed"], bad)
         out = evasion_check("Zorvane")
         self.assertIsNone(out["allowed"])  # not clearance either
@@ -208,7 +208,7 @@ class EvidenceTest(unittest.TestCase):
         self.assertIn("ask the user", flag)
 
     def test_honest_bands_and_caveats(self):
-        self.assertIn("highest", SEED["Kevo"]["risk_public"])
+        self.assertIn("UNVERIFIED", SEED["AnFRoom"]["risk_public"])
         self.assertIn("cleanest", SEED["AnFSpanish"]["risk_public"])
         self.assertIn("weak to own", SEED["Always&Forever"]["risk_public"])
         for r in SEED_RECORDS:  # every name carries its unknowns

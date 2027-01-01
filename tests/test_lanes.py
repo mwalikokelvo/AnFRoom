@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.lanes import LaneBoard
+from anfroom.lanes import LaneBoard
 
 
 class ParallelLanes(unittest.TestCase):

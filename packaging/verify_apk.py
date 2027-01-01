@@ -2,7 +2,7 @@
 
 Chaquopy packs Python sources and data files into a nested archive
 (assets/chaquopy/app.imy, itself a zip; .py files become .pyc), so
-listing only the outer APK never sees roomhost or kevoroom/static.
+listing only the outer APK never sees roomhost or anfroom/static.
 Inspect both layers and require the real entry points, by exact path
 or .pyc twin. Exit 1 naming everything missing.
 """
@@ -12,10 +12,10 @@ import zipfile
 
 REQUIRED = (
     ("roomhost.py", "roomhost.pyc"),
-    ("kevoroom/server.py", "kevoroom/server.pyc"),
-    ("kevoroom/static/index.html",),
-    ("kevoroom/static/app.js",),
-    ("kevoroom/static/update.js",),
+    ("anfroom/server.py", "anfroom/server.pyc"),
+    ("anfroom/static/index.html",),
+    ("anfroom/static/app.js",),
+    ("anfroom/static/update.js",),
 )
 
 
@@ -48,7 +48,7 @@ def main(argv):
         print("APK contents missing: " + ", ".join(absent),
               file=sys.stderr)
         return 1
-    print("APK contents ok: roomhost + kevoroom server + static UI")
+    print("APK contents ok: roomhost + anfroom server + static UI")
     return 0
 
 

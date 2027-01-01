@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import unittest
 
-STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 
 
 class MobileNavTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class MobileNavTests(unittest.TestCase):
         self.assertIn('<script src="/mobile-nav.js" defer>', html)
         sw = (STATIC / "sw.js").read_text(encoding="utf-8")
         self.assertIn('"/mobile-nav.js"', sw)
-        self.assertIn("kevo-room-shell-v18", sw)
+        self.assertIn("anfroom-shell-v20", sw)
         server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
         self.assertIn('"/mobile-nav.js": ("mobile-nav.js"', server)
 

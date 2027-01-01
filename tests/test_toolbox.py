@@ -1,5 +1,5 @@
 import base64, io, pathlib, struct, unittest, wave
-from kevoroom.toolbox import catalog, run
+from anfroom.toolbox import catalog, run
 
 class ToolboxTest(unittest.TestCase):
     def test_census_92_honest_counts(self):
@@ -112,13 +112,13 @@ class ToolboxTest(unittest.TestCase):
         self.assertTrue(t.day == 1 or t.weekday() == 0, nxt)
 
     def test_ui_envelope_and_signin_wiring(self):
-        static = pathlib.Path(__file__).parent.parent / "kevoroom" / "static"
+        static = pathlib.Path(__file__).parent.parent / "anfroom" / "static"
         toolbox = (static / "toolbox.js").read_text()
         app = (static / "app.js").read_text()
         self.assertIn("JSON.stringify({args: args || {}})", toolbox)
-        self.assertIn('dispatchEvent(new Event("kevoroom-signed-in"))', app)
-        self.assertIn('dispatchEvent(new Event("kevoroom-signed-out"))', app)
-        self.assertIn('"kevoroom-signed-out"', toolbox)
+        self.assertIn('dispatchEvent(new Event("anfroom-signed-in"))', app)
+        self.assertIn('dispatchEvent(new Event("anfroom-signed-out"))', app)
+        self.assertIn('"anfroom-signed-out"', toolbox)
 
     def test_password_and_bounds(self):
         pw = run("password_generator", {"length": 24})["result"]

@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "KevoRoom"
+rootProject.name = "AnFRoom"
 include ":app"

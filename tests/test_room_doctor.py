@@ -1,6 +1,6 @@
 import unittest
 
-from kevoroom.room_doctor import doctor_report
+from anfroom.room_doctor import doctor_report
 
 GOOD = {"tidy-notes": {"SKILL.md": "---\nname: tidy-notes\n"
                         "description: Tidy the user notes into a clean list when asked to organise them.\n---\n## Outcome\nClean list.\n## Check\nCount matches.\n"}}

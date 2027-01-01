@@ -9,10 +9,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from kevoroom import backup_verify as bv
+from anfroom import backup_verify as bv
 
 try:
-    from kevoroom import encrypted_backup as eb
+    from anfroom import encrypted_backup as eb
 except ImportError:  # cryptography is installed by CI (requirements-e2ee.txt)
     eb = None
 

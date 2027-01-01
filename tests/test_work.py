@@ -1,11 +1,11 @@
 import time
 import unittest
 
-from kevoroom.activity import parse_ask
-from kevoroom.core import Room
-from kevoroom.server import dispatch
-from kevoroom.work import INTERFACES
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.activity import parse_ask
+from anfroom.core import Room
+from anfroom.server import dispatch
+from anfroom.work import INTERFACES
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 
 class WorkObjectsTest(unittest.TestCase):
@@ -21,7 +21,7 @@ class WorkObjectsTest(unittest.TestCase):
         self.room.create_room(self.owner, "ops")
         self.room.add_member(self.owner, "ops", self.bot["agent_id"])
         self.task = self.room.create_task(
-            self.codex, "ops", "Build the thing", "KevoRoom", gate=GATE)["task_id"]
+            self.codex, "ops", "Build the thing", "AnFRoom", gate=GATE)["task_id"]
         self.room.claim_task(self.codex, self.task)
         self.decision = self.room.request_decision(
             self.codex, "ops", "Ship the thing?", "Yes")["decision_id"]
@@ -29,9 +29,9 @@ class WorkObjectsTest(unittest.TestCase):
     def test_conversation_links_task_decision_pr_and_drawer(self):
         conv = dispatch(self.room, self.bot["token"], "create_conversation", {
             "room": "ops", "title": "Build thread", "task_id": self.task,
-            "decision_id": self.decision, "pr_ref": "mwalikokelvo/KevoRoom#13"})
+            "decision_id": self.decision, "pr_ref": "mwalikokelvo/AnFRoom#13"})
         self.assertEqual(conv["urgency_label"], "needs-user")
-        self.assertEqual(conv["pr_ref"], "mwalikokelvo/KevoRoom#13")
+        self.assertEqual(conv["pr_ref"], "mwalikokelvo/AnFRoom#13")
         self.room.post_conversation(self.codex, conv["id"], "Working on it.")
         run = self.room.start_run(self.codex, conv["id"], "writing tests")
         self.room.update_run(self.codex, run["run_id"], "working", "running CI")

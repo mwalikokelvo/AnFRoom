@@ -8,17 +8,17 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from kevoroom import Room
-from kevoroom.server import dispatch, make_handler
-from kevoroom.signal_export import receipt
-from kevoroom.hardening import WebPolicy
+from anfroom import Room
+from anfroom.server import dispatch, make_handler
+from anfroom.signal_export import receipt
+from anfroom.hardening import WebPolicy
 
 UNKNOWN = "UNVERIFIED"
 PENDING = ("uptime_seconds", "soak", "drops", "reconnects", "live_partner",
            "queue_round_trip", "core_journey", "crash", "log_tail")
 FIELDS = {"schema", "app", "version", "platform", "platform_scope",
           "self_test", "self_test_scope", *PENDING}
-STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 
 
 class SignalProofTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class SignalProofTests(unittest.TestCase):
             self.room.db.set_trace_callback(None)
         self.assertEqual(set(out), FIELDS)
         self.assertEqual((out["schema"], out["app"], out["self_test"]),
-                         (1, "kevoroom", "PASS"))
+                         (1, "anfroom", "PASS"))
         self.assertEqual(out["self_test_scope"], "owner_authenticated_database_probe")
         self.assertEqual(out["platform_scope"], "room_host")
         self.assertTrue(all(out[k] == UNKNOWN for k in PENDING))
@@ -51,7 +51,7 @@ class SignalProofTests(unittest.TestCase):
         self.assertNotIn("FIXTURE", json.dumps(out))
 
     def test_denied_and_malformed_requests_do_not_probe(self):
-        with patch("kevoroom.server.health", side_effect=AssertionError("probe")):
+        with patch("anfroom.server.health", side_effect=AssertionError("probe")):
             for token in (None, "synthetic-invalid", self.partner["token"]):
                 with self.assertRaises(PermissionError):
                     dispatch(self.room, token, "signal_receipt", {})
@@ -61,12 +61,12 @@ class SignalProofTests(unittest.TestCase):
                     dispatch(self.room, self.owner["token"], "signal_receipt", args)
 
     def test_probe_failure_and_invalid_metadata_never_expose_detail(self):
-        with patch("kevoroom.server.health", return_value=(503, {"error": "PRIVATE_FIXTURE_CONTENT"})):
+        with patch("anfroom.server.health", return_value=(503, {"error": "PRIVATE_FIXTURE_CONTENT"})):
             out = dispatch(self.room, self.owner["token"], "signal_receipt", {})
         self.assertEqual(out["self_test"], "FAIL")
         self.assertNotIn("PRIVATE_FIXTURE_CONTENT", json.dumps(out))
-        with patch("kevoroom.signal_export.__version__", "PRIVATE_FIXTURE_CONTENT"), \
-             patch("kevoroom.signal_export.sys.platform", "PRIVATE_FIXTURE_CONTENT"):
+        with patch("anfroom.signal_export.__version__", "PRIVATE_FIXTURE_CONTENT"), \
+             patch("anfroom.signal_export.sys.platform", "PRIVATE_FIXTURE_CONTENT"):
             out = receipt("true")
         self.assertEqual((out["version"], out["platform"], out["self_test"]), (UNKNOWN,) * 3)
 
@@ -104,7 +104,7 @@ class SignalProofTests(unittest.TestCase):
         self.assertIn(b"Cache-Control: no-store", head)
         self.assertNotIn(b"Content-Encoding:", head)
         self.assertEqual(set(out), FIELDS)
-        with patch("kevoroom.server.health", side_effect=AssertionError("probe")):
+        with patch("anfroom.server.health", side_effect=AssertionError("probe")):
             for token in (None, self.partner["token"]):
                 head, out = self._request(token)
                 self.assertIn(b" 403 ", head.split(b"\r\n")[0])
@@ -145,7 +145,7 @@ const setTimeout=f=>f(), renderViews=()=>{}, setStatus=()=>{}, load=async()=>{},
 const api=(method,args)=>new Promise((resolve,reject)=>pending.push({method,args,resolve,reject}));
 globalThis.clearSignalReceipt=eval("(function(){"+proof+";return clearSignalReceipt;})()");
 const functions=eval("(function(){"+proof+clear+signin+";return {runSignalReceipt,clearDashboard};})()");
-const valid={schema:1,app:"kevoroom",version:"0.2.0",platform:"linux",platform_scope:"room_host",
+const valid={schema:1,app:"anfroom",version:"0.2.0",platform:"linux",platform_scope:"room_host",
  self_test:"PASS",self_test_scope:"owner_authenticated_database_probe"};
 for(const k of ["uptime_seconds","soak","drops","reconnects","live_partner","queue_round_trip","core_journey","crash","log_tail"]) valid[k]="UNVERIFIED";
 const malicious={...valid, message:"PRIVATE_FIXTURE", token:"test-only-PRIVATE_FIXTURE", logs:"PRIVATE_FIXTURE"};
@@ -157,7 +157,7 @@ assert.ok($("signal-preview").textContent.includes('"self_test": "PASS"'));
 assert.ok(!$("signal-preview").textContent.includes("PRIVATE_FIXTURE"));
 assert.equal(blobs.length,0);
 p=save();resolve();await p;
-assert.deepEqual(clicks,["kevoroom-signal-proof.json"]);assert.equal(revoked.length,1);
+assert.deepEqual(clicks,["anfroom-signal-proof.json"]);assert.equal(revoked.length,1);
 assert.deepEqual(JSON.parse(await blobs[0].text()),valid);
 p=save();resolve({...valid,self_test:"FAIL"});await p; // changed result: review again
 assert.equal(clicks.length,1);

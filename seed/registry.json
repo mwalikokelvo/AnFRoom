@@ -2,61 +2,61 @@
  "capabilities": [
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Interface switcher over one live work state (Planets/Board/Inbox/Graph/Timeline/Messenger/Arena/Mission Control/Focus)",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #13 merged, CI green; real-device look UNVERIFIED",
+   "evidence": "AnFRoom PR #13 merged, CI green; real-device look UNVERIFIED",
    "gate": {
-    "check": "KevoRoom test suite green (PR #13) and User real-device look on laptop; device look still UNVERIFIED",
+    "check": "AnFRoom test suite green (PR #13) and User real-device look on laptop; device look still UNVERIFIED",
     "examples": [
      "Ryu interface-switcher idea, original implementation",
-     "KevoRoom cosmic front door screenshot proof in PR #13"
+     "AnFRoom cosmic front door screenshot proof in PR #13"
     ],
     "interview": {
-     "note": "Clear from record: User directed the Kevo Room v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed; his real-device judgement is the remaining verdict",
+     "note": "Clear from record: User directed the AnFRoom v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed; his real-device judgement is the remaining verdict",
      "status": "clear"
     },
     "outcome": "One live work state shown through Planets/Board/Inbox/Graph/Timeline/Messenger/Arena/Mission Control/Focus views, original code and art",
     "research": [
-     "Ryu study ~/workspace/kevo-room-research/real-app-study.md",
-     "kevoroom/work.py + static front door"
+     "Ryu study ~/workspace/anfroom-research/real-app-study.md",
+     "anfroom/work.py + static front door"
     ]
    },
    "next_action": "User real-device look on laptop",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF orbit home"
    ],
-   "source": "Ryu study ~/workspace/kevo-room-research/REAL-APP-STUDY.md",
+   "source": "Ryu study ~/workspace/anfroom-research/REAL-APP-STUDY.md",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Ask bar + saved views/filters (activity:waiting, repo:, agent:)",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #11/#12 merged, 169 tests; deployed laptop health OK",
+   "evidence": "AnFRoom PR #11/#12 merged, 169 tests; deployed laptop health OK",
    "gate": {
-    "check": "KevoRoom tests green (PR #11/#12, 169 tests) and laptop health ok; ungated queue/assign returns needs_gate and changes nothing",
+    "check": "AnFRoom tests green (PR #11/#12, 169 tests) and laptop health ok; ungated queue/assign returns needs_gate and changes nothing",
     "examples": [
      "activity:waiting saved view",
      "queue a task from Ask with a gate spec attached"
     ],
     "interview": {
-     "note": "Clear from record: User directed the Kevo Room v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed",
+     "note": "Clear from record: User directed the AnFRoom v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed",
      "status": "clear"
     },
     "outcome": "Ask bar queues/assigns/searches with saved views and filters (activity:waiting, repo:, agent:) over live room state",
     "research": [
      "Ryu study and User screenshot Dec 12",
-     "kevoroom/work.py ask_command"
+     "anfroom/work.py ask_command"
     ]
    },
    "next_action": "harvest verdict for AnF/AnFBooks reuse",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF instant-command filters",
     "AnFBooks library views"
@@ -66,88 +66,88 @@
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Urgency states + timers + current-step streaming",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #11/#13; live partner traffic UNVERIFIED",
+   "evidence": "AnFRoom PR #11/#13; live partner traffic UNVERIFIED",
    "gate": {
-    "check": "KevoRoom tests green (PR #11/#13); live partner traffic still UNVERIFIED until partners join",
+    "check": "AnFRoom tests green (PR #11/#13); live partner traffic still UNVERIFIED until partners join",
     "examples": [
      "waiting item with elapsed timer",
      "current-step line updating during a run"
     ],
     "interview": {
-     "note": "Clear from record: User directed the Kevo Room v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed",
+     "note": "Clear from record: User directed the AnFRoom v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed",
      "status": "clear"
     },
     "outcome": "Work items carry urgency states, timers and current-step streaming so waiting/blocked work is visible at a glance",
     "research": [
-     "Ryu study ~/workspace/kevo-room-research/real-app-study.md",
-     "kevoroom/activity.py"
+     "Ryu study ~/workspace/anfroom-research/real-app-study.md",
+     "anfroom/activity.py"
     ]
    },
    "next_action": "live partner joins",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Ryu study",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Visual commit graph / branch lanes / worktrees / diff-blame-history (Lanes)",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #14 merged, CI green; registering real repos UNVERIFIED",
+   "evidence": "AnFRoom PR #14 merged, CI green; registering real repos UNVERIFIED",
    "gate": {
-    "check": "KevoRoom tests green (PR #14); registering real repos on laptop still UNVERIFIED",
+    "check": "AnFRoom tests green (PR #14); registering real repos on laptop still UNVERIFIED",
     "examples": [
      "branch lanes with worktree markers",
      "diff view for one commit, read-only"
     ],
     "interview": {
-     "note": "Clear from record: User directed the Kevo Room v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed; registering real repos waits for the user on the laptop",
+     "note": "Clear from record: User directed the AnFRoom v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed; registering real repos waits for the user on the laptop",
      "status": "clear"
     },
     "outcome": "Lanes view: visual commit graph, branch lanes, worktrees, diff/blame/history read-only over registered repos",
     "research": [
-     "GitKraken study ~/workspace/kevo-room-research/gitkraken-study.md",
-     "kevoroom/gitread.py"
+     "GitKraken study ~/workspace/anfroom-research/gitkraken-study.md",
+     "anfroom/gitread.py"
     ]
    },
    "next_action": "register real repos with the user's token",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "GitKraken study ~/workspace/kevo-room-research/GITKRAKEN-STUDY.md",
+   "source": "GitKraken study ~/workspace/anfroom-research/GITKRAKEN-STUDY.md",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Gate merge queue (green checks + review + evidence + User approval, serialised)",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #15 merged; first real Gate merge UNVERIFIED; Phases A-C self-review caveat",
+   "evidence": "AnFRoom PR #15 merged; first real Gate merge UNVERIFIED; Phases A-C self-review caveat",
    "gate": {
-    "check": "KevoRoom tests green (PR #15); first real Gate merge on laptop runner still UNVERIFIED",
+    "check": "AnFRoom tests green (PR #15); first real Gate merge on laptop runner still UNVERIFIED",
     "examples": [
      "one merge at a time with review evidence attached",
      "red-check proposal refused by the queue"
     ],
     "interview": {
-     "note": "Clear from record: User directed the Kevo Room v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed; merges still need User approval per item",
+     "note": "Clear from record: User directed the AnFRoom v2 build Dec 12 2026 after the Ryu/GitKraken study; spec written Dec 13 from that record, no new interview claimed; merges still need User approval per item",
      "status": "clear"
     },
     "outcome": "Serialised Gate merge queue: green checks plus independent review plus evidence plus User approval before any merge",
     "research": [
      "GitKraken Launchpad lesson in gitkraken-study.md",
      "User merge rules in AGENTS.md",
-     "kevoroom/gate.py"
+     "anfroom/gate.py"
     ]
    },
    "next_action": "first real Gate merge on laptop runner",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "all repo merge flow"
    ],
@@ -157,18 +157,18 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFBooks",
     "AnFSpanish"
    ],
    "capability": "Local-first toolbox catalogue (92 tools) with smart allocation",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #18/#19 + AnFSpanish #53 merged queue; AnF #395 + AnFBooks #121 open CI pending at report time",
+   "evidence": "AnFRoom PR #18/#19 + AnFSpanish #53 merged queue; AnF #395 + AnFBooks #121 open CI pending at report time",
    "gate": {
     "check": "Per-app slice PRs green with screenshot proof; catalogue entry per tool with allocation verdict, none silently skipped",
     "examples": [
-     "contrast checker slice in KevoRoom",
+     "contrast checker slice in AnFRoom",
      "subtitle tools slice in AnFBooks only"
     ],
     "interview": {
@@ -177,16 +177,16 @@
     },
     "outcome": "Shared local-first toolbox core (colour/contrast/text/image/subtitle/pdf/QR) built once; each app ships only its slice, no app carries all 92 tools",
     "research": [
-     "delphitools study ~/workspace/kevo-room-research/delphitools-study.md",
+     "delphitools study ~/workspace/anfroom-research/delphitools-study.md",
      "toolbox-allocation.md allocation table"
     ]
    },
    "next_action": "build shared core slice per app, no app carries all 92",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "shared core: colour/contrast/text/image/subtitle/PDF/QR"
    ],
-   "source": "delphitools study ~/workspace/kevo-room-research/DELPHITOOLS-STUDY.md + TOOLBOX-ALLOCATION.md",
+   "source": "delphitools study ~/workspace/anfroom-research/DELPHITOOLS-STUDY.md + TOOLBOX-ALLOCATION.md",
    "status": "queued"
   },
   {
@@ -197,7 +197,7 @@
    "date": "2026-12-12",
    "evidence": "Needs NVIDIA dGPU >=8GB VRAM + 32GB RAM + ~46GB disk; User laptop 8.3GB RAM integrated; low-RAM mmap Linux-only",
    "next_action": "revisit only on bigger hardware",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "bigger-machine tier ideas: warm-expert profile, idle-sleep RAM release, NVMe prefix cache"
    ],
@@ -206,13 +206,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Folder-as-agent (plain files + AGENTS.md injection + navigation map)",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #17 + AnF PR #393 merged queue/alignment; exact spoken claims UNVERIFIED (no transcript)",
+   "evidence": "AnFRoom PR #17 + AnF PR #393 merged queue/alignment; exact spoken claims UNVERIFIED (no transcript)",
    "gate": {
     "check": "Template folder passes lint; a fresh agent answers where things live from the map alone; spoken video claims UNVERIFIED",
     "examples": [
@@ -226,11 +226,11 @@
     "outcome": "Folder-as-agent template plus lint: plain files, AGENTS.md injection, navigation map an agent can follow",
     "research": [
      "Video KLRIjQHptxo study Dec 12",
-     "KevoRoom PR #17 and AnF PR #393 queue records"
+     "AnFRoom PR #17 and AnF PR #393 queue records"
     ]
    },
    "next_action": "build template + lint; harvest verdict other apps",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks/AnFSpanish folder sync"
    ],
@@ -239,12 +239,12 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF"
    ],
    "capability": "Per-partner model/effort settings, main/utility split, cost meter",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #16 merged queue; spoken claims UNVERIFIED",
+   "evidence": "AnFRoom PR #16 merged queue; spoken claims UNVERIFIED",
    "gate": {
     "check": "Roster settings round-trip in tests; cost meter totals match recorded runs; spoken video claims UNVERIFIED",
     "examples": [
@@ -255,28 +255,28 @@
      "note": "Clear from record: User smarter-learning ask Dec 12 2026; no spending, meter reports only",
      "status": "clear"
     },
-    "outcome": "Kevo Room roster carries per-partner model/effort settings, main/utility split and a cost meter",
+    "outcome": "AnFRoom roster carries per-partner model/effort settings, main/utility split and a cost meter",
     "research": [
-     "Grok alternatives video study ~/workspace/kevo-room-research/video-study.md",
-     "kevoroom/adapters.py roster"
+     "Grok alternatives video study ~/workspace/anfroom-research/video-study.md",
+     "anfroom/adapters.py roster"
     ]
    },
-   "next_action": "build in Kevo Room roster",
-   "owner": "kevo",
+   "next_action": "build in AnFRoom roster",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF brain tier settings"
    ],
-   "source": "Grok alternatives video ~/workspace/kevo-room-research/VIDEO-Sh9VNH5FL78-STUDY.md",
+   "source": "Grok alternatives video ~/workspace/anfroom-research/VIDEO-Sh9VNH5FL78-STUDY.md",
    "status": "queued"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF"
    ],
    "capability": "Voice huddle in a room (separate voice provider)",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #16 queue; real-device voice UNVERIFIED",
+   "evidence": "AnFRoom PR #16 queue; real-device voice UNVERIFIED",
    "gate": {
     "check": "Provider comparison recorded with limits; real-device voice test passes before claiming it works, currently UNVERIFIED",
     "examples": [
@@ -290,11 +290,11 @@
     "outcome": "Voice huddle in a room via a separate voice provider, text model untouched; provider verdict with evidence before any build claim",
     "research": [
      "Grok alternatives video study Dec 12",
-     "KevoRoom PR #16 queue record"
+     "AnFRoom PR #16 queue record"
     ]
    },
    "next_action": "real-device gate before claiming works",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF voice provider separate from text model"
    ],
@@ -303,12 +303,12 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "QR phone pairing + push notification delivery test",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #16 queue; phone install/push UNVERIFIED",
+   "evidence": "AnFRoom PR #16 queue; phone install/push UNVERIFIED",
    "gate": {
     "check": "Real phone pairs by QR and receives a push; failure modes recorded; phone install/push currently UNVERIFIED",
     "examples": [
@@ -322,11 +322,11 @@
     "outcome": "QR phone pairing plus push notification delivery proven on a real phone, owner token never in cleartext",
     "research": [
      "Grok alternatives video study Dec 12",
-     "KevoRoom PWA manifest/offline shell in README.md"
+     "AnFRoom PWA manifest/offline shell in README.md"
     ]
    },
    "next_action": "real phone test",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF pairing",
     "toolbox QR shared core"
@@ -336,11 +336,11 @@
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "One-job trial harness comparing partners on evidence",
    "date": "2026-12-12",
-   "evidence": "KevoRoom PR #16 queue",
+   "evidence": "AnFRoom PR #16 queue",
    "gate": {
     "check": "Same job spec produces comparable evidence rows per partner; harness tests green",
     "examples": [
@@ -357,7 +357,7 @@
     ]
    },
    "next_action": "build harness",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "model/tool comparisons"
    ],
@@ -388,7 +388,7 @@
     ]
    },
    "next_action": "harvest follow-along into Spanish reading UI",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFSpanish story follow-along highlight",
     "AnF voice reading"
@@ -406,7 +406,7 @@
    "date": "2026-12-11",
    "evidence": "User: sounded a bit robotic; A/B voice variants still owed",
    "next_action": "A/B variants for the user's ears; ElevenLabs BYOK optional only",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "shared voice A/B harness"
    ],
@@ -436,7 +436,7 @@
    "date": "2026-12-11",
    "evidence": "78.6s hype montage not demo; memory idea noted, UNVERIFIED in our apps",
    "next_action": "fold into second-brain compile loop (parallel with 0.1.67 gate, Dec 13 unpause)",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "second-brain compile loop"
    ],
@@ -452,7 +452,7 @@
    "date": "2026-12-11",
    "evidence": "Report Dec 11; top-10 presentation still owed at last record",
    "next_action": "present top 10, queue chosen",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks vocabulary review"
    ],
@@ -483,9 +483,9 @@
     ]
    },
    "next_action": "residency retest under real load, then User release tap",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "Kevo Room partner model settings"
+    "AnFRoom partner model settings"
    ],
    "source": "Brain research ~/workspace/research_notes/ai-companion-brain-small-models-20261211-2050/report.md + brain-benchmark",
    "status": "built"
@@ -498,18 +498,18 @@
    "date": "2026-12-12",
    "evidence": "102 tools ~7780 tokens; cold call >15min, model paged out 0.05-0.6GB free RAM; pruning #389 merged, residency/instant fixes merged, retest pending",
    "next_action": "laptop retest under real load without closing User apps",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "tool-schema pruning pattern for Kevo Room Ask"
+    "tool-schema pruning pattern for AnFRoom Ask"
    ],
    "source": "AnF gate evidence Dec 12 2026",
    "status": "failed"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
-   "capability": "Kevo Room thin core (registry/tasks/decisions/inbox/audit/export/emergency stop)",
+   "capability": "AnFRoom thin core (registry/tasks/decisions/inbox/audit/export/emergency stop)",
    "date": "2026-12-12",
    "evidence": "PR #1 merged 10/10 tests; deployed laptop localhost:8765 health OK Dec 12",
    "gate": {
@@ -522,21 +522,21 @@
      "note": "Clear from record: User said go full in Dec 12, thin core first; spec written Dec 13 from that record",
      "status": "clear"
     },
-    "outcome": "Kevo Room thin core: registry, tasks, decisions, inbox, audit, export, emergency stop; every install starts empty",
+    "outcome": "AnFRoom thin core: registry, tasks, decisions, inbox, audit, export, emergency stop; every install starts empty",
     "research": [
-     "Kevo Room design ~/workspace/laptop-connection-research/kevo-room-design.md",
-     "kevoroom/core.py"
+     "AnFRoom design ~/workspace/laptop-connection-research/anfroom-design.md",
+     "anfroom/core.py"
     ]
    },
    "next_action": "seven-day soak + live partner joins",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "Kevo Room design ~/workspace/laptop-connection-research/KEVO-ROOM-DESIGN.md",
+   "source": "AnFRoom design ~/workspace/laptop-connection-research/ANF-ROOM-DESIGN.md",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "E2EE private rooms (X25519/HKDF/ChaCha20Poly1305, recovery key)",
    "date": "2026-12-12",
@@ -554,20 +554,20 @@
     "outcome": "Server-blind E2EE private rooms: device keys, wrapped room keys, recovery key, rotation on member change; limits documented honestly",
     "research": [
      "e2ee.md design and honest limits",
-     "kevoroom/e2ee.py client crypto"
+     "anfroom/e2ee.py client crypto"
     ]
    },
    "next_action": "real-device test",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF private sync"
    ],
-   "source": "Kevo Room PR #5",
+   "source": "AnFRoom PR #5",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Automation recipes + visual builder (allowlisted actions, dry-run)",
    "date": "2026-12-12",
@@ -585,20 +585,20 @@
     "outcome": "Owner-only automation recipes with visual builder, allowlisted actions and dry-run; automation can never approve, merge, release or spend",
     "research": [
      "automation.md",
-     "kevoroom/automation.py allowlist"
+     "anfroom/automation.py allowlist"
     ]
    },
    "next_action": "real-host scheduler run UNVERIFIED",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF routines"
    ],
-   "source": "Kevo Room PR #6",
+   "source": "AnFRoom PR #6",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Private signed marketplace catalogue",
    "date": "2026-12-12",
@@ -616,20 +616,20 @@
     "outcome": "Private signed marketplace catalogue: signed manifests, permissions diff before install, owner approval, rollback; no paid or public listings",
     "research": [
      "marketplace.md",
-     "kevoroom/marketplace.py"
+     "anfroom/marketplace.py"
     ]
    },
    "next_action": "real-device catalogue use",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "toolbox catalogue schema"
    ],
-   "source": "Kevo Room PR #7",
+   "source": "AnFRoom PR #7",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Public rooms with moderation (no authority granted)",
    "date": "2026-12-12",
@@ -647,22 +647,22 @@
     "outcome": "Public rooms with moderation that grant no decision, merge, release or spending authority; owner kill switch for all public rooms",
     "research": [
      "public_rooms.md",
-     "kevoroom/public_rooms.py"
+     "anfroom/public_rooms.py"
     ]
    },
    "next_action": "User decision before any exposure",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "Kevo Room PR #8",
+   "source": "AnFRoom PR #8",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Laptop runner foundation (allowlisted repos/commands, worktrees, locks)",
    "date": "2026-12-12",
-   "evidence": "155 tests CI Ubuntu+Windows; nothing installed on laptop beyond Kevo Room server",
+   "evidence": "155 tests CI Ubuntu+Windows; nothing installed on laptop beyond AnFRoom server",
    "gate": {
     "check": "Runner tests green on Ubuntu and Windows CI (PR #9, 155 tests); first real runner job UNVERIFIED",
     "examples": [
@@ -670,21 +670,21 @@
      "non-allowlisted command refused and audited"
     ],
     "interview": {
-     "note": "Clear from record: User directed laptop connection work Dec 11-12; nothing installs on his laptop beyond Kevo Room without his word",
+     "note": "Clear from record: User directed laptop connection work Dec 11-12; nothing installs on his laptop beyond AnFRoom without his word",
      "status": "clear"
     },
     "outcome": "Laptop runner foundation: allowlisted repos/commands, worktrees, file locks, pinned host fingerprint, pause/revoke",
     "research": [
      "laptop_runner.md",
-     "kevoroom/runner.py"
+     "anfroom/runner.py"
     ]
    },
    "next_action": "first real runner job",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "Kevo Agent relay"
+    "AnF Agent relay"
    ],
-   "source": "Kevo Room PR #9",
+   "source": "AnFRoom PR #9",
    "status": "built"
   },
   {
@@ -711,9 +711,9 @@
     ]
    },
    "next_action": "build in parallel with 0.1.67 gate; Prompt Pyramid gate on the PR; supersedes AnF draft #375",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "Kevo Room memory/context",
+    "AnFRoom memory/context",
     "folder-as-agent"
    ],
    "source": "User video Dec 11; AnF draft PR #375",
@@ -743,27 +743,27 @@
     ]
    },
    "next_action": "test a copy on Cloudflare Pages in parallel; do not disturb production, keep Vercel until proven",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "Kevo Room PWA hosting"
+    "AnFRoom PWA hosting"
    ],
    "source": "AnFSpanish PR #48 merged by User Dec 12",
    "status": "queued"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
-   "capability": "Kevo Agent stable relay (Windows service, device-key pairing)",
+   "capability": "AnF Agent stable relay (Windows service, device-key pairing)",
    "date": "2026-12-12",
    "evidence": "Design only Dec 12; Pinggy fallback proven, restart-before-login UNVERIFIED",
    "next_action": "User tap to prototype/install",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "laptop runner transport"
    ],
-   "source": "Design ~/workspace/laptop-connection-research/KEVO-AGENT-DESIGN.md",
+   "source": "Design ~/workspace/laptop-connection-research/ANF-AGENT-DESIGN.md",
    "status": "learned"
   },
   {
@@ -774,9 +774,9 @@
    "date": "2026-12-12",
    "evidence": "Verified repeatedly Dec 12: fingerprint matched, whoami alwaysnforever\\mwali; hourly egress approval gaps remain",
    "next_action": "Always-allow domain approval; restart test",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "Kevo Agent fallback"
+    "AnF Agent fallback"
    ],
    "source": "Laptop connection Dec 12 2026",
    "status": "proven"
@@ -805,7 +805,7 @@
     ]
    },
    "next_action": "build round, no release without User tap",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks reading typography"
    ],
@@ -835,7 +835,7 @@
    "date": "2026-12-10",
    "evidence": "Flag does not exist; credential argument is positional. Wrong command given to the user, service never installed",
    "next_action": "verify commands involving tokens before the user runs them",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Failure memory Dec 10 2026",
    "status": "failed"
@@ -846,21 +846,21 @@
    ],
    "capability": "Manual Pinggy with passphrase SSH key",
    "date": "2026-12-11",
-   "evidence": "id_ed25519 prompts passphrase, Pinggy falls back to password prompt that never works; separate kevo-pinggy key required",
-   "next_action": "use kevo-pinggy key in manual fallback",
-   "owner": "kevo",
+   "evidence": "id_ed25519 prompts passphrase, Pinggy falls back to password prompt that never works; separate anf-pinggy key required",
+   "next_action": "use anf-pinggy key in manual fallback",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Failure memory Dec 11 2026",
    "status": "failed"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Capability registry + harvest loop itself",
    "date": "2026-12-12",
-   "evidence": "This registry + KevoRoom registry module; weekly audit cadence UNVERIFIED until first audit runs",
+   "evidence": "This registry + AnFRoom registry module; weekly audit cadence UNVERIFIED until first audit runs",
    "gate": {
     "check": "Registry audit shows counts, duplicates, stranded and stale items; seed re-runs idempotently with no duplicates; weekly cadence UNVERIFIED until first audit",
     "examples": [
@@ -874,11 +874,11 @@
     "outcome": "Capability registry plus harvest loop itself: one index across all apps, per-app verdict per candidate, failures kept as failure memory",
     "research": [
      "User smart-allocation rule Dec 12 22:42 PST",
-     "registry.md and kevoroom/registry.py"
+     "registry.md and anfroom/registry.py"
     ]
    },
    "next_action": "weekly audit; harvest after every study/PR",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "all apps harvest verdicts"
    ],
@@ -893,7 +893,7 @@
    "date": "2026-12-12",
    "evidence": "Brand funnel for Subyz app (provider Igor Meleshko, App Store), 5,244 followers, synthetic voice, no teacher credentials/academy shown; sampled lessons generally correct Spain Spanish but marketing content, fails User credible-source rule (no random accounts). Format ideas only, never verbatim.",
    "next_action": "do not track; revisit only if credentials/native-teacher evidence appears",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "instagram.com/2minspanish study Dec 12 2026",
    "status": "rejected"
@@ -923,7 +923,7 @@
     ]
    },
    "next_action": "build original AnFSpanish micro-lesson formats with Mexico/Spain/Argentina tags, credible-source content",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks 2-min reading warm-up",
     "AnF instant-command micro-lessons"
@@ -933,7 +933,7 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Prompt/recipe library with highlighted swap-ins per study/video",
@@ -949,14 +949,14 @@
      "note": "Clear from record: harvest queued Dec 12; original prompts only, ideas from study",
      "status": "clear"
     },
-    "outcome": "Original prompt/recipe library in KevoRoom marketplace/recipes with highlighted swap-ins per study or video",
+    "outcome": "Original prompt/recipe library in AnFRoom marketplace/recipes with highlighted swap-ins per study or video",
     "research": [
      "@markadamsaz prompt pages studied 2026-12-12, site verified live, profile stats UNVERIFIED",
      "marketplace.md catalogue schema"
     ]
    },
-   "next_action": "build original prompt library in KevoRoom marketplace/recipes",
-   "owner": "kevo",
+   "next_action": "build original prompt library in AnFRoom marketplace/recipes",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF prompt shelf",
     "AnFSpanish micro-lesson prompts"
@@ -967,7 +967,7 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Free-stack catalogue: paid tool to free/local alternative, checked date + limits",
    "date": "2026-12-12",
@@ -985,11 +985,11 @@
     "outcome": "Free-stack catalogue: paid tool to free/local alternative with checked date and limits per entry, re-verified before adopting",
     "research": [
      "@markadamsaz Paid VS Free Tools page checked Dec 12, affiliate disclosure noted",
-     "KevoRoom registry as catalogue home"
+     "AnFRoom registry as catalogue home"
     ]
    },
    "next_action": "seed catalogue in registry, re-verify each pick before adopting",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks Kokoro voice test",
     "AnFSpanish Kokoro Spanish voice test",
@@ -1001,7 +1001,7 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFBooks",
     "AnFSpanish"
@@ -1023,16 +1023,16 @@
     "research": [
      "Prompt Pyramid video User Dec 12 2026, claims UNVERIFIED beyond frames",
      "Anthropic Claude Code best practices checked Dec 12",
-     "kevoroom/prompting.py"
+     "anfroom/prompting.py"
     ]
    },
-   "next_action": "apply in all partner briefs; audit AGENTS.md/CLAUDE.md length per repo; recipe library entry in KevoRoom PROMPTING.md",
-   "owner": "kevo",
+   "next_action": "apply in all partner briefs; audit AGENTS.md/CLAUDE.md length per repo; recipe library entry in AnFRoom PROMPTING.md",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF voice taste examples",
     "AnFBooks read-aloud User-ears check",
     "AnFSpanish dialect/level interview",
-    "KevoRoom Ask interview-to-build-plan"
+    "AnFRoom Ask interview-to-build-plan"
    ],
    "source": "Prompt Pyramid video (User, Dec 12 2026) + Anthropic Claude Code best practices",
    "status": "queued"
@@ -1063,12 +1063,12 @@
     ]
    },
    "next_action": "Design AnFBooks/AnF offline pack manifest: public-domain/CC sources only with provenance+licence+date, medical disclaimer + emergency-first card, core small pack first; no copied Pocket Vault content",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks offline packs shelf + provenance",
     "AnF emergency instant commands + first-30 checklist",
     "AnFSpanish emergency Spanish phrases pack",
-    "KevoRoom pack manifest/SHA catalogue"
+    "AnFRoom pack manifest/SHA catalogue"
    ],
    "source": "Pocket Vault video (User Dec 12 2026) + pocketvaultoffline.com checked Dec 12",
    "status": "queued"
@@ -1076,7 +1076,7 @@
   {
    "allocation": [
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Magnitude tiered MoE inference (GPU/RAM/SSD expert streaming, machine profiling, harness connect)",
    "date": "2026-12-12",
@@ -1098,17 +1098,17 @@
     ]
    },
    "next_action": "Parallel with 0.1.67 gate (Dec 13 unpause): profile User laptop fit honestly vs 4B+9B tier; no install/claim without laptop proof and User tap",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF bigger-machine brain tier experiment parallel with 0.1.67 gate",
-    "KevoRoom partner model catalogue with machine-fit honesty"
+    "AnFRoom partner model catalogue with machine-fit honesty"
    ],
    "source": "Magnitude video (User Dec 12 2026) + github.com/magnitudedev/magnitude checked Dec 12",
    "status": "queued"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFBooks",
     "shared"
@@ -1133,11 +1133,11 @@
     ]
    },
    "next_action": "Queue only legitimate slices; reject paywall/ad bypass patching and copyrighted downloading; Win11Debloat never run on User laptop without explicit approval + restore point",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks PDF handout tools slice",
     "AnF photo library local-first ideas",
-    "KevoRoom free-stack catalogue entries with boundary labels"
+    "AnFRoom free-stack catalogue entries with boundary labels"
    ],
    "source": "sansser video (User Dec 12 2026) + GitHub API checks Dec 12",
    "status": "queued"
@@ -1150,7 +1150,7 @@
    "date": "2026-12-12",
    "evidence": "SpotX patches Spotify desktop, SmartTube ad-free YouTube client per video/GitHub descriptions; User boundaries: no paywall bypasses/spoofing, ad-free own apps only",
    "next_action": "none - do not build or recommend install",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "sansser video Dec 12 2026",
    "status": "rejected"
@@ -1164,19 +1164,19 @@
    "date": "2026-12-12",
    "evidence": "Video frames show yt-dlp <any video> 1733 sites + RIAA DMCA history; User boundary no piracy automation/auto-downloading copyrighted media; owned/licensed media catalogue only",
    "next_action": "none - owned/licensed import only if the user supplies files",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "sansser video Dec 12 2026",
    "status": "rejected"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Email normalization + alias duplicate detection on registration",
    "date": "2026-12-13",
-   "evidence": "KevoRoom branch kevo/email-alias-guard tests pass; audit: no email signup in AnF/AnFBooks/AnFSpanish/KevoRoom today",
+   "evidence": "AnFRoom branch anf/email-alias-guard tests pass; audit: no email signup in AnF/AnFBooks/AnFSpanish/AnFRoom today",
    "gate": {
     "check": "Email guard tests green; gmail dot and plus-tag duplicates rejected; audit shows no email signup in the apps today",
     "examples": [
@@ -1190,11 +1190,11 @@
     "outcome": "Email normalization plus alias duplicate detection before any registration duplicate check; phone OTP only where money or bonus exists, no paid SMS",
     "research": [
      "User video Dec 13 2026 on Gmail dot/plus-tag abuse",
-     "kevoroom/email_norm.py"
+     "anfroom/email_norm.py"
     ]
    },
    "next_action": "reuse normalize_email if any app adds accounts; phone OTP only if bonus/money",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF accounts",
     "AnFBooks accounts",
@@ -1207,31 +1207,31 @@
    "allocation": [
     "shared",
     "AnFSpanish",
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFBooks"
    ],
    "capability": "Clear CTA audit: one primary action per screen",
    "date": "2026-12-13",
-   "evidence": "Study THREE-VIDEOS-DEC13-STUDY.md; gate: outcome one obvious next action/screen, pass/fail screenshot per screen, research UI gate Dec 13, interview none needed, examples AnFSpanish web + KevoRoom front door",
+   "evidence": "Study THREE-VIDEOS-DEC13-STUDY.md; gate: outcome one obvious next action/screen, pass/fail screenshot per screen, research UI gate Dec 13, interview none needed, examples AnFSpanish web + AnFRoom front door",
    "gate": {
     "check": "Screenshot per screen desktop and mobile showing one obvious next action; audit list with verdict per screen",
     "examples": [
      "AnFSpanish home with one primary button",
-     "KevoRoom front door with one primary action"
+     "AnFRoom front door with one primary action"
     ],
     "interview": {
      "note": "Clear from record: study gate recorded Dec 13 (outcome, screenshot check, examples named); no interview needed",
      "status": "clear"
     },
-    "outcome": "Clear CTA audit: one primary action per screen across AnFSpanish web and KevoRoom front door, competing equal-weight buttons fixed",
+    "outcome": "Clear CTA audit: one primary action per screen across AnFSpanish web and AnFRoom front door, competing equal-weight buttons fixed",
     "research": [
      "User video Dec 13 website signs",
      "UI quality gate Dec 13 2026 in registry rules"
     ]
    },
-   "next_action": "screenshot audit AnFSpanish web + KevoRoom front door, fix competing equal-weight buttons",
-   "owner": "kevo",
+   "next_action": "screenshot audit AnFSpanish web + AnFRoom front door, fix competing equal-weight buttons",
+   "owner": "anf",
    "reuse_candidates": [
     "first-run screens all apps"
    ],
@@ -1264,10 +1264,10 @@
     ]
    },
    "next_action": "shared FAQ schema + help sheet slice AnFBooks/AnFSpanish; no third-party chat embed",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF help",
-    "KevoRoom Ask"
+    "AnFRoom Ask"
    ],
    "source": "User video Dec 13 website chatbot",
    "status": "queued"
@@ -1296,9 +1296,9 @@
     ]
    },
    "next_action": "experiment in parallel with 0.1.67 gate; User tap before laptop install",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom catalogue"
+    "AnFRoom catalogue"
    ],
    "source": "User video Dec 13 local AI hosting",
    "status": "queued"
@@ -1306,13 +1306,13 @@
   {
    "allocation": [
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "ComfyUI/Flux/LTX + Beowulf + paid cloud GPU on User laptop",
    "date": "2026-12-13",
    "evidence": "8.3GB RAM integrated graphics; ComfyUI/Flux/LTX GPU-heavy, Beowulf needs multiple machines, Hetzner/Modal/RunPod paid vs no-spending rule",
    "next_action": "catalogue-only note for future bigger hardware; none now",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "User video Dec 13 local AI hosting",
    "status": "rejected"
@@ -1341,7 +1341,7 @@
     ]
    },
    "next_action": "User device check of mic score; no release without tap",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks",
     "AnF"
@@ -1354,13 +1354,13 @@
     "AnFSpanish",
     "AnF",
     "AnFBooks",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Paid API endless lessons / pasted API keys in chat or code",
    "date": "2026-12-13",
    "evidence": "No-spending rule; secrets never in chat/code; lessons stay original/offline/free, BYOK only optional secure-entry",
    "next_action": "none; revisit only if User directs BYOK",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "User video Dec 13 build-Duolingo-yourself (OpenRouter key)",
    "status": "rejected"
@@ -1373,7 +1373,7 @@
    "date": "2026-12-13",
    "evidence": "Original-only rule; Luz lantern is our own SVG/art, sentences original",
    "next_action": "none",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "User video Dec 13 build-Duolingo-yourself",
    "status": "rejected"
@@ -1385,7 +1385,7 @@
    ],
    "capability": "Local hold-to-talk dictation (type into focused app)",
    "date": "2026-12-13",
-   "evidence": "Audit Dec 13: AnF kevo_ears.rs sherpa-onnx VAD+KWS+streaming zipformer ASR int8, SHA-pinned <100MB, SendInput media-only; gaps hotkey/cleanup/typing/UI. Gate+plan KevoRoom DICTATION.md. UNVERIFIED laptop/RAM/accent. AnF build pending User go-ahead after clone execution-risk flag.",
+   "evidence": "Audit Dec 13: AnF anf_ears.rs sherpa-onnx VAD+KWS+streaming zipformer ASR int8, SHA-pinned <100MB, SendInput media-only; gaps hotkey/cleanup/typing/UI. Gate+plan AnFRoom DICTATION.md. UNVERIFIED laptop/RAM/accent. AnF build pending User go-ahead after clone execution-risk flag.",
    "gate": {
     "check": "Cleanup function unit tests green; screenshot proof of typed text in a focused app; laptop, memory and accent UNVERIFIED until device test",
     "examples": [
@@ -1404,7 +1404,7 @@
     ]
    },
    "next_action": "User go-ahead, then cleanup fn+tests, dictation mode, SendInput unicode typing, screenshot proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFSpanish speaking practice",
     "AnFBooks notes dictation"
@@ -1439,7 +1439,7 @@
     ]
    },
    "next_action": "Build with dictation slice; unit tests pass/fail",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFSpanish Spanish fillers eh/este/o sea dialect-aware"
    ],
@@ -1454,7 +1454,7 @@
    "date": "2026-12-13",
    "evidence": "Privacy + no-spending rules; local sherpa ASR already in AnF",
    "next_action": "none",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "User video Dec 13",
    "status": "rejected"
@@ -1465,11 +1465,11 @@
     "AnF",
     "AnFBooks",
     "AnFSpanish",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Teach-back mode (user teaches, app is student; gaps + honest confidence)",
    "date": "2026-12-13",
-   "evidence": "KevoRoom kevoroom/teachback.py + UI section + tests; deterministic local, no upload; app slices UNVERIFIED not yet in AnF/AnFBooks/AnFSpanish",
+   "evidence": "AnFRoom anfroom/teachback.py + UI section + tests; deterministic local, no upload; app slices UNVERIFIED not yet in AnF/AnFBooks/AnFSpanish",
    "gate": {
     "check": "Teach-back tests green including copy-paste and keyword-salad guards; app slices in AnF/AnFBooks/AnFSpanish UNVERIFIED until screenshot proof each",
     "examples": [
@@ -1483,11 +1483,11 @@
     "outcome": "Teach-back mode: user teaches, app is the student, asks about gaps, honest confidence; never does homework for the user",
     "research": [
      "User video Dec 13 fluency illusion",
-     "kevoroom/teachback.py and teachback.md"
+     "anfroom/teachback.py and teachback.md"
     ]
    },
    "next_action": "Ship slices: AnF study companion, AnFBooks chapter teach-back, AnFSpanish Spanish explain; screenshot proof each; never do homework for user",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF study notes/slides local",
     "AnFBooks after-chapter",
@@ -1520,7 +1520,7 @@
     ]
    },
    "next_action": "User device look; reuse meter pattern in AnFBooks reading time later",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks reading-time meter"
    ],
@@ -1535,7 +1535,7 @@
    ],
    "capability": "Kato Lomb deep: 98% coverage meter, skip-boldly guess-first reader, phrase chunks corrected-only, autologia self-talk, autographia journal, translate-the-world, interest shelves, morning 10",
    "date": "2026-12-13",
-   "evidence": "Study ~/workspace/kevo-room-research/KATO-LOMB-DEEP-STUDY.md; AnFSpanish PR #61 queued; device UNVERIFIED",
+   "evidence": "Study ~/workspace/anfroom-research/KATO-LOMB-DEEP-STUDY.md; AnFSpanish PR #61 queued; device UNVERIFIED",
    "gate": {
     "check": "Coverage meter matches hand-counted sample text; screenshot proof; device UNVERIFIED until the user looks",
     "examples": [
@@ -1548,12 +1548,12 @@
     },
     "outcome": "Kato Lomb deep slice 1: 98 percent coverage meter in AnFSpanish reader, then skip-boldly guess-first, phrase chunks, self-talk and journal slices",
     "research": [
-     "Kato Lomb deep study ~/workspace/kevo-room-research/kato-lomb-deep-study.md",
+     "Kato Lomb deep study ~/workspace/anfroom-research/kato-lomb-deep-study.md",
      "Lomb, Krashen, Hu and Nation sources Dec 13"
     ]
    },
    "next_action": "Build slice 1 coverage meter next Spanish round",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks coverage/skip-boldly",
     "AnF autologia dictation"
@@ -1585,7 +1585,7 @@
     ]
    },
    "next_action": "queue AnF embed by video/playlist ID",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "User Dec 13 YouTube music ask",
    "status": "queued"
@@ -1593,13 +1593,13 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Telegram encrypted backup copy (private channel, encrypt before upload, manifest, restore drill)",
    "date": "2026-12-13",
    "evidence": "Study; 2GB free/file, cloud chats not E2EE, primary streaming rejected",
    "next_action": "interview the user first (Telegram account + seed files + key custody); learned intake until answered",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks library backup",
     "AnF data backup"
@@ -1629,7 +1629,7 @@
     "research": "youtube-telegram-storage-study.md embed rules"
    },
    "next_action": "User laptop playback check after merge",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFSpanish listening videos",
     "AnFBooks author talks"
@@ -1663,11 +1663,11 @@
     ]
    },
    "next_action": "build core contract + tests, then AnF slice first; device proof UNVERIFIED until User laptop/phone",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFSpanish listening drills prebuffer/resume"
    ],
-   "source": "User Dec 13 Firefox-media ask; study kevo-room-research/FIREFOX-MEDIA-STUDY.md",
+   "source": "User Dec 13 Firefox-media ask; study anfroom-research/FIREFOX-MEDIA-STUDY.md",
    "status": "queued"
   },
   {
@@ -1694,11 +1694,11 @@
     ]
    },
    "next_action": "queue after shared core; parallel with 0.1.67 gate; User device check media keys/lock screen",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks island controls"
    ],
-   "source": "User Dec 13 Firefox-media ask; study kevo-room-research/FIREFOX-MEDIA-STUDY.md",
+   "source": "User Dec 13 Firefox-media ask; study anfroom-research/FIREFOX-MEDIA-STUDY.md",
    "status": "queued"
   },
   {
@@ -1725,11 +1725,11 @@
     ]
    },
    "next_action": "build with separate island request; keep lock-screen metadata private by default",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF island pill pattern"
    ],
-   "source": "User Dec 13 Firefox-media ask; study kevo-room-research/FIREFOX-MEDIA-STUDY.md",
+   "source": "User Dec 13 Firefox-media ask; study anfroom-research/FIREFOX-MEDIA-STUDY.md",
    "status": "queued"
   },
   {
@@ -1759,11 +1759,11 @@
     ]
    },
    "next_action": "playback network inventory per app + partition/sandbox checks in tests",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom embed/link previews if ever added"
+    "AnFRoom embed/link previews if ever added"
    ],
-   "source": "User Dec 13 Firefox-media ask; study kevo-room-research/FIREFOX-MEDIA-STUDY.md",
+   "source": "User Dec 13 Firefox-media ask; study anfroom-research/FIREFOX-MEDIA-STUDY.md",
    "status": "queued"
   },
   {
@@ -1791,11 +1791,11 @@
     ]
    },
    "next_action": "AnF first, platform signals where exposed; UNVERIFIED per platform until device check",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks/AnFSpanish status if the user wants"
    ],
-   "source": "User Dec 13 Firefox-media ask; study kevo-room-research/FIREFOX-MEDIA-STUDY.md",
+   "source": "User Dec 13 Firefox-media ask; study anfroom-research/FIREFOX-MEDIA-STUDY.md",
    "status": "queued"
   },
   {
@@ -1806,9 +1806,9 @@
    "date": "2026-12-13",
    "evidence": "Terms/bypass boundary Dec 12-13; Firefox MPL ideas only; fake VPN dishonest, paid VPN is spending. Visible embed with ads intact remains YouTube lane.",
    "next_action": "none; do not re-queue without the user reversing boundary",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "User Dec 13 Firefox-media ask; study kevo-room-research/FIREFOX-MEDIA-STUDY.md",
+   "source": "User Dec 13 Firefox-media ask; study anfroom-research/FIREFOX-MEDIA-STUDY.md",
    "status": "rejected"
   },
   {
@@ -1834,9 +1834,9 @@
     ]
    },
    "next_action": "build in BRAVE.md order",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "User Dec 13 Brave study; KevoRoom BRAVE.md",
+   "source": "User Dec 13 Brave study; AnFRoom BRAVE.md",
    "status": "queued"
   },
   {
@@ -1863,9 +1863,9 @@
     ]
    },
    "next_action": "build in BRAVE.md order",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "User Dec 13 Brave study; KevoRoom BRAVE.md",
+   "source": "User Dec 13 Brave study; AnFRoom BRAVE.md",
    "status": "queued"
   },
   {
@@ -1893,9 +1893,9 @@
     ]
    },
    "next_action": "build in BRAVE.md order",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "User Dec 13 Brave study; KevoRoom BRAVE.md",
+   "source": "User Dec 13 Brave study; AnFRoom BRAVE.md",
    "status": "queued"
   },
   {
@@ -1922,9 +1922,9 @@
     ]
    },
    "next_action": "build in BRAVE.md order",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "User Dec 13 Brave study; KevoRoom BRAVE.md",
+   "source": "User Dec 13 Brave study; AnFRoom BRAVE.md",
    "status": "queued"
   },
   {
@@ -1950,9 +1950,9 @@
     ]
    },
    "next_action": "build in BRAVE.md order",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "User Dec 13 Brave study; KevoRoom BRAVE.md",
+   "source": "User Dec 13 Brave study; AnFRoom BRAVE.md",
    "status": "queued"
   },
   {
@@ -1978,9 +1978,9 @@
     ]
    },
    "next_action": "build in BRAVE.md order",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "User Dec 13 Brave study; KevoRoom BRAVE.md",
+   "source": "User Dec 13 Brave study; AnFRoom BRAVE.md",
    "status": "queued"
   },
   {
@@ -1991,9 +1991,9 @@
    "date": "2026-12-13",
    "evidence": "Ko-fi model, bypass boundary, no engine control, no spending",
    "next_action": "none",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "User Dec 13 Brave study; KevoRoom BRAVE.md",
+   "source": "User Dec 13 Brave study; AnFRoom BRAVE.md",
    "status": "rejected"
   },
   {
@@ -2014,7 +2014,7 @@
     "research": "llamafile 0.10.7 Apache-2.0, sandbox absent Windows/GPU/combined"
    },
    "next_action": "portable lane prototype in parallel with 0.1.67 gate (Dec 13 unpause), tools off; User tap before laptop install",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks offline brain later"
    ],
@@ -2029,23 +2029,23 @@
    "date": "2026-12-13",
    "evidence": "Built-in tools read/write/shell with process permissions; sandbox absent on Windows, GPU runs, combined mode",
    "next_action": "none; AnF own gated tools only",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "User Dec 13 llamafile video",
    "status": "rejected"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Chrome DevTools MCP pinned isolated partner browser proof",
    "date": "2026-12-14",
    "evidence": "Google official, BSD-3, free, 63,687 stars pushed Dec 14 2026; high browser access, telemetry on by default; UNVERIFIED until pinned isolated-profile run",
    "gate": {
-    "check": "Pinned version runs on isolated profile, telemetry off, one KevoRoom page screenshot+console+network captured",
+    "check": "Pinned version runs on isolated profile, telemetry off, one AnFRoom page screenshot+console+network captured",
     "examples": [
-     "KevoRoom PWA screenshot proof",
+     "AnFRoom PWA screenshot proof",
      "AnFSpanish web perf trace"
     ],
     "interview": {
@@ -2058,8 +2058,8 @@
      "agenticskills.io/mcp/chrome-devtools"
     ]
    },
-   "next_action": "Pin version, isolated throwaway profile, --no-usage-statistics --no-performance-crux; screenshot/console/network/perf proof on KevoRoom PWA",
-   "owner": "kevo",
+   "next_action": "Pin version, isolated throwaway profile, --no-usage-statistics --no-performance-crux; screenshot/console/network/perf proof on AnFRoom PWA",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF web build proof",
     "AnFBooks web proof",
@@ -2071,18 +2071,18 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFBooks",
     "AnFSpanish"
    ],
    "capability": "Unslop-adapted UI direction and 9-pass checklist gate",
    "date": "2026-12-14",
-   "evidence": "heydamir/unslop CC BY 4.0 (credit retained), 30,308 stars; adapted checklist in KevoRoom AGENTIC_SKILLS.md; scripts/image-gen excluded; real-screen proof UNVERIFIED",
+   "evidence": "heydamir/unslop CC BY 4.0 (credit retained), 30,308 stars; adapted checklist in AnFRoom AGENTIC_SKILLS.md; scripts/image-gen excluded; real-screen proof UNVERIFIED",
    "gate": {
     "check": "Checklist applied to one real screen per app with before/after screenshots and user judgement",
     "examples": [
-     "KevoRoom front door",
+     "AnFRoom front door",
      "AnF music island"
     ],
     "interview": {
@@ -2096,23 +2096,23 @@
     ]
    },
    "next_action": "Apply to next UI round in each app with desktop+mobile screenshot proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "AgenticSkills harvest Dec 14 2026 (workspace agentic-skills-study/REPORT.md)",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "ui-skills cherry-pick: accessibility, DESIGN.md, improve-ui audit",
    "date": "2026-12-14",
    "evidence": "ibelick/skills MIT, 3,258 stars, created Nov 30 2026 unproven; bundle rejected (Tailwind/React stack MUSTs fight native Ponytail)",
    "gate": {
-    "check": "One KevoRoom audit produces plan + fixes with screenshot proof, no new deps",
+    "check": "One AnFRoom audit produces plan + fixes with screenshot proof, no new deps",
     "examples": [
-     "KevoRoom DESIGN.md",
+     "AnFRoom DESIGN.md",
      "a11y audit report"
     ],
     "interview": {
@@ -2124,8 +2124,8 @@
      "ibelick/skills licence/structure via gh api"
     ]
    },
-   "next_action": "Adapt fixing-accessibility + create-design-md + read-only improve-ui for KevoRoom/web first, no bundle install",
-   "owner": "kevo",
+   "next_action": "Adapt fixing-accessibility + create-design-md + read-only improve-ui for AnFRoom/web first, no bundle install",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF a11y audit",
     "AnFBooks a11y audit",
@@ -2137,7 +2137,7 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Superpowers cherry-pick: systematic debugging and verification-before-completion",
    "date": "2026-12-14",
@@ -2158,7 +2158,7 @@
     ]
    },
    "next_action": "Adapt two disciplines into outcome-first building skill; never import trigger rule",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF",
     "AnFBooks",
@@ -2170,13 +2170,13 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Context7 version-pinned docs lookup for partners",
    "date": "2026-12-14",
    "evidence": "upstash/context7 MIT server, private backend, free ~1000 calls/mo, Pro paid; free key/OAuth recommended conflicts no-keys rule; queries leave device",
    "next_action": "User decision: approve free key via secure storage or keep browser docs; public-library questions only, never bundle in apps",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "AgenticSkills harvest Dec 14 2026 (workspace agentic-skills-study/REPORT.md)",
    "status": "learned"
@@ -2189,20 +2189,20 @@
    "date": "2026-12-14",
    "evidence": "vercel-labs/skills MIT; skill instructs npx skills add -g -y (global, no confirmation) = supply-chain hole; popularity not security review",
    "next_action": "Manual human-approved discovery only; read licence/security of every candidate; never -g -y",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "AgenticSkills harvest Dec 14 2026 (workspace agentic-skills-study/REPORT.md)",
    "status": "learned"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "treg registry concepts: per-member tool allowlists and audit",
    "date": "2026-12-14",
    "evidence": "superdesigndev/treg Apache-2.0+terms, hosted paid per call, secrets uploaded to third party; adoption rejected, concepts only",
-   "next_action": "Borrow allowlist/audit concepts into KevoRoom partner scopes; no hosted token, no secret sharing",
-   "owner": "kevo",
+   "next_action": "Borrow allowlist/audit concepts into AnFRoom partner scopes; no hosted token, no secret sharing",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "AgenticSkills harvest Dec 14 2026 (workspace agentic-skills-study/REPORT.md)",
    "status": "learned"
@@ -2210,13 +2210,13 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "OpenRouter models reference and agent approval/cost-stop patterns",
    "date": "2026-12-14",
    "evidence": "OpenRouterTeam/skills no licence (do not copy), key required, paid API free tier 20/min 50/day; go-agent Apache-2.0 12 stars stale main, rejected as dependency",
    "next_action": "Only if user approves free key for research; harvest MaxCost/approval patterns into AnF loop design",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF agent loop approval gates"
    ],
@@ -2231,7 +2231,7 @@
    "date": "2026-12-14",
    "evidence": "billy-enrizky/openbrowser-ai MIT 450 stars; agent Python runs unsandboxed with user permissions, saved logins, CAPTCHA-provider adjacency; duplicates browser+DevTools MCP weaker provenance",
    "next_action": "Do not install or give logins/env/filesystem; ideas only",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "AgenticSkills harvest Dec 14 2026 (workspace agentic-skills-study/REPORT.md)",
    "status": "rejected"
@@ -2244,7 +2244,7 @@
    "date": "2026-12-14",
    "evidence": "Proprietary SaaS, free 2 retrievals/day then paid, OAuth/token required, per-author code terms, React/Tailwind only, conflicts original-UI/no-spending/no-keys",
    "next_action": "Manual inspiration browsing only; no code pulls without licence check and user account decision",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "AgenticSkills harvest Dec 14 2026 (workspace agentic-skills-study/REPORT.md)",
    "status": "rejected"
@@ -2252,11 +2252,11 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Craft Anything clean-room study loop concepts",
    "date": "2026-12-14",
-   "evidence": "Thin core kevoroom/corrections.py check_against_original: similarity+token-overlap proof harness, scores only, tests; no proprietary clone/install",
+   "evidence": "Thin core anfroom/corrections.py check_against_original: similarity+token-overlap proof harness, scores only, tests; no proprietary clone/install",
    "gate": {
     "check": "tests green; near-copy fixture too_close, original fixture pass; texts never stored/echoed",
     "examples": [
@@ -2272,7 +2272,7 @@
     ]
    },
    "next_action": "Use as proof step in UI rounds with screenshot proof; approval cards stay human",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF competitor study",
     "AnFBooks competitor study"
@@ -2288,7 +2288,7 @@
    "date": "2026-12-15",
    "evidence": "morluto/rea MIT, 499,846 stars/119,957 forks live Dec 15 (video 303k; numbers inflated-looking, treat as hype signal not trust), TypeScript MCP inspecting binaries/Electron/.NET/web; legitimate: own apps debugging, OSS study, interoperability; rejected: proprietary code copying, paywall bypass, spoofing, piracy",
    "next_action": "No install yet; if adopted, pin version, sandbox, own/OSS targets only, mechanisms original implementation",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF own-binary debugging",
     "AnFBooks own-app inspection"
@@ -2319,11 +2319,11 @@
     ]
    },
    "next_action": "Build preset on wake/briefing slice; local TTS only, sections user-toggleable at build interview",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFSpanish morning 10 later"
    ],
-   "source": "OpenJarvis harvest Dec 15 2026 (KevoRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
+   "source": "OpenJarvis harvest Dec 15 2026 (AnFRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2350,20 +2350,20 @@
     ]
    },
    "next_action": "Instrument AnF call path first; local store only, no leaderboard, no telemetry upload",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom partner cost view"
+    "AnFRoom partner cost view"
    ],
-   "source": "OpenJarvis harvest Dec 15 2026 (KevoRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
+   "source": "OpenJarvis harvest Dec 15 2026 (AnFRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
    "status": "queued"
   },
   {
    "allocation": [
     "AnF",
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
-   "capability": "Doctor and data-boundary scan UI (AnF+KevoRoom)",
+   "capability": "Doctor and data-boundary scan UI (AnF+AnFRoom)",
    "date": "2026-12-15",
    "evidence": "OpenJarvis jarvis doctor health + host/data-boundary scans, loopback default; AnF first-run gate checks readiness, ongoing doctor/boundary UI is the gap",
    "gate": {
@@ -2381,23 +2381,23 @@
      "OPENJARVIS.md mechanism study Dec 15 2026"
     ]
    },
-   "next_action": "Shared scan core, AnF screen first, KevoRoom reuse",
-   "owner": "kevo",
+   "next_action": "Shared scan core, AnF screen first, AnFRoom reuse",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks/AnFSpanish doctor later"
    ],
-   "source": "OpenJarvis harvest Dec 15 2026 (KevoRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
+   "source": "OpenJarvis harvest Dec 15 2026 (AnFRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
    "status": "queued"
   },
   {
    "allocation": [
     "shared",
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Scheduler SQLite pause/resume/logs for monitors (shared)",
    "date": "2026-12-15",
-   "evidence": "OpenJarvis SQLite once/interval/cron scheduler, 60s daemon poll, pause/resume/logs, optional not default-wired; KevoRoom automation recipes built, monitor-grade pause/resume/log history is the gap",
+   "evidence": "OpenJarvis SQLite once/interval/cron scheduler, 60s daemon poll, pause/resume/logs, optional not default-wired; AnFRoom automation recipes built, monitor-grade pause/resume/log history is the gap",
    "gate": {
     "check": "Once/interval/cron fixtures fire once; pause stops, resume continues; logs persist across restart; missed-run policy explicit",
     "examples": [
@@ -2414,11 +2414,11 @@
     ]
    },
    "next_action": "Extend automation core; daemon opt-in, never default-wired silently",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF wake/leave-by monitors"
    ],
-   "source": "OpenJarvis harvest Dec 15 2026 (KevoRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
+   "source": "OpenJarvis harvest Dec 15 2026 (AnFRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2443,22 +2443,22 @@
     ]
    },
    "next_action": "Preset table into first-run gate; no Ollama swap without queued same-model benchmark",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks offline brain tiers"
    ],
-   "source": "OpenJarvis harvest Dec 15 2026 (KevoRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
+   "source": "OpenJarvis harvest Dec 15 2026 (AnFRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
    "status": "queued"
   },
   {
    "allocation": [
     "shared",
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Guardrails secret/PII scan pre/post, warn/redact/block (shared)",
    "date": "2026-12-15",
-   "evidence": "Thin core kevoroom/corrections.py scan_guardrails reusing optimizer redaction: block/warn/pass, kind+line findings never echo, tests; surface wiring UNVERIFIED",
+   "evidence": "Thin core anfroom/corrections.py scan_guardrails reusing optimizer redaction: block/warn/pass, kind+line findings never echo, tests; surface wiring UNVERIFIED",
    "gate": {
     "check": "Fixture secrets/PII blocked or redacted pre/post; false-positive rate measured; block never silently sends; audit log local",
     "examples": [
@@ -2474,11 +2474,11 @@
     ]
    },
    "next_action": "Wire pre/post on shared/server surfaces default-deny; encoded-secret limits documented",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks/AnFSpanish shared scan"
    ],
-   "source": "OpenJarvis harvest Dec 15 2026 (KevoRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
+   "source": "OpenJarvis harvest Dec 15 2026 (AnFRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
    "status": "built"
   },
   {
@@ -2504,11 +2504,11 @@
     ]
    },
    "next_action": "Add fields to trace writer + promotion report; local only",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom partner traces"
+    "AnFRoom partner traces"
    ],
-   "source": "OpenJarvis harvest Dec 15 2026 (KevoRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
+   "source": "OpenJarvis harvest Dec 15 2026 (AnFRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2519,9 +2519,9 @@
    "date": "2026-12-15",
    "evidence": "irm|iex + curl|bash install risk; cloud TTS default vs local-first; Supabase leaderboard name/email; PostHog Enter/Y dark-ish consent 365d; Hermes/OpenClaw 13.7k bulk import supply-chain risk; SendBlue+ngrok third-party channel; CodeAct shell default unsafe; Python+Ollama+9b fits 8.3GB RAM no better, same-model Ollama test already queued",
    "next_action": "none; mechanisms harvested gated, stack not adopted",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "OpenJarvis harvest Dec 15 2026 (KevoRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
+   "source": "OpenJarvis harvest Dec 15 2026 (AnFRoom OPENJARVIS.md; workspace openjarvis-study/REPORT.md)",
    "status": "rejected"
   },
   {
@@ -2529,9 +2529,9 @@
     "AnF",
     "shared"
    ],
-   "capability": "Corrections-mining loop: local classifier flags wrong chats, 3+ pattern threshold with counts and private quotes (Kevo/AnF second-brain)",
+   "capability": "Corrections-mining loop: local classifier flags wrong chats, 3+ pattern threshold with counts and private quotes (AnF/AnF second-brain)",
    "date": "2026-12-15",
-   "evidence": "Thin core kevoroom/corrections.py mine_corrections: local heuristics, distinct-text counts, >=3 threshold, redacted patterns, tests; inbox wiring/live chats UNVERIFIED",
+   "evidence": "Thin core anfroom/corrections.py mine_corrections: local heuristics, distinct-text counts, >=3 threshold, redacted patterns, tests; inbox wiring/live chats UNVERIFIED",
    "gate": {
     "check": "Fixture histories flag verbose/wrong/repeat; patterns below 3 suppressed; quotes stored private/local only, never in repo/bundle test; no network egress",
     "examples": [
@@ -2549,11 +2549,11 @@
     ]
    },
    "next_action": "Wire AnF reply path + on-device history source; live mining UNVERIFIED",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks/AnFSpanish correction mining later"
    ],
-   "source": "Corrections-mining harvest Dec 15 2026 (KevoRoom OPENJARVIS.md addendum; workspace openjarvis-study/REPORT.md)",
+   "source": "Corrections-mining harvest Dec 15 2026 (AnFRoom OPENJARVIS.md addendum; workspace openjarvis-study/REPORT.md)",
    "status": "built"
   },
   {
@@ -2563,7 +2563,7 @@
    ],
    "capability": "Instruction compiler: under-1500-char draft from mined patterns, user approval before applying (shared)",
    "date": "2026-12-15",
-   "evidence": "Latent-space custom instructions <1500 chars from mined patterns; promotion discipline ours: .learn gate evidence+PR+green CI+review, human-only AGENTS unchanged; built kevoroom/corrections.py + tests/test_corrections.py mock data, CORRECTIONS.md",
+   "evidence": "Latent-space custom instructions <1500 chars from mined patterns; promotion discipline ours: .learn gate evidence+PR+green CI+review, human-only AGENTS unchanged; built anfroom/corrections.py + tests/test_corrections.py mock data, CORRECTIONS.md",
    "gate": {
     "check": "Draft length enforced; each line traces to pattern count; nothing applies without approval record; rejected drafts never re-proposed unchanged",
     "examples": [
@@ -2579,11 +2579,11 @@
     ]
    },
    "next_action": "Wire AnF reply path + on-device history source; live mining UNVERIFIED",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom partner instruction drafts"
+    "AnFRoom partner instruction drafts"
    ],
-   "source": "Corrections-mining harvest Dec 15 2026 (KevoRoom OPENJARVIS.md addendum; workspace openjarvis-study/REPORT.md)",
+   "source": "Corrections-mining harvest Dec 15 2026 (AnFRoom OPENJARVIS.md addendum; workspace openjarvis-study/REPORT.md)",
    "status": "built"
   },
   {
@@ -2593,7 +2593,7 @@
    ],
    "capability": "Silent pre-answer checklist, no extra model call on 8GB (AnF)",
    "date": "2026-12-15",
-   "evidence": "Silent pre-answer check in video workflow; extra model call unaffordable under 8.3GB generation paging, checklist form keeps the win at zero inference cost; built kevoroom/corrections.py + tests/test_corrections.py mock data, CORRECTIONS.md",
+   "evidence": "Silent pre-answer check in video workflow; extra model call unaffordable under 8.3GB generation paging, checklist form keeps the win at zero inference cost; built anfroom/corrections.py + tests/test_corrections.py mock data, CORRECTIONS.md",
    "gate": {
     "check": "Checklist runs deterministic/instant; latency overhead measured near-zero; fixture verbose/repeat cases caught; device UNVERIFIED until laptop proof",
     "examples": [
@@ -2609,11 +2609,11 @@
     ]
    },
    "next_action": "Wire AnF reply path + on-device history source; live mining UNVERIFIED",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom partner reply checklist"
+    "AnFRoom partner reply checklist"
    ],
-   "source": "Corrections-mining harvest Dec 15 2026 (KevoRoom OPENJARVIS.md addendum; workspace openjarvis-study/REPORT.md)",
+   "source": "Corrections-mining harvest Dec 15 2026 (AnFRoom OPENJARVIS.md addendum; workspace openjarvis-study/REPORT.md)",
    "status": "built"
   },
   {
@@ -2624,9 +2624,9 @@
    "date": "2026-12-15",
    "evidence": "Jev typed Choice/Score/Noul ~130ms $0.042/M input free output, key required, history sent to cloud API privacy cost, 32k state limit, no-fine-tune claim unverifiable locally; local classifier/heuristic route queued instead",
    "next_action": "none by default; optional only with explicit user consent + redaction, scoped per export",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "Corrections-mining harvest Dec 15 2026 (KevoRoom OPENJARVIS.md addendum; workspace openjarvis-study/REPORT.md)",
+   "source": "Corrections-mining harvest Dec 15 2026 (AnFRoom OPENJARVIS.md addendum; workspace openjarvis-study/REPORT.md)",
    "status": "rejected"
   },
   {
@@ -2635,7 +2635,7 @@
    ],
    "capability": "Listening pill/status with consent states and kill switch (AnF)",
    "date": "2026-12-15",
-   "evidence": "Skydive vision harvest Dec 15 2026: user vision voice-first control; Skydive Mac-only $100+/mo shared weekly quota, cloud desktop streaming, confirm-before-send/delete; AnF gap map in SKYDIVE.md; KevoRoom pill UI built Dec 15 2026 (idle/listening/safety-check/acting/confirm, kill switch, screenshot proof); AnF reuse + device mic UNVERIFIED",
+   "evidence": "Skydive vision harvest Dec 15 2026: user vision voice-first control; Skydive Mac-only $100+/mo shared weekly quota, cloud desktop streaming, confirm-before-send/delete; AnF gap map in SKYDIVE.md; AnFRoom pill UI built Dec 15 2026 (idle/listening/safety-check/acting/confirm, kill switch, screenshot proof); AnF reuse + device mic UNVERIFIED",
    "gate": {
     "check": "Screenshot proof desktop+mobile; stop halts capture instantly; no recording in idle proven by test; device UNVERIFIED until laptop proof",
     "examples": [
@@ -2650,12 +2650,12 @@
      "SKYDIVE.md Dec 15 2026"
     ]
    },
-   "next_action": "Reuse KevoRoom pill states in AnF; laptop mic proof",
-   "owner": "kevo",
+   "next_action": "Reuse AnFRoom pill states in AnF; laptop mic proof",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom status pill"
+    "AnFRoom status pill"
    ],
-   "source": "Skydive harvest Dec 15 2026 (KevoRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
+   "source": "Skydive harvest Dec 15 2026 (AnFRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2680,19 +2680,19 @@
     ]
    },
    "next_action": "Read+draft first, send last",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom approval cards"
+    "AnFRoom approval cards"
    ],
-   "source": "Skydive harvest Dec 15 2026 (KevoRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
+   "source": "Skydive harvest Dec 15 2026 (AnFRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
    "status": "queued"
   },
   {
    "allocation": [
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
-   "capability": "Hands-free driving mode with KevoRoom handoff (AnF+KevoRoom)",
+   "capability": "Hands-free driving mode with AnFRoom handoff (AnF+AnFRoom)",
    "date": "2026-12-15",
    "evidence": "Skydive vision harvest Dec 15 2026: user vision voice-first control; Skydive Mac-only $100+/mo shared weekly quota, cloud desktop streaming, confirm-before-send/delete; AnF gap map in SKYDIVE.md",
    "gate": {
@@ -2704,17 +2704,17 @@
      "note": "User directed harvest Dec 15 2026, vision on record; confirm sends/orders/deletes, privacy indicators, no always-record without consent; interview at build",
      "status": "clear"
     },
-    "outcome": "Short spoken replies, decisions only, heavy work queued to Muse-Kevo via KevoRoom, spoken report on return",
+    "outcome": "Short spoken replies, decisions only, heavy work queued to Muse-AnF via AnFRoom, spoken report on return",
     "research": [
      "SKYDIVE.md Dec 15 2026"
     ]
    },
    "next_action": "Mode toggle + reply-length guard first",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks/AnFSpanish hands-free"
    ],
-   "source": "Skydive harvest Dec 15 2026 (KevoRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
+   "source": "Skydive harvest Dec 15 2026 (AnFRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2739,11 +2739,11 @@
     ]
    },
    "next_action": "Screenshot first, clip second",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom evidence attach"
+    "AnFRoom evidence attach"
    ],
-   "source": "Skydive harvest Dec 15 2026 (KevoRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
+   "source": "Skydive harvest Dec 15 2026 (AnFRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2769,12 +2769,12 @@
     ]
    },
    "next_action": "Recipe photo first, reuse OCR",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks scan-to-list",
     "AnFSpanish vocab from photo"
    ],
-   "source": "Skydive harvest Dec 15 2026 (KevoRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
+   "source": "Skydive harvest Dec 15 2026 (AnFRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2799,11 +2799,11 @@
     ]
    },
    "next_action": "One app slice first, own tools preferred",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
-    "KevoRoom runner policy"
+    "AnFRoom runner policy"
    ],
-   "source": "Skydive harvest Dec 15 2026 (KevoRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
+   "source": "Skydive harvest Dec 15 2026 (AnFRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2828,11 +2828,11 @@
     ]
    },
    "next_action": "Voice+button first, gesture last",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "All apps confirm pattern"
    ],
-   "source": "Skydive harvest Dec 15 2026 (KevoRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
+   "source": "Skydive harvest Dec 15 2026 (AnFRoom SKYDIVE.md; workspace skydive-study/REPORT.md)",
    "status": "queued"
   },
   {
@@ -2843,9 +2843,9 @@
    "date": "2026-12-15",
    "evidence": "Skydive streams desktop video+mic to cloud, $100+/mo, ~5h/wk entry quota burns while listening, Mac only; conflicts local-first, free, Windows 8.3GB reality",
    "next_action": "none; local-first slices queued instead",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
-   "source": "Skydive harvest Dec 15 2026 (KevoRoom SKYDIVE.md)",
+   "source": "Skydive harvest Dec 15 2026 (AnFRoom SKYDIVE.md)",
    "status": "rejected"
   },
   {
@@ -2856,7 +2856,7 @@
    "date": "2026-12-15",
    "evidence": "Qwen/Qwen4-35B-A3B Dec 4 2026 Apache-2.0; 35B main + 20B PLE + 2B MTP ~57B stored, 3B active; Unsloth UD-Q4_K_M 35.18GB (23.66 main + 11.52 PLE), smallest UD-IQ1_S 21.27GB (9.75 main alone > 8.3GB RAM); A3B active != 3B memory, experts reside or SSD-page; 4B 2.99GB already pages 230-566s under real load Dec 13",
    "next_action": "revisit only on >=32GB RAM machine as escalation tier vs 9B, thinking-off tool traces first; no download/benchmark on current laptop",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "bigger-machine escalation tier",
     "vision+1M context second-brain ingest on capable hardware"
@@ -2872,7 +2872,7 @@
    "date": "2026-12-15",
    "evidence": "Arx is a sold-out 64GB $3,495 / 128GB $4,995 US-only box, disk unencrypted; engine tuned to their hardware, no standalone Windows download/licence/GitHub found; speed vs unnamed OSS engine vendor-measured on 64/128GB",
    "next_action": "none; no spending; mechanisms (speculative decoding, KV tuning) already in llama.cpp lane",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Arx video + arx.info Dec 15 2026; workspace qwen4-arx-study/REPORT.md",
    "status": "rejected"
@@ -2902,12 +2902,12 @@
     ]
    },
    "next_action": "Device + live Tier A proof; never cross-tier failover fixture",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF companion escalation",
-    "KevoRoom tier/cost evidence"
+    "AnFRoom tier/cost evidence"
    ],
-   "source": "User direction Dec 15 2026; KevoRoom THREE_TIER_AI.md",
+   "source": "User direction Dec 15 2026; AnFRoom THREE_TIER_AI.md",
    "status": "built"
   },
   {
@@ -2934,11 +2934,11 @@
     ]
    },
    "next_action": "Re-verify provider terms at live use; exhaustion fixture on device",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "All apps assistant slices"
    ],
-   "source": "User Dec 15 2026 has FreeLLMAPI+keys on laptop; KevoRoom THREE_TIER_AI.md",
+   "source": "User Dec 15 2026 has FreeLLMAPI+keys on laptop; AnFRoom THREE_TIER_AI.md",
    "status": "built"
   },
   {
@@ -2965,11 +2965,11 @@
     ]
    },
    "next_action": "User device look; offline local-only proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "Second-brain cited answers"
    ],
-   "source": "Three-tier design Dec 15 2026; KevoRoom THREE_TIER_AI.md",
+   "source": "Three-tier design Dec 15 2026; AnFRoom THREE_TIER_AI.md",
    "status": "built"
   },
   {
@@ -2996,22 +2996,22 @@
     ]
    },
    "next_action": "User device look; offline local-only proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "Kato Lomb graded path",
     "Dictation feedback"
    ],
-   "source": "Three-tier design Dec 15 2026; KevoRoom THREE_TIER_AI.md",
+   "source": "Three-tier design Dec 15 2026; AnFRoom THREE_TIER_AI.md",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Agent-review optimizer: stale instruction detector, exact diffs, safe auto-fix vs approval class, audit log",
    "date": "2026-12-15",
-   "evidence": "KevoRoom #48 detector/safe-vs-approval + #49 overnight runner, held proposals UI, redacted audit merged Dec 15 2026; live overnight over real bot files UNVERIFIED",
+   "evidence": "AnFRoom #48 detector/safe-vs-approval + #49 overnight runner, held proposals UI, redacted audit merged Dec 15 2026; live overnight over real bot files UNVERIFIED",
    "gate": {
     "check": "tests/test_optimizer.py green in CI; pricing held, safe applied, audit entries present",
     "examples": [
@@ -3029,7 +3029,7 @@
     ]
    },
    "next_action": "Live overnight run over real bot files + held-proposals UI device proof; audit redaction spot-check",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF second-brain lint"
    ],
@@ -3038,13 +3038,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Parallel task lanes: visible foreground/background status, safety-check state, per-lane approve-for-me",
    "date": "2026-12-15",
-   "evidence": "kevoroom/lanes.py + pill.py UI wiring (fixed pill, per-lane status, confirm, kill switch); tests test_lanes/test_pill; real-device UNVERIFIED",
+   "evidence": "anfroom/lanes.py + pill.py UI wiring (fixed pill, per-lane status, confirm, kill switch); tests test_lanes/test_pill; real-device UNVERIFIED",
    "gate": {
     "check": "tests green; background visible under foreground; approve-for-me never covers send/pay/delete/release/spend",
     "examples": [
@@ -3061,7 +3061,7 @@
     ]
    },
    "next_action": "User real-device look; reuse pill in AnF",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "listening pill",
     "driving mode",
@@ -3075,7 +3075,7 @@
     "AnF",
     "AnFBooks",
     "AnFSpanish",
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Clean-core strangler audit all apps (module map, duplication, sprawl, spec checks, slice order, least-code deletions)",
@@ -3097,7 +3097,7 @@
     ]
    },
    "next_action": "Gated: audit read-only only when ALL triggers hold (landing current, spec coverage, vision slices stable, device baseline, no release pending, queue stable); report+slice order for user approval before code moves; do not start rewrite yet",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "shared tier router",
     "shared toolbox",
@@ -3108,13 +3108,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Explore gallery: private team mini-apps/templates, fork/live remix with lineage, prompt-as-spec, share scopes, data-class copy rules, pre-share secret/PII scan",
    "date": "2026-12-15",
-   "evidence": "Thin core kevoroom/explore.py + tests/test_explore.py 10 tests; UI wiring/live team use UNVERIFIED",
+   "evidence": "Thin core anfroom/explore.py + tests/test_explore.py 10 tests; UI wiring/live team use UNVERIFIED",
    "gate": {
     "check": "tests green; private by default; owner toggle beats featuring, no downgrade resurrection; secret/PII blocks share+remix; saved data team+public/team class only, comments/uploads/docs never copy",
     "examples": [
@@ -3131,8 +3131,8 @@
      "EXPLORE.md deeper mining: fork/live, prompt-as-spec, ranking, onboarding, versioning, data-class, analytics privacy, moderation, lineage, starter prompts"
     ]
    },
-   "next_action": "Wire gallery into KevoRoom UI/API + AnF mini-app launcher; screenshot proof; persist + link-token expiry",
-   "owner": "kevo",
+   "next_action": "Wire gallery into AnFRoom UI/API + AnF mini-app launcher; screenshot proof; persist + link-token expiry",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF mini-apps",
     "marketplace catalogue",
@@ -3164,7 +3164,7 @@
     ]
    },
    "next_action": "User device look + release on tap; remainder queued separately",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks graded shelf"
    ],
@@ -3194,7 +3194,7 @@
     ]
    },
    "next_action": "Suggestions, then own-words games; offline is done, do not rebuild",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnFBooks offline packs"
    ],
@@ -3204,7 +3204,7 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFBooks",
     "AnFSpanish"
@@ -3219,7 +3219,7 @@
      "Audit sweep: registry stranded, stale and duplicate rows in one table"
     ],
     "interview": {
-     "note": "Clear from user direction Dec 15 2026 to apply underused Kevo capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
+     "note": "Clear from user direction Dec 15 2026 to apply underused AnF capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
      "status": "clear"
     },
     "outcome": "A repeatable sweep definition in code: fan out review, checks and harvest over a named set of pull requests or repos, collect one evidence table, and stop at the merge gate",
@@ -3229,19 +3229,19 @@
     ]
    },
    "next_action": "Write one landing sweep and one audit sweep spec; dry-run landing sweep on one repo and compare coverage and time against the manual round",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "registry harvest sweep",
     "release-readiness sweep",
     "study harvest sweep"
    ],
-   "source": "Capability-max audit Dec 15 2026: underused Kevo capabilities applied to apps/queue (CAPABILITY_MAX.md)",
+   "source": "Capability-max audit Dec 15 2026: underused AnF capabilities applied to apps/queue (CAPABILITY_MAX.md)",
    "status": "queued"
   },
   {
    "allocation": [
     "shared",
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFBooks",
     "AnFSpanish"
@@ -3256,7 +3256,7 @@
      "Mobile screenshot with no element boxed outside the viewport"
     ],
     "interview": {
-     "note": "Clear from user direction Dec 15 2026 to apply underused Kevo capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
+     "note": "Clear from user direction Dec 15 2026 to apply underused AnF capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
      "status": "clear"
     },
     "outcome": "Every UI review carries grounded proof: desktop and mobile screenshots with the primary action, navigation and any overflow or overlap located and counted, not eyeballed",
@@ -3266,20 +3266,20 @@
     ]
    },
    "next_action": "Add the visual-proof checklist to the review template and run it on the next UI pull request in any app",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "clear call-to-action audit",
     "unslop UI checklist gate",
     "screenshot proof for every UI round"
    ],
-   "source": "Capability-max audit Dec 15 2026: underused Kevo capabilities applied to apps/queue (CAPABILITY_MAX.md)",
+   "source": "Capability-max audit Dec 15 2026: underused AnF capabilities applied to apps/queue (CAPABILITY_MAX.md)",
    "status": "queued"
   },
   {
    "allocation": [
     "shared",
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Transcribe and spoken driving briefs (voice note in to gated task, short spoken queue brief out, hands-free)",
    "date": "2026-12-15",
@@ -3291,7 +3291,7 @@
      "Spoken brief names the one decision waiting and nothing else urgent"
     ],
     "interview": {
-     "note": "Clear from user direction Dec 15 2026 to apply underused Kevo capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
+     "note": "Clear from user direction Dec 15 2026 to apply underused AnF capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
      "status": "clear"
     },
     "outcome": "The user speaks a note and gets a gated task in the room; the user asks while driving and hears a short brief: what landed, what waits on the user, one decision at most",
@@ -3301,18 +3301,18 @@
     ]
    },
    "next_action": "Draft the brief format from a real queue snapshot, then a parked-car listening test by the user before any driving use",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "hands-free driving mode",
     "morning digest spoken preset",
     "dictation filler cleanup"
    ],
-   "source": "Capability-max audit Dec 15 2026: underused Kevo capabilities applied to apps/queue (CAPABILITY_MAX.md)",
+   "source": "Capability-max audit Dec 15 2026: underused AnF capabilities applied to apps/queue (CAPABILITY_MAX.md)",
    "status": "queued"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Hooks for event-driven CI and queue updates instead of polling (dedupe, rate-limit stop, no merge authority)",
@@ -3325,7 +3325,7 @@
      "Same event delivered twice leaves one queue row, not two"
     ],
     "interview": {
-     "note": "Clear from user direction Dec 15 2026 to apply underused Kevo capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
+     "note": "Clear from user direction Dec 15 2026 to apply underused AnF capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
      "status": "clear"
     },
     "outcome": "CI completion, pull request and queue events wake the right lane at once; polling remains only as a slow safety net with a stated interval",
@@ -3335,18 +3335,18 @@
     ]
    },
    "next_action": "Inventory current polling loops, then pilot one hook on CI completion and measure latency and call count against polling",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "gate merge queue",
     "scheduler pause and resume",
     "urgency states and timers"
    ],
-   "source": "Capability-max audit Dec 15 2026: underused Kevo capabilities applied to apps/queue (CAPABILITY_MAX.md)",
+   "source": "Capability-max audit Dec 15 2026: underused AnF capabilities applied to apps/queue (CAPABILITY_MAX.md)",
    "status": "queued"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Artifact live queue dashboard (read-only first: registry, lanes, pull requests and waiting decisions in one durable page)",
@@ -3359,30 +3359,30 @@
      "A stale source shows its age instead of a confident wrong number"
     ],
     "interview": {
-     "note": "Clear from user direction Dec 15 2026 to apply underused Kevo capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
+     "note": "Clear from user direction Dec 15 2026 to apply underused AnF capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
      "status": "clear"
     },
     "outcome": "One durable dashboard the user revisits: lanes running, pull requests by state, registry counts, and decisions waiting on the user, each with a freshness time",
     "research": [
-     "Ask bar, saved views and parallel lanes already built in KevoRoom, registry Dec 15 2026",
+     "Ask bar, saved views and parallel lanes already built in AnFRoom, registry Dec 15 2026",
      "Artifact route suits a page the user keeps and revisits, unlike a transient chat card"
     ]
    },
    "next_action": "Spec the read-only version 1 data sources and stale-data label, then build the smallest page the user can open from the phone",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "ask bar and saved views",
     "parallel task lanes",
     "registry audit"
    ],
-   "source": "Capability-max audit Dec 15 2026: underused Kevo capabilities applied to apps/queue (CAPABILITY_MAX.md)",
+   "source": "Capability-max audit Dec 15 2026: underused AnF capabilities applied to apps/queue (CAPABILITY_MAX.md)",
    "status": "queued"
   },
   {
    "allocation": [
     "shared",
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Device-data grounding for names, contacts and calendar dates before drafting or scheduling (cached, minimal, never bundled)",
    "date": "2026-12-15",
@@ -3394,7 +3394,7 @@
      "Two contacts with one name produce a question, not a silent pick"
     ],
     "interview": {
-     "note": "Clear from user direction Dec 15 2026 to apply underused Kevo capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
+     "note": "Clear from user direction Dec 15 2026 to apply underused AnF capabilities to the apps and queue, multitasking lanes simultaneous and none capped; no new interview claimed, pilot taste choices stay with the user at build time",
      "status": "clear"
     },
     "outcome": "Before a draft, reminder or schedule is proposed, names, contact details and dates are grounded in cached device contacts and calendar, with ambiguity shown instead of guessed",
@@ -3404,24 +3404,24 @@
     ]
    },
    "next_action": "Add the grounding checklist to brief and drafting templates; test it on the next scheduling or drafting task and count corrections avoided",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "voice calendar and email actions",
     "morning digest preset",
     "wake and leave-by slice"
    ],
-   "source": "Capability-max audit Dec 15 2026: underused Kevo capabilities applied to apps/queue (CAPABILITY_MAX.md)",
+   "source": "Capability-max audit Dec 15 2026: underused AnF capabilities applied to apps/queue (CAPABILITY_MAX.md)",
    "status": "queued"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Pill action modes dry-run/guide/background/drive + step timings + confirm countdown expiry-stops",
    "date": "2026-12-16",
-   "evidence": "kevoroom/pill.py ActionModes tests; dry-run default, guide never acts, drive explicit+takeover, 30s countdown expiry never approves; FREEFALL.md",
+   "evidence": "anfroom/pill.py ActionModes tests; dry-run default, guide never acts, drive explicit+takeover, 30s countdown expiry never approves; FREEFALL.md",
    "gate": {
     "check": "Tests: dry/guide act on nothing, drive needs explicit enable, takeover stops foreground only, countdown expiry stops never approves, step durations recorded",
     "examples": [
@@ -3438,7 +3438,7 @@
     ]
    },
    "next_action": "Mode switch UI + AnF wiring screenshot proof, real-device UNVERIFIED",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF pill",
     "hands-free driving mode"
@@ -3448,13 +3448,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Numbered control selection (48 badges, 20s expiry, ambiguity skipped) + provider-change approval/name-sharing reset",
    "date": "2026-12-16",
-   "evidence": "kevoroom/numbered.py + pill wiring, tests/test_numbered.py 15 tests; OPENSKY.md; real accessibility wiring UNVERIFIED",
+   "evidence": "anfroom/numbered.py + pill wiring, tests/test_numbered.py 15 tests; OPENSKY.md; real accessibility wiring UNVERIFIED",
    "gate": {
     "check": "Tests: 48 cap, duplicate/overlap/editable/password skipped, 20s expiry, consume on select, hide/stop/window-change clears, names hidden from model by default, provider reset, model cannot change settings",
     "examples": [
@@ -3468,11 +3468,11 @@
     "outcome": "User picks an on-screen control by badge number; selection preview always needs explicit approval; consent resets when provider changes",
     "research": [
      "OpenSky primary repo verified Dec 16-17 2026, OPENSKY.md",
-     "kevoroom/pill.py action modes + confirm flow"
+     "anfroom/pill.py action modes + confirm flow"
     ]
    },
    "next_action": "AnF accessibility lookup + badge overlay with screenshot/device proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF hands-free list picking",
     "approval-mode state"
@@ -3483,12 +3483,12 @@
   {
    "allocation": [
     "AnF",
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Local workflow replay wait/expect + variables, pointer-drift, screen dedup, what-leaves table UI/API, env-key stripping, first-run no-account test, exact local commands, Esc stop/hide, update ask-before-download",
    "date": "2026-12-16",
-   "evidence": "kevoroom/desk.py + core/server dispatch + Desk what-leaves UI, tests/test_desk.py 16 tests; OPENSKY.md remainder; screenshot replica workspace proof; live acting/accessibility/device UNVERIFIED",
+   "evidence": "anfroom/desk.py + core/server dispatch + Desk what-leaves UI, tests/test_desk.py 16 tests; OPENSKY.md remainder; screenshot replica workspace proof; live acting/accessibility/device UNVERIFIED",
    "gate": {
     "check": "Core tests green (tests/test_desk.py): dry-run plans, approval parks incl. read-first second clause, signed workflow+variables, resume never re-runs earlier steps, env allowlist, bound update approvals; what-leaves screenshot replica; device proof still owed in next_action",
     "examples": [
@@ -3505,7 +3505,7 @@
     ]
    },
    "next_action": "AnF device wiring: executor, accessibility lookup, badge overlay, screenshot/device proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "optimizer audit",
     "guardrails scanner",
@@ -3517,12 +3517,12 @@
   {
    "allocation": [
     "AnF",
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Accessibility-tree-first targeting (invoke>click>screenshot), capture policy, provider matrix, local grammar, workflow share/import, update channel, crash recovery, DPI transform, keyboard path, audit chain",
    "date": "2026-12-16",
-   "evidence": "kevoroom/desk.py deeper mine + dispatch, tests/test_desk.py 23 tests; OPENSKY.md deeper mine; native a11y/invoke/device UNVERIFIED",
+   "evidence": "anfroom/desk.py deeper mine + dispatch, tests/test_desk.py 23 tests; OPENSKY.md deeper mine; native a11y/invoke/device UNVERIFIED",
    "gate": {
     "check": "Core tests green: invoke/click/screenshot routes, ambiguity fallback, capture gating, grammar follow-up window, import dry-run-only, recovery never re-acts, DPI transform, audit chain tamper detection; device proof owed in next_action",
     "examples": [
@@ -3539,7 +3539,7 @@
     ]
    },
    "next_action": "AnF device side: real accessibility tree per OS, native invoke, multi-monitor capture, temp cleanup, changed-pixel feedback; screenshot/device proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "optimizer audit",
     "guardrails scanner",
@@ -3550,13 +3550,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Target-bound allow-once approval (window/display/fingerprint, focus re-check per key), uncertain-press halt, area-local visible-effect, headless fresh-code approval, gateway URL/key hygiene, login-never-listens, clipboard restore, follow-up context, cost estimator",
    "date": "2026-12-16",
-   "evidence": "kevoroom/deskguard.py, tests/test_deskguard.py 12 tests; OPENSKY-EXHAUSTIVE.md; device UNVERIFIED",
+   "evidence": "anfroom/deskguard.py, tests/test_deskguard.py 12 tests; OPENSKY-EXHAUSTIVE.md; device UNVERIFIED",
    "gate": {
     "check": "tests/test_deskguard.py 12 tests green locally + CI Ubuntu/Windows",
     "examples": [
@@ -3574,7 +3574,7 @@
     ]
    },
    "next_action": "AnF wiring: window/display/fingerprint observations + device proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF pill confirm",
     "headless partner runs"
@@ -3584,7 +3584,7 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFSpanish",
     "shared"
@@ -3609,7 +3609,7 @@
     ]
    },
    "next_action": "Pick practice coach + design-rules gate first (shared)",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "all apps UI gate",
     "Spanish i18n"
@@ -3619,13 +3619,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Desktop control-plane core: revision envelope fencing, physical takeover deadband, HUD-excluded capture fail-closed, read-only degradation, repeat-loop guard, brain/motor/verify routing, doctor/bench shapes, MCP confirm-unreachable, ROI flicker diff",
    "date": "2026-12-16",
-   "evidence": "kevoroom/controlplane.py, tests/test_controlplane.py 30 tests; DESKDIVE.md; device UNVERIFIED",
+   "evidence": "anfroom/controlplane.py, tests/test_controlplane.py 30 tests; DESKDIVE.md; device UNVERIFIED",
    "gate": {
     "check": "tests/test_controlplane.py 30 tests green locally + CI Ubuntu/Windows",
     "examples": [
@@ -3643,7 +3643,7 @@
     ]
    },
    "next_action": "AnF wiring: real capture HUD-exclusion proof, takeover detection, overlay, device proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF pill confirm",
     "tier router",
@@ -3654,7 +3654,7 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
@@ -3677,7 +3677,7 @@
     ]
    },
    "next_action": "AnF device slices in DESKDIVE.md order, hardware proof first",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "controlplane core",
     "pill lanes",
@@ -3688,13 +3688,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Swarm budget guard: mandatory token/cost/step/agent caps, reserve-then-settle, hard stop, visible lanes",
    "date": "2026-12-17",
-   "evidence": "kevoroom/swarm.py SwarmBudget + tests; SWARM.md",
+   "evidence": "anfroom/swarm.py SwarmBudget + tests; SWARM.md",
    "gate": {
     "check": "tests/test_swarm.py budget tests",
     "examples": [
@@ -3711,7 +3711,7 @@
     ]
    },
    "next_action": "Wire into partner dispatch with UI meter screenshot proof; live run UNVERIFIED",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "lanes board",
     "overnight jobs",
@@ -3722,13 +3722,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Loopback local-endpoint connector: inference-only token, API auto-detect, model discovery with RAM fit, zero-token test",
    "date": "2026-12-17",
-   "evidence": "kevoroom/swarm.py LocalEndpoint + tests; SWARM.md",
+   "evidence": "anfroom/swarm.py LocalEndpoint + tests; SWARM.md",
    "gate": {
     "check": "tests/test_swarm.py endpoint tests",
     "examples": [
@@ -3745,7 +3745,7 @@
     ]
    },
    "next_action": "AnF settings against real laptop server, device proof UNVERIFIED",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "three-tier router",
     "model hub"
@@ -3755,13 +3755,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Taught-procedure replay core: semantic recorded steps, deterministic zero-model-call replay, per-element drift detection, repair-only-changed owner-accepted proposal, approval before submit/send/pay every run, variables only (typed values never stored), teach contract excluding secret fields, token savings meter against recorded first run",
    "date": "2026-12-17",
-   "evidence": "kevoroom/procedure.py on desk.py #77/#79 signing/classifier, tests/test_procedure.py; FREECOMPUTERUSE.md; real browser/page/model UNVERIFIED",
+   "evidence": "anfroom/procedure.py on desk.py #77/#79 signing/classifier, tests/test_procedure.py; FREECOMPUTERUSE.md; real browser/page/model UNVERIFIED",
    "gate": {
     "check": "tests/test_procedure.py green locally + CI Ubuntu/Windows: mock model raises if called on unchanged page, one call for one renamed button, submit parks every run including after repair",
     "examples": [
@@ -3779,7 +3779,7 @@
     ]
    },
    "next_action": "AnF wiring: executor + probe + teach capture + pill prompts, laptop device proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF hands-free routines",
     "wake and leave-by slice",
@@ -3791,11 +3791,11 @@
   {
    "allocation": [
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Procedure remainder: AnF executor/probe/teach capture, find-a-procedure from spoken request (English/Spanish/French, missing variables only), written-steps parser, version history with restore and success rate, upload file-alias parameters, keep-a-completed-run, demonstrate-one-step, origin approval and private-address guard for browser acting",
    "date": "2026-12-17",
-   "evidence": "Queued Dec 17 2026 from FREECOMPUTERUSE.md; core built in kevoroom/procedure.py, device UNVERIFIED",
+   "evidence": "Queued Dec 17 2026 from FREECOMPUTERUSE.md; core built in anfroom/procedure.py, device UNVERIFIED",
    "gate": {
     "check": "Laptop proof: taught procedure replays on a real page at 0 model calls, renamed control repairs with one call and owner tap, secret field pauses, submit parks",
     "examples": [
@@ -3813,7 +3813,7 @@
     ]
    },
    "next_action": "AnF executor/probe slice behind the pill confirm, synthetic local pages first, then laptop proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "numbered controls",
     "control-plane envelope fencing",
@@ -3828,7 +3828,7 @@
    ],
    "capability": "Audit safe core: sharing verbs EN/ES/FR, challenge pause, screenshot masking, trash-first delete, basket-terminal cart, consent-default-No, rate ledger, identity and license contracts",
    "date": "2026-12-17",
-   "evidence": "kevoroom/safecore.py + desk sharing verbs + foldmap typed ports, tests green Dec 17 2026; live/device UNVERIFIED",
+   "evidence": "anfroom/safecore.py + desk sharing verbs + foldmap typed ports, tests green Dec 17 2026; live/device UNVERIFIED",
    "gate": {
     "check": "tests/test_safecore.py green: three-language sharing, unmaskable secret blocks, Enter never consents, within-tier failover only",
     "examples": [
@@ -3842,11 +3842,11 @@
     "outcome": "19 deterministic safety contracts shared once, each app takes its slice; unknown is unverified and no default consents",
     "research": [
      "AUDIT_DEC17.md",
-     "kevoroom/desk.py, swarm.py, deskguard.py existing scope"
+     "anfroom/desk.py, swarm.py, deskguard.py existing scope"
     ]
    },
    "next_action": "Wire slices into AnF acting side; user device look",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Dec 17 2026 audit, AUDIT_DEC17.md built 1-19",
    "status": "built"
@@ -3854,7 +3854,7 @@
   {
    "allocation": [
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Audit queued desktop: own agent cursor, inline preview, keychain, print-config/stdout, worker isolation, FCU origin fixtures",
    "date": "2026-12-17",
@@ -3876,7 +3876,7 @@
     ]
    },
    "next_action": "AnF-side acting surfaces with screenshot proof; keychain needs user machine",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Dec 17 2026 audit",
    "status": "queued"
@@ -3905,7 +3905,7 @@
     ]
    },
    "next_action": "One slice at a time, screenshot proof each",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Dec 17 2026 audit",
    "status": "queued"
@@ -3934,7 +3934,7 @@
     ]
    },
    "next_action": "Citations fixture first; bandit never crosses privacy tier",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Dec 17 2026 audit",
    "status": "queued"
@@ -3963,7 +3963,7 @@
     ]
    },
    "next_action": "Resume/fork on real session store; render on user machine",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Dec 17 2026 audit",
    "status": "queued"
@@ -3972,7 +3972,7 @@
    "allocation": [
     "AnFSpanish",
     "AnFBooks",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Audit queued app slices: Spanish speak-to-type, Books voice search/notes, Open Library monthly/yearly, guard ops + corrections inbox",
    "date": "2026-12-17",
@@ -3994,14 +3994,14 @@
     ]
    },
    "next_action": "Per-app slices in their own repos, device verdict",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Dec 17 2026 audit",
    "status": "queued"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Audit queued intake and bookkeeping: Context7/REA/treg allowlists, partial-transcript recovery, long-pause replay, auth redaction in traces",
    "date": "2026-12-17",
@@ -4023,18 +4023,18 @@
     ]
    },
    "next_action": "Verify each allowlist source; trace fixtures with fake auth material",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Dec 17 2026 audit",
    "status": "queued"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Guard pilot: 25-rule shadow-first manifest, catastrophic-only blocking",
    "date": "2026-12-17",
-   "evidence": "KevoRoom #67 merged 2026-12-15 (GitHub API verified Dec 17); second independent reviewer still owed, rollout queued",
+   "evidence": "AnFRoom #67 merged 2026-12-15 (GitHub API verified Dec 17); second independent reviewer still owed, rollout queued",
    "gate": {
     "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
     "examples": [
@@ -4051,18 +4051,18 @@
     ]
    },
    "next_action": "Rollout AnFSpanish, AnFBooks, AnF split; second reviewer",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Reel studio core: original style, storyboard, captions",
    "date": "2026-12-17",
-   "evidence": "KevoRoom #68 merged 2026-12-15 (API verified Dec 17); render queued, device UNVERIFIED",
+   "evidence": "AnFRoom #68 merged 2026-12-15 (API verified Dec 17); render queued, device UNVERIFIED",
    "gate": {
     "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
     "examples": [
@@ -4079,7 +4079,7 @@
     ]
    },
    "next_action": "Reel render slice",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
    "status": "built"
@@ -4090,7 +4090,7 @@
    ],
    "capability": "Voice guide core: parser, confirmation, pointing labels",
    "date": "2026-12-17",
-   "evidence": "KevoRoom #64 merged 2026-12-15 (API verified Dec 17); live voice UNVERIFIED",
+   "evidence": "AnFRoom #64 merged 2026-12-15 (API verified Dec 17); live voice UNVERIFIED",
    "gate": {
     "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
     "examples": [
@@ -4107,7 +4107,7 @@
     ]
    },
    "next_action": "AnF wiring + device look",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
    "status": "built"
@@ -4118,7 +4118,7 @@
    ],
    "capability": "Five-repos harvest: original cores, gated queue",
    "date": "2026-12-17",
-   "evidence": "KevoRoom #65 merged 2026-12-15 (API verified Dec 17)",
+   "evidence": "AnFRoom #65 merged 2026-12-15 (API verified Dec 17)",
    "gate": {
     "check": "Merged PR green on GitHub API; device/live verdict still UNVERIFIED where stated",
     "examples": [
@@ -4135,7 +4135,7 @@
     ]
    },
    "next_action": "Land gated slices per repo",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
    "status": "built"
@@ -4163,7 +4163,7 @@
     ]
    },
    "next_action": "Monthly/yearly shelves; device look",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
    "status": "built"
@@ -4191,7 +4191,7 @@
     ]
    },
    "next_action": "User device look; release on tap",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
    "status": "built"
@@ -4219,20 +4219,20 @@
     ]
    },
    "next_action": "User's actual book on phone is the verdict",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Registry drift fix Dec 17 2026 (merged earlier, never registered)",
    "status": "built"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Foldable codebase map + dry-run simulation: AST map to estimated token budget, secret-like text redacted (not a guarantee), unfold on demand, simulate parks approval and unlisted actions",
    "date": "2026-12-17",
-   "evidence": "kevoroom/foldmap.py + tests/test_foldmap.py; FOLDMAP.md",
+   "evidence": "anfroom/foldmap.py + tests/test_foldmap.py; FOLDMAP.md",
    "gate": {
     "check": "tests/test_foldmap.py",
     "examples": [
@@ -4250,7 +4250,7 @@
     ]
    },
    "next_action": "Canvas journal screenshot, fold_map in partner briefs, JS/Rust maps, device UNVERIFIED",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "partner briefs",
     "clean-core audit",
@@ -4261,13 +4261,13 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "shared"
    ],
    "capability": "Desk-flow core: six-clock timing, per-app notes, capture scope, partial-transcript intake, streamed command lines, typed decider floor, one acting slot, locality inheritance, companion honesty",
    "date": "2026-12-17",
-   "evidence": "kevoroom/deskflow.py, tests/test_deskflow.py 29 tests; FREEFALL-EXHAUSTIVE.md missed-count audit; device UNVERIFIED",
+   "evidence": "anfroom/deskflow.py, tests/test_deskflow.py 29 tests; FREEFALL-EXHAUSTIVE.md missed-count audit; device UNVERIFIED",
    "gate": {
     "check": "tests/test_deskflow.py green: missing clock stays empty, cut or rejected line never acts, decider timeout asks, local planner forces local routes",
     "examples": [
@@ -4285,7 +4285,7 @@
     ]
    },
    "next_action": "AnF wiring: real clocks, capture scope, speech intake and input slot on the laptop, device proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF pill",
     "voice intake",
@@ -4297,7 +4297,7 @@
   {
    "allocation": [
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Freefall remainder: structured confirm and mode UI, speech and microphone device slices, paste provenance, prompt-injection provenance tiers",
    "date": "2026-12-17",
@@ -4318,7 +4318,7 @@
     ]
    },
    "next_action": "Gated slices: structured confirm UI, AnF speech device proof, paste and injection provenance",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF pill",
     "guard hooks",
@@ -4329,7 +4329,7 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF"
    ],
    "capability": "Honest choice core: motion vocabulary, picker cost honesty, mode chips, needs-you, spend envelope, thread/briefing/board, hardware arithmetic",
@@ -4351,7 +4351,7 @@
     ]
    },
    "next_action": "UI slices with screenshot/clip proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "swarm budget",
     "gitread board",
@@ -4363,7 +4363,7 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF"
    ],
    "capability": "Honest choice remainder: dictation fallback, A/B playheads, inspirations, picks, KV budget, false-refusal eval, device motion",
@@ -4385,7 +4385,7 @@
     ]
    },
    "next_action": "Gated UI/device slices per doc",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "swarm budget",
     "gitread board",
@@ -4397,12 +4397,12 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Design gate core: problem-first brief, tokens, all states, contrast, screenshot proof, honest css audit",
    "date": "2026-12-17",
-   "evidence": "KevoRoom PR #89, DESIGN_GATE.md 34 items 0 missed of those obtained; review found omission bypass and a vacuous own-css pass, both fixed with regressions; visual UNVERIFIED until user real-device judgement, library only, not yet wired into server or PR checks",
+   "evidence": "AnFRoom PR #89, DESIGN_GATE.md 34 items 0 missed of those obtained; review found omission bypass and a vacuous own-css pass, both fixed with regressions; visual UNVERIFIED until user real-device judgement, library only, not yet wired into server or PR checks",
    "gate": {
     "check": "Design gate tests green in CI: omission and malformed briefs fail, var and rem css is really audited, visual stays UNVERIFIED",
     "examples": [
@@ -4420,7 +4420,7 @@
     ]
    },
    "next_action": "Wire into room server / PR checks and token cleanup (queued entry); user real-device taste verdict",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF briefing and themes",
     "AnFBooks book page",
@@ -4431,7 +4431,7 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "AnF",
     "AnFBooks",
     "AnFSpanish"
@@ -4455,8 +4455,8 @@
      "UI.md screenshot proof rule Dec 13 2026"
     ]
    },
-   "next_action": "KevoRoom wiring and token cleanup first; AnFBooks after voice verdict, AnFSpanish after current round",
-   "owner": "kevo",
+   "next_action": "AnFRoom wiring and token cleanup first; AnFBooks after voice verdict, AnFSpanish after current round",
+   "owner": "anf",
    "reuse_candidates": [
     "visual-grounding UI proof",
     "ui-skills accessibility audit",
@@ -4467,7 +4467,7 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Motion UI shared core: tokens, async button, rolling numbers, make-room lists, exits, reduced motion, springs, carry contract, gate proof",
@@ -4490,7 +4490,7 @@
     ]
    },
    "next_action": "Per-app slices in the queued entry; user real-device taste verdict",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF repair and reminders",
     "AnFBooks cover and import",
@@ -4504,9 +4504,9 @@
     "AnF",
     "AnFBooks",
     "AnFSpanish",
-    "KevoRoom"
+    "AnFRoom"
    ],
-   "capability": "Motion per-app slices: AnF low-power and repair, AnFBooks cover carry pilot, AnFSpanish progress and review, KevoRoom queue pill and confirms, native and haptics",
+   "capability": "Motion per-app slices: AnF low-power and repair, AnFBooks cover carry pilot, AnFSpanish progress and review, AnFRoom queue pill and confirms, native and haptics",
    "date": "2026-12-17",
    "evidence": "MOTION_UI.md queued slices and 5 queued lessons (caption-sync content, list hierarchy, task card ask plus outcome, haptics, device taste); carry is contract only; frame timing on 8 GB laptop and phone UNVERIFIED",
    "gate": {
@@ -4525,8 +4525,8 @@
      "MOTION_UI.md accounting; #88 motion vocabulary and #89 design gate read first"
     ]
    },
-   "next_action": "KevoRoom queue pill and confirms or AnFBooks carry pilot first, after voice verdict; no release on motion alone",
-   "owner": "kevo",
+   "next_action": "AnFRoom queue pill and confirms or AnFBooks carry pilot first, after voice verdict; no release on motion alone",
+   "owner": "anf",
    "reuse_candidates": [
     "design gate wiring",
     "visual-grounding UI proof",
@@ -4543,14 +4543,14 @@
    "date": "2026-12-17",
    "evidence": "31 routes named with reasons in motion_ui.REJECTED; measured demo failures include a morph 1.1s later than a text swap, 34-36px sole control, 3.38:1 success green, 700ms stagger and a stale count",
    "next_action": "none; gate refuses these shapes, revisit only with device evidence and a safer route",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [],
    "source": "Dec 17 2026 nine-video motion study, MOTION_UI.md",
    "status": "rejected"
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Ten-video batch core: involvement router, glossary, evidence and release proof, security ledger, job lifecycle, dictation trio, coding lane",
@@ -4573,7 +4573,7 @@
     ]
    },
    "next_action": "Queued per-app and native slices (next entry); wire into room server with screenshot proof",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF pill and dictation",
     "AnFBooks karaoke and narration queue",
@@ -4587,7 +4587,7 @@
     "AnF",
     "AnFBooks",
     "AnFSpanish",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Ten-video remainder: 18 native and per-app slices (dictation, teach overlay, karaoke UI, inspector, ledger population, briefing cards)",
    "date": "2026-12-17",
@@ -4609,7 +4609,7 @@
     ]
    },
    "next_action": "AnF dictation and overlay when laptop proof is possible; Books after voice verdict; DAP/ACP deferred with no consumer",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "visual-grounding UI proof",
     "design gate wiring"
@@ -4625,7 +4625,7 @@
    "date": "2026-12-17",
    "evidence": "BATCH_DEC17_TEN.md: 32 rejected in inspections; 35B 1-bit roughly 10-11 GB against 8.3 GB machine, five of nine free repos not truly free, vendor benchmarks inconsistent",
    "next_action": "Revisit only on bigger hardware or a licence change, with fresh primary evidence",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "local dictation gold, built as contracts",
     "audit method leads-not-proof, built as ledger"
@@ -4636,7 +4636,7 @@
   {
    "allocation": [
     "shared",
-    "KevoRoom",
+    "AnFRoom",
     "AnF"
    ],
    "capability": "Honest video provider catalogue + BYO quota ledger: credits-not-videos math, rights/private/stale gates, manual prompt pack, no evasion",
@@ -4659,7 +4659,7 @@
     ]
    },
    "next_action": "Reel-studio UI picker + ledger wiring gated",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "spend envelope",
     "reel studio export disclosure"
@@ -4691,7 +4691,7 @@
     ]
    },
    "next_action": "Revisit only with published quotas and clear terms",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "Vheer terms as rights benchmark"
    ],
@@ -4704,7 +4704,7 @@
    ],
    "capability": "Privacy defense core: surveillance refusal, passkey-first auth choice, private typing, screen privacy, camera indicator, public-typing and share checklists, design-gate privacy states",
    "date": "2026-12-17",
-   "evidence": "PRIVACY_DEFENSE.md; kevoroom/privacy_defense.py reuses procedure.is_secret_field, 24 tests incl. refusal and fail-closed unknowns; device UNVERIFIED",
+   "evidence": "PRIVACY_DEFENSE.md; anfroom/privacy_defense.py reuses procedure.is_secret_field, 24 tests incl. refusal and fail-closed unknowns; device UNVERIFIED",
    "gate": {
     "check": "Unit tests green incl. surveillance refusal however dressed, unknown never a pass, core checklist items cannot be na; device proof per slice before done",
     "examples": [
@@ -4722,7 +4722,7 @@
     ]
    },
    "next_action": "Per-app wiring slices with device proof; second independent reviewer owed",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "capture banner and lifecycle entries",
     "per-source privacy panel",
@@ -4736,9 +4736,9 @@
     "AnF",
     "AnFBooks",
     "AnFSpanish",
-    "KevoRoom"
+    "AnFRoom"
    ],
-   "capability": "Privacy defense per-app slices: AnF indicator/gate/idle lock and owner-drawn redaction, Books generic notifications and FLAG_SECURE secret screens, Spanish private fields and share-check, KevoRoom PWA blur/re-lock and checklist UI",
+   "capability": "Privacy defense per-app slices: AnF indicator/gate/idle lock and owner-drawn redaction, Books generic notifications and FLAG_SECURE secret screens, Spanish private fields and share-check, AnFRoom PWA blur/re-lock and checklist UI",
    "date": "2026-12-17",
    "evidence": "PRIVACY_DEFENSE.md queued list with proof per slice; every device surface UNVERIFIED",
    "gate": {
@@ -4757,8 +4757,8 @@
      "Repo state Dec 17: deskflow capture scope, safecore masking, procedure classifier, listening state, design gate; display and auth side missing"
     ]
    },
-   "next_action": "KevoRoom PWA blur first (no device dependency), then phone slices when proof is possible",
-   "owner": "kevo",
+   "next_action": "AnFRoom PWA blur first (no device dependency), then phone slices when proof is possible",
+   "owner": "anf",
    "reuse_candidates": [
     "design gate PR wiring",
     "safecore masking plan"
@@ -4774,7 +4774,7 @@
    "date": "2026-12-17",
    "evidence": "PRIVACY_DEFENSE.md: claim N=1 unproven magnitude, lab conditions stated; refusal encoded in request_decision with tests, not just prose",
    "next_action": "Never revisit the inference routes; revisit only defense evidence as platform APIs change",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "demo literacy checklist, built",
     "owner-confirmed share-check, built"
@@ -4788,7 +4788,7 @@
    ],
    "capability": "Monetization-later parked gate: validation evidence tiers, honest net MRR, churn/CAC/distribution arithmetic, lock-in and demo-claim checks",
    "date": "2026-12-17",
-   "evidence": "MONETIZATION_LATER.md; kevoroom/monetization_gate.py, 18 tests; no SaaS/signup/spending",
+   "evidence": "MONETIZATION_LATER.md; anfroom/monetization_gate.py, 18 tests; no SaaS/signup/spending",
    "gate": {
     "check": "Unit tests green: parked by default, AI idea stays hypothesis, gross never income, unknown churn/export never passes",
     "examples": [
@@ -4806,7 +4806,7 @@
     ]
    },
    "next_action": "Nothing until the user unparks with a business plan and own platform",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "spend envelope, built",
     "free-tier traps, built",
@@ -4823,7 +4823,7 @@
    "date": "2026-12-17",
    "evidence": "Terms section 11 vs stale blog claims; fees, payout holds, suspension and liability terms in MONETIZATION_LATER.md",
    "next_action": "Revisit only a vendor whose primary terms pass the lock-in gate",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "demo claim check, built"
    ],
@@ -4832,12 +4832,12 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Token lifecycle + Host/Origin validation: rotate/revoke/revoke-all with zero-default grace, hashed id-prefixed tokens, expiry, auth-failure limits, webhook secret overlap, Host allowlist anti-rebinding, exact-origin CORS, no-Origin Bearer partner API",
    "date": "2026-12-17",
-   "evidence": "HARDENING.md; kevoroom/tokens.py + hardening.WebPolicy, 20 tests; live partners/laptop/tunnel UNVERIFIED",
+   "evidence": "HARDENING.md; anfroom/tokens.py + hardening.WebPolicy, 20 tests; live partners/laptop/tunnel UNVERIFIED",
    "gate": {
     "check": "Unit tests green: old token dead at once by default and after grace, revoked/revoke-all fail, hash-only storage, owner-only, rebinding and cross-origin refused, partner Bearer without Origin works",
     "examples": [
@@ -4854,8 +4854,8 @@
      "PR #74 inspected first: agent-graph only, no overlap"
     ]
    },
-   "next_action": "Owner rotates the exposed key at its service and in the room; configure tunnel hostname in KEVOROOM_ALLOWED_HOSTS before live tunnel use; device/live verification",
-   "owner": "kevo",
+   "next_action": "Owner rotates the exposed key at its service and in the room; configure tunnel hostname in ANFROOM_ALLOWED_HOSTS before live tunnel use; device/live verification",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF local server Host/Origin",
     "AnFBooks local server",
@@ -4870,11 +4870,11 @@
    ],
    "capability": "Name-checklist gate: dated sourced name records, 8-check public checklist, descriptive-tail/contained-mark/speech warnings, private/public-branding/commercial escalation, 90-day staleness, attorney-record-only commercial path",
    "date": "2026-12-17",
-   "evidence": "NAME_CHECK.md; kevoroom/name_gate.py, 20 tests; six current names seeded with Dec 17 evidence, anfbooks.com unknown registrant flagged; not legal advice, UI wiring UNVERIFIED",
+   "evidence": "NAME_CHECK.md; anfroom/name_gate.py, 20 tests; six current names seeded with Dec 17 evidence, anfbooks.com unknown registrant flagged; not legal advice, UI wiring UNVERIFIED",
    "gate": {
     "check": "Unit tests green: clear and available refused as statuses and unconfirmed claims, surface beats intention, stale or missing refuse public, unknowns never pass commercial, all six current names refused for store, merch, paid and launch",
     "examples": [
-     "Kevo private recorded with the registered lock-app collision named; KevoRoom public repo needs the user's explicit acknowledgement",
+     "AnF private recorded with the registered lock-app collision named; AnFRoom public repo needs the user's explicit acknowledgement",
      "AnFSpanish, cleanest of the set, still refused in a store without an attorney record"
     ],
     "interview": {
@@ -4888,7 +4888,7 @@
     ]
    },
    "next_action": "User answers whether anfbooks.com is theirs; counsel only if a public/commercial day ever comes",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "monetization parked gate, built",
     "ship check before public surfaces",
@@ -4903,9 +4903,9 @@
    ],
    "capability": "Rejected: name squatting, impersonation, trademark-evading misspellings, purchase/signup/reservation/auto-org automation, treating 404 or none-found as clear/available, using the registered symbol",
    "date": "2026-12-17",
-   "evidence": "Refused in code with tests in kevoroom/name_gate.py; no purchase, signup or reservation was made or automated",
+   "evidence": "Refused in code with tests in anfroom/name_gate.py; no purchase, signup or reservation was made or automated",
    "next_action": "None; a genuinely coined name plus counsel is the only public/commercial path",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "evasion check, built"
    ],
@@ -4914,12 +4914,12 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Local-first reel pipeline core: ffprobe spec, local Whisper contract with cloud refused by default, plan-first EDL with pause pads, flagged fillers and retake review, two-pass loudnorm, ASS karaoke captions in the safe zone, preview-then-final FFmpeg export gated on approval and music licence",
    "date": "2026-12-17",
-   "evidence": "REEL_PIPELINE.md; kevoroom/reel_pipeline.py, 45 tests including review-blocker regressions (filter injection, overwrite spellings, real caption wrapping, computed self-eval); generated argv rendered a synthetic clip on FFmpeg 8.1.2 and worst-case text pixels measured inside the safe zone at 1080x1920; real speech, Whisper accuracy, phone look and laptop speed UNVERIFIED",
+   "evidence": "REEL_PIPELINE.md; anfroom/reel_pipeline.py, 45 tests including review-blocker regressions (filter injection, overwrite spellings, real caption wrapping, computed self-eval); generated argv rendered a synthetic clip on FFmpeg 8.1.2 and worst-case text pixels measured inside the safe zone at 1080x1920; real speech, Whisper accuracy, phone look and laptop speed UNVERIFIED",
    "gate": {
     "check": "Unit tests green: 60-80ms pads, fillers flagged never auto-cut, source overwrite refused, approval and render-on-yes enforced, ASS timing and safe zone, Spanish accents preserved, captions remapped to edited timeline, unlicensed music blocks, cloud STT refused by default",
     "examples": [
@@ -4937,7 +4937,7 @@
     ]
    },
    "next_action": "AnF execution slice and a real clip judged by the user's ears and eyes",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF execution and preview",
     "AnFSpanish caption check"
@@ -4970,7 +4970,7 @@
     ]
    },
    "next_action": "Build AnF wiring when a real clip is ready to judge it",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "reel_pipeline core, built"
    ],
@@ -4985,7 +4985,7 @@
    "date": "2026-12-17",
    "evidence": "Refused in code and REEL_PIPELINE.md with dated primary-source verdicts; nothing installed, no signup, no spending, no audio uploaded",
    "next_action": "None unless the user asks, and then only pinned, hashed, telemetry-off, no sign-in, no cloud audio",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "tool verdict table in REEL_PIPELINE.md"
    ],
@@ -4994,12 +4994,12 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Always-on plumbing core: idempotent event inbox with leased claims, code-owned wall-clock DST-safe timers with missed-occurrence grace, parked approvals storing exact arguments plus hash where the owner's yes executes that call, outbox with SILENT and an uncertain crash window never auto-resent, independent keep-or-revert eval verdicts, grounded-number turn checks, live/skeleton/fake-only status honesty",
    "date": "2026-12-17",
-   "evidence": "ALWAYS_ON.md; kevoroom/alwayson.py plus Room facade, 27 tests (duplicate once and mismatch flagged, DST spring/fall/gap/ambiguous in IANA and built-in table, years of downtime never disables a series, stale one-shot expires named, tampered arguments refused, expired approval, retry with no double send, uncertain never auto-resent, self-grading refused, skipped judge blocked, fake evidence never live); fake clocks and fakes only, live partners/channels/morning UNVERIFIED",
+   "evidence": "ALWAYS_ON.md; anfroom/alwayson.py plus Room facade, 27 tests (duplicate once and mismatch flagged, DST spring/fall/gap/ambiguous in IANA and built-in table, years of downtime never disables a series, stale one-shot expires named, tampered arguments refused, expired approval, retry with no double send, uncertain never auto-resent, self-grading refused, skipped judge blocked, fake evidence never live); fake clocks and fakes only, live partners/channels/morning UNVERIFIED",
    "gate": {
     "check": "Unit tests green as listed in evidence; one waiting list instead of approval drip; no executor or sender bundled",
     "examples": [
@@ -5016,7 +5016,7 @@
     ]
    },
    "next_action": "Wire the ticker and waiting list into the server, then a live partner morning judged by the user",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF wake schedule core",
     "AnFBooks and AnFSpanish grounded checks"
@@ -5027,7 +5027,7 @@
   {
    "allocation": [
     "AnF",
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Always-on wiring and AnF slices: server ticker and waiting-list UI, OS alarm backstop under the wake slice, deterministic memory vetoes, tools-off final answer with time and no-progress stops, turn checks in the morning report",
    "date": "2026-12-17",
@@ -5048,7 +5048,7 @@
     ]
    },
    "next_action": "Server ticker first, then AnF memory vetoes",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "alwayson core, built"
    ],
@@ -5062,7 +5062,7 @@
    ],
    "capability": "Grounded AI answers and Spanish trigger testing: every number in a summary or answer appears in the source text or is named ungrounded, n/a honest; Spanish intent and trigger matching tested in Spanish with and without accents, voseo and regional forms",
    "date": "2026-12-17",
-   "evidence": "Queued in ALWAYS_ON.md; grounded_numbers core built and tested in KevoRoom, per-app wiring and device proof UNVERIFIED",
+   "evidence": "Queued in ALWAYS_ON.md; grounded_numbers core built and tested in AnFRoom, per-app wiring and device proof UNVERIFIED",
    "gate": {
     "check": "Per-app tests: invented page or chapter number caught, n/a when no numbers; Spanish trigger suite green with accents absent",
     "examples": [
@@ -5079,7 +5079,7 @@
     ]
    },
    "next_action": "Build when each app's AI answer surface is next touched",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "alwayson grounded_numbers"
    ],
@@ -5094,7 +5094,7 @@
    "date": "2026-12-17",
    "evidence": "Refused in ALWAYS_ON.md and in code where applicable (skipped judge blocked, self-grading refused, unknown zones refused); nothing installed, no signup, no spending",
    "next_action": "None unless the user asks, and then only local, measured and gated",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "refused list in ALWAYS_ON.md"
    ],
@@ -5103,12 +5103,12 @@
   },
   {
    "allocation": [
-    "KevoRoom",
+    "AnFRoom",
     "shared"
    ],
    "capability": "Factory review rounds: surface-routed lenses (code always, security sensitive, ux+ui only UI, n/a named), red checks refused before review, SHA-pinned verdicts, wait-all with pending named, max 2 reworks then an auto needs-human card with exact questions, escalation surfaces to the owner even on all PASS, markdown job export, server tools and lens-chip cards wired in the same PR",
    "date": "2026-12-17",
-   "evidence": "FACTORY.md; kevoroom/factory.py plus Room facade, server TOOLS and card UI, 12 tests (routing and typo, red refused, stale SHA, self-review refused, wait-all 3 of 4, duplicate refused, cap then card, all-PASS signing escalates, unmet wins, builder ask resumes without lens bypass, plain verify bypass refused, public refused, board/export/dashboard/tools, existing paths unchanged); live partners and real-device UI UNVERIFIED",
+   "evidence": "FACTORY.md; anfroom/factory.py plus Room facade, server TOOLS and card UI, 12 tests (routing and typo, red refused, stale SHA, self-review refused, wait-all 3 of 4, duplicate refused, cap then card, all-PASS signing escalates, unmet wins, builder ask resumes without lens bypass, plain verify bypass refused, public refused, board/export/dashboard/tools, existing paths unchanged); live partners and real-device UI UNVERIFIED",
    "gate": {
     "check": "Unit tests green as listed in evidence; factory never merges; Gate, green CI and owner unchanged",
     "examples": [
@@ -5125,7 +5125,7 @@
     ]
    },
    "next_action": "Run one real multi-round job with partner reviewers, then link the pinned SHA to the Gate proposal",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "AnF, AnFBooks and AnFSpanish surface routing later; UI touched means screenshot lens"
    ],
@@ -5134,7 +5134,7 @@
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Factory companions, named out of scope: parked-approval executor wiring, always-on server routes, intake agent, cost and time per job, concurrency scheduler, cross-family reviewer enforcement, auto-assigning reviewers, per-app slices, COORDINATION single-writer process change (owner decision)",
    "date": "2026-12-17",
@@ -5155,7 +5155,7 @@
     ]
    },
    "next_action": "Slice after one real factory job proves the round machine",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "alwayson parked approvals",
     "runner worktrees"
@@ -5171,7 +5171,7 @@
    "date": "2026-12-17",
    "evidence": "Refused in FACTORY.md and in code where applicable (factory never merges, no bypass through verify or owner approve); nothing copied",
    "next_action": "None unless the user asks, and then only gated",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "refused list in FACTORY.md"
    ],
@@ -5180,7 +5180,7 @@
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Incoming request queue core: verbatim outside requests with declared app and kind, deterministic ready or needs-details with named missing fields and fixed questions, follow-up re-triage, owner queue, partner drafts parked hash-exact so only the owner yes can queue a reply, reserved outbox path",
    "date": "2026-12-17",
@@ -5201,7 +5201,7 @@
     ]
    },
    "next_action": "Independent review, then wiring only when a real channel needs it",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "alwayson approvals and outbox, reused"
    ],
@@ -5210,7 +5210,7 @@
   },
   {
    "allocation": [
-    "KevoRoom"
+    "AnFRoom"
    ],
    "capability": "Request queue wiring: GitHub issues adapter first and apps email second with their own auth review, owner queue UI, ready request to Prompt Pyramid gated task, export and retention decisions for personal data",
    "date": "2026-12-17",
@@ -5231,7 +5231,7 @@
     ]
    },
    "next_action": "GitHub issues adapter when the user wants a live channel",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "github_sync provenance, requests core"
    ],
@@ -5246,7 +5246,7 @@
    "date": "2026-12-17",
    "evidence": "Refused in REQUESTS.md and in code where applicable (reserved reply path, unknown never ready, secret-like original refused whole); nothing installed, no signup, no spending",
    "next_action": "None unless the user asks, and then only owner-approved and gated",
-   "owner": "kevo",
+   "owner": "anf",
    "reuse_candidates": [
     "refused list in REQUESTS.md"
    ],
@@ -5268,7 +5268,7 @@
   },
   {
    "date": "2026-12-07",
-   "rule": "Ponytail: smallest change that fully solves it; main locked branch+PR; merge only green one at a time; evidence or UNVERIFIED",
+   "rule": "Ponytail: full scope, no excess where less does the same job, never limits scope; main locked branch+PR; merge only green one at a time; evidence or UNVERIFIED",
    "source": "User standing rules"
   },
   {
@@ -5294,7 +5294,7 @@
   {
    "date": "2026-12-13",
    "rule": "UI quality gate (Dec 13 2026): no UI work is Done without desktop+mobile screenshot proof judged against a real example; one primary thing per screen, design tokens, decluttered front door, consistent components, accessibility/reduced-motion. Root cause of bad UI: function-first, no design system, feature cramming, no visual QA",
-   "source": "User Dec 13 2026 KevoRoom UI"
+   "source": "User Dec 13 2026 AnFRoom UI"
   },
   {
    "date": "2026-12-13",
@@ -5308,7 +5308,7 @@
   {
    "date": "2026-12-13",
    "rule": "Local-AI safety (Dec 13 video): right-size the model (smallest that does the task); local != safe if exposed — bind 127.0.0.1 only, never 0.0.0.0/LAN, Ollama expose off, remote via HTTPS tunnel/proxy to localhost; model weights data-only .gguf/.safetensors (+ears .onnx) with pinned SHA-256, pickle-family (.pkl/.pt/.pth/.bin/.ckpt/.joblib), executables and archives refused, trust_remote_code always OFF; free tokens but RAM/battery/heat real, honest RAM tiers (<16GB escalation can page/slow, 8GB = small always-on brain)",
-   "source": "User video Dec 13 2026; audit AnF #399, KevoRoom #29, OmniRoute loopback fix"
+   "source": "User video Dec 13 2026; audit AnF #399, AnFRoom #29, OmniRoute loopback fix"
   },
   {
    "date": "2026-12-13",

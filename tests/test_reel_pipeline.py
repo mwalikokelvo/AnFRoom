@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from kevoroom import reel_pipeline as rp
+from anfroom import reel_pipeline as rp
 
 SHA = "a" * 64
 

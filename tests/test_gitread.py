@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from kevoroom.core import Room
-from kevoroom.server import dispatch
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.core import Room
+from anfroom.server import dispatch
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 
 def git(path, *args):
@@ -27,7 +27,7 @@ class GitReadTest(unittest.TestCase):
         (self.repo / "a.txt").write_text("one\ntwo\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-m", "first")
-        git(self.repo, "checkout", "-b", "kevo/feature")
+        git(self.repo, "checkout", "-b", "anf/feature")
         (self.repo / "a.txt").write_text("one\ntwo\nthree\n")
         (self.repo / "b.txt").write_text("bee\n")
         git(self.repo, "add", ".")
@@ -36,14 +36,14 @@ class GitReadTest(unittest.TestCase):
         (self.repo / "c.txt").write_text("see\n")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-m", "main work")
-        git(self.repo, "branch", "kevo-never-merge")
+        git(self.repo, "branch", "anf-never-merge")
         # WIP + stash + worktree
         (self.repo / "a.txt").write_text("one\ntwo\nwip\n")
         (self.repo / "untracked.txt").write_text("new\n")
         git(self.repo, "stash", "push", "--", "a.txt")
         (self.repo / "a.txt").write_text("one\ntwo\ndirty\n")
         self.wt = Path(self.tmp.name) / "wt"
-        git(self.repo, "worktree", "add", str(self.wt), "kevo/feature")
+        git(self.repo, "worktree", "add", str(self.wt), "anf/feature")
 
         self.room = Room(":memory:")
         self.owner_reg = self.room.register_agent("owner", "owner")
@@ -55,7 +55,7 @@ class GitReadTest(unittest.TestCase):
         self.room.add_member(self.owner, "ops", self.bot["agent_id"])
         self.room.git_register_repo(
             self.owner, "Demo", str(self.repo), "mwalikokelvo/Demo",
-            never_merge=["kevo-never-merge"])
+            never_merge=["anf-never-merge"])
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -71,10 +71,10 @@ class GitReadTest(unittest.TestCase):
         self.assertTrue(all("lane" in c for c in ov["commits"]))
         branches = {b["name"]: b for b in ov["branches"]}
         self.assertTrue(branches["main"]["locked"])
-        self.assertTrue(branches["kevo-never-merge"]["never_merge"])
+        self.assertTrue(branches["anf-never-merge"]["never_merge"])
         self.assertIn("a.txt", ov["wip"]["unstaged"])
         self.assertIn("untracked.txt", ov["wip"]["untracked"])
-        self.assertTrue(any(w.get("branch") == "kevo/feature"
+        self.assertTrue(any(w.get("branch") == "anf/feature"
                             for w in ov["worktrees"]))
         self.assertEqual(len(ov["stashes"]), 1)
         # Read-only proof: HEAD and status unchanged after reads.
@@ -91,7 +91,7 @@ class GitReadTest(unittest.TestCase):
         self.assertEqual(detail["subject"], "feature work")
         self.assertIn("three", detail["diff"])
         diff = self.room.git_diff_between(
-            self.owner, "Demo", "main", "kevo/feature")
+            self.owner, "Demo", "main", "anf/feature")
         self.assertIn("b.txt", diff["stat"] + diff["diff"])
         hist = self.room.git_file_history(self.owner, "Demo", "a.txt")
         self.assertGreaterEqual(len(hist["history"]), 2)
