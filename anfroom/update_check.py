@@ -90,7 +90,7 @@ def _clean_text(value, limit):
 
 
 _PLATFORM_RE = re.compile(
-    r"\b(android|windows|win32|win64|linux|macos|mac|ios|iphone|"
+    r"\b(android|windows|win32|win64|linux|macos|mac|ios|iphone|chromeos|cros|chromebook|"
     r"ipad|ipod|ubuntu|debian|fedora|x86_64|arm64)\b|apple silicon",
     re.I)
 # Walls, not mentions: checksum/licence/asset/download *instructions*
