@@ -40,6 +40,9 @@ jobs:
         run: |
           added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD || true)
           python tools/correction_to_check.py --added $added
+      - name: Release notes stay short (download first, max 2500 chars)
+        shell: bash
+        run: python tools/release_notes_check.py docs/release-notes/*.md
       - name: UI proof pack (gesture alternative, radius, tap targets, QC manifest)
         run: python tools/ui_proofpack_check.py
       - run: python -m unittest discover -s tests -v
