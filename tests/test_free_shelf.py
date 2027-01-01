@@ -7,7 +7,7 @@ import copy
 import pathlib
 import unittest
 
-from kevoroom import free_shelf
+from anfroom import free_shelf
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -106,20 +106,20 @@ class FreeShelfCatalogue(unittest.TestCase):
             free_shelf.catalog(category="movies")
 
     def test_panel_wired_beside_app_shelf(self):
-        index = (ROOT / "kevoroom/static/index.html").read_text(encoding="utf-8")
+        index = (ROOT / "anfroom/static/index.html").read_text(encoding="utf-8")
         self.assertIn('id="free-shelf-app"', index)
         self.assertLess(index.index('id="app-shelf-app"'),
                         index.index('id="free-shelf-app"'))
-        panel = (ROOT / "kevoroom/static/free-shelf.js").read_text(encoding="utf-8")
+        panel = (ROOT / "anfroom/static/free-shelf.js").read_text(encoding="utf-8")
         self.assertIn("free_shelf_catalog", panel)
         self.assertIn("Open official site", panel)
         self.assertIn("noopener", panel)
         self.assertNotIn(".download", panel)
         self.assertNotIn('"Download', panel)
-        server = (ROOT / "kevoroom/server.py").read_text(encoding="utf-8")
+        server = (ROOT / "anfroom/server.py").read_text(encoding="utf-8")
         self.assertIn('"/free-shelf.js"', server)
         self.assertIn('"free_shelf_catalog"', server)
-        app = (ROOT / "kevoroom/static/app.js").read_text(encoding="utf-8")
+        app = (ROOT / "anfroom/static/app.js").read_text(encoding="utf-8")
         self.assertIn('"free-shelf-h"', app)
         self.assertIn('lazy("free-shelf.js"', app)
 

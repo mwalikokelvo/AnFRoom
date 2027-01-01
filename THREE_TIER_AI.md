@@ -17,7 +17,7 @@ optional speed — never dependency, never bundled keys.
 
 ## The three tiers
 
-1. **Local Kevo (always, free, offline).** Instant commands, wake,
+1. **Local AnF (always, free, offline).** Instant commands, wake,
    private data, second-brain. Works with no network and no keys.
    Private data never leaves the device on this tier.
 2. **FreeLLMAPI BYO-key cloud (optional).** The user brings their own
@@ -54,7 +54,7 @@ confirm-before-send/order/delete applies on every tier.
 - **AnFSpanish:** explain this sentence, why this conjugation,
   conversation practice, correct my writing. Learner text is private
   by default — Tier A or local only.
-- **KevoRoom:** routing/queue surface — which tier served what, cost/
+- **AnFRoom:** routing/queue surface — which tier served what, cost/
   latency evidence feeding `.learn`, partner handoff unchanged.
 
 ## Hard rules

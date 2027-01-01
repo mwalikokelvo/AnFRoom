@@ -1,7 +1,7 @@
 # Ship check — 22 things before ship (Dec 16, 2026)
 
 Outcome: no app ships with a known broken/holey item from the list,
-and every claim carries evidence. Check: `kevoroom/ship_check.py`
+and every claim carries evidence. Check: `anfroom/ship_check.py`
 evaluates S01–S22 per app kind (web/native/local); missing evidence
 is UNVERIFIED, never pass; any fail blocks. Research: video list
 mined frame by frame; all four repos audited read-only Dec 16.
@@ -26,7 +26,7 @@ catastrophic six block; promotion needs clean metrics + user word.
 
 ## Audit Dec 16 (evidence in PR/queue, summary here)
 
-- KevoRoom (local): 15 pass, 3 n/a-pass, conditional HTTPS/tunnel
+- AnFRoom (local): 15 pass, 3 n/a-pass, conditional HTTPS/tunnel
   and bootstrap-owner race, partial .env.* ignore (fixed here),
   limit-without-cursor pagination, no skeleton. No ship-blocker
   for private loopback use.

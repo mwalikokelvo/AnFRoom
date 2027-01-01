@@ -3,13 +3,13 @@
 Cross-checked seed/registry.json on main (117 caps: 60 queued, 22 built,
 19 rejected, 11 learned, 4 failed, 1 proven) plus Explore PR #53
 (118th, supersedes conflicting #52) against merged/open PRs in
-KevoRoom, AnF, AnFBooks, AnFSpanish via GitHub API. Checkout hit an
+AnFRoom, AnF, AnFBooks, AnFSpanish via GitHub API. Checkout hit an
 execution-risk flag; API only, flagged clone/checkout not retried.
 
 | Source | Mined | Built | Queued | Rejected | Gap found / action |
 |---|---|---|---|---|---|
-| Skydive | slices 1-7 + multitask lanes | lanes core KevoRoom #50 | slices 1-7, lanes UI wiring | cloud desktop streaming/quota | none new; UI wiring stays queued, device UNVERIFIED |
-| Optimization agent | stale detector, safe vs approval, overnight, held UI, audit | KevoRoom #48 + #49 | — | — | registry next_action stale (said build overnight/UI) → fixed to live-run/device proof, UNVERIFIED |
+| Skydive | slices 1-7 + multitask lanes | lanes core AnFRoom #50 | slices 1-7, lanes UI wiring | cloud desktop streaming/quota | none new; UI wiring stays queued, device UNVERIFIED |
+| Optimization agent | stale detector, safe vs approval, overnight, held UI, audit | AnFRoom #48 + #49 | — | — | registry next_action stale (said build overnight/UI) → fixed to live-run/device proof, UNVERIFIED |
 | Claude Explore | gallery, fork-vs-live, prompt-as-spec, discovery/ranking, lineage, analytics privacy, curation/moderation, data-class, versioning, starter prompts | core in PR #53 (10 tests, supersedes #52 conflict) | UI/API wiring, persistence, link-token expiry (in #53 next_action + EXPLORE.md) | public tab/links | deeper mining covered by #53; no duplicate queue. #53 mergeable, windows check pending at audit |
 | Corrections-mining | local miner, instruction compiler, silent checklist | miner core this PR (heuristics, distinct-text counts >=3, redacted) | compiler, checklist | Jev cloud history upload | miner was queued-only → built thin core; inbox wiring UNVERIFIED |
 | OpenJarvis | digest, cost dashboard, doctor scan, scheduler, hardware presets, guardrails, trace | guardrails scanner core this PR (block/warn/pass, kind+line, reuses optimizer redaction) | other 6 | OpenJarvis stack adoption | guardrails queued-only → built thin core; surface wiring UNVERIFIED |
@@ -19,7 +19,7 @@ execution-risk flag; API only, flagged clone/checkout not retried.
 | TwinText / graded stories | A1/A2/B1 stories, listen-all, home/cards/analytics, explain | AnFSpanish #68, #69, #70, #72 merged | per-story download/offline state, recommendations, games from own words (queued this PR) | bundling 2021 novel text | no registry entry existed → built entry + gated remainder added; device UNVERIFIED |
 
 ## This PR
-- `kevoroom/corrections.py` + `tests/test_corrections.py` (4 tests):
+- `anfroom/corrections.py` + `tests/test_corrections.py` (4 tests):
   corrections miner, guardrails scanner, originality proof. Local,
   deterministic, no storage/network; findings never echo secrets.
 - Registry 118 → 120 caps (55 queued, 31 built, 19 rejected,

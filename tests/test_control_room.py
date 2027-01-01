@@ -9,9 +9,9 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from kevoroom.control_room import parse_diff
-from kevoroom.core import Room
-from kevoroom.server import TOOLS, dispatch
+from anfroom.control_room import parse_diff
+from anfroom.core import Room
+from anfroom.server import TOOLS, dispatch
 
 DIFF = """diff --git a/src/app.py b/src/app.py
 --- a/src/app.py
@@ -356,8 +356,8 @@ class ControlRoomReviewFixTest(unittest.TestCase):
 
     def test_ui_signout_checkbox_busy_pins(self):
         import pathlib
-        js = pathlib.Path("kevoroom/static/control-room.js").read_text()
-        self.assertIn("kevoroom-signed-out", js)
+        js = pathlib.Path("anfroom/static/control-room.js").read_text()
+        self.assertIn("anfroom-signed-out", js)
         self.assertIn("clearControlRoom", js)
         self.assertNotIn("summary.append(toggle", js)
         self.assertIn('querySelectorAll("button,input,select,textarea")', js)
@@ -447,7 +447,7 @@ class ControlRoomRound2Test(unittest.TestCase):
 
     def test_kill_tree_attempted_after_child_exited(self):
         from unittest import mock
-        import kevoroom.control_room as cr
+        import anfroom.control_room as cr
         proc = mock.Mock(); proc.poll.return_value = 0; proc.pid = 424242
         with mock.patch.object(cr.os, "killpg", create=True) as killpg, \
              mock.patch.object(cr.subprocess, "run") as run:
@@ -460,7 +460,7 @@ class ControlRoomRound2Test(unittest.TestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node unavailable")
-        js = pathlib.Path("kevoroom/static/control-room.js").read_text()
+        js = pathlib.Path("anfroom/static/control-room.js").read_text()
         harness = r'''
 const ALL=[]; let downloads=0;
 class El{constructor(t){this.tag=t;this.children=[];this.style={};ALL.push(this);

@@ -1,5 +1,5 @@
 import unittest
-from kevoroom.deskguard import (BoundApproval, HeadlessApproval, FollowUp,
+from anfroom.deskguard import (BoundApproval, HeadlessApproval, FollowUp,
     uncertain_outcome, visible_effect, check_gateway_url,
     gateway_key_cleared, refuse_weak_key_store, login_start_may_listen,
     clipboard_restore, estimate_hour)

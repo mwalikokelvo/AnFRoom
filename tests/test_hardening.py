@@ -1,10 +1,10 @@
 import hashlib, hmac, json, tempfile, threading, time, unittest
 from pathlib import Path
-from kevoroom import Room
-from kevoroom.hardening import (RateLimiter, backup_database, restore_database,
+from anfroom import Room
+from anfroom.hardening import (RateLimiter, backup_database, restore_database,
                                 verify_backup, verify_github_signature)
-from kevoroom.server import dispatch, handle_github_webhook, start_scheduler
-from kevoroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import dispatch, handle_github_webhook, start_scheduler
+from anfroom.prompting import GATE_TEMPLATE as GATE
 
 class HardeningTest(unittest.TestCase):
     def setUp(self):
@@ -13,8 +13,8 @@ class HardeningTest(unittest.TestCase):
         self.otok = o["token"]
         b = self.r.register_agent("codex", "builder", ["read", "post", "claim"])
         self.codex = self.r.auth(b["token"]); self.codex_id = b["agent_id"]
-        v = self.r.register_agent("kevo", "reviewer", ["read", "post", "verify"])
-        self.kevo = self.r.auth(v["token"])
+        v = self.r.register_agent("anf", "reviewer", ["read", "post", "verify"])
+        self.anf = self.r.auth(v["token"])
         n = self.r.register_agent("guest", "member", ["read", "post"])
         self.guest = self.r.auth(n["token"]); self.guest_id = n["agent_id"]
         self.r.create_room(self.owner, "ops")
@@ -26,12 +26,12 @@ class HardeningTest(unittest.TestCase):
         with self.assertRaises(PermissionError):  # no claim cap
             self.r.claim_task(self.guest, t)
         with self.assertRaises(PermissionError):  # verify cap is not claim cap
-            self.r.claim_task(self.kevo, t)
+            self.r.claim_task(self.anf, t)
         self.r.claim_task(self.codex, t)
         self.r.complete_task(self.codex, t, evidence="tests green")
         with self.assertRaises(PermissionError):  # no verify cap
             self.r.verify_task(self.guest, t)
-        self.assertEqual(self.r.verify_task(self.kevo, t)["status"], "Done")
+        self.assertEqual(self.r.verify_task(self.anf, t)["status"], "Done")
         # Owner bypass remains (User can claim/verify).
         t2 = self.r.create_task(self.owner, "ops", "Owner work", gate=GATE)["task_id"]
         self.assertTrue(self.r.claim_task(self.owner, t2)["ok"])
@@ -127,19 +127,19 @@ class HardeningTest(unittest.TestCase):
 
     def test_github_webhook_signature(self):
         payload = {"action": "opened",
-                   "repository": {"full_name": "mwalikokelvo/KevoRoom"},
+                   "repository": {"full_name": "mwalikokelvo/AnFRoom"},
                    "pull_request": {"number": 10, "title": "Hardening",
                                     "merged": False,
-                                    "html_url": "https://github.com/mwalikokelvo/KevoRoom/pull/10"}}
+                                    "html_url": "https://github.com/mwalikokelvo/AnFRoom/pull/10"}}
         raw = json.dumps(payload).encode()
         secret = "test-webhook-secret-not-real"
         sig = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
         self.assertTrue(verify_github_signature(secret, raw, sig))
         self.assertFalse(verify_github_signature(secret, raw, "sha256=" + "0" * 64))
         self.assertFalse(verify_github_signature(secret, raw + b" ", sig))
-        env = {"KEVOROOM_GITHUB_WEBHOOK_SECRET": secret,
-               "KEVOROOM_GITHUB_WEBHOOK_ROOM": "ops",
-               "KEVOROOM_GITHUB_WEBHOOK_AGENT_ID": self.codex_id}
+        env = {"ANFROOM_GITHUB_WEBHOOK_SECRET": secret,
+               "ANFROOM_GITHUB_WEBHOOK_ROOM": "ops",
+               "ANFROOM_GITHUB_WEBHOOK_AGENT_ID": self.codex_id}
         headers = {"X-Hub-Signature-256": sig, "X-GitHub-Event": "pull_request",
                    "X-GitHub-Delivery": "delivery-1"}
         result = handle_github_webhook(self.r, raw, headers, env)
@@ -152,7 +152,7 @@ class HardeningTest(unittest.TestCase):
             handle_github_webhook(self.r, raw, bad, env)
         with self.assertRaises(PermissionError):  # unconfigured fails closed
             handle_github_webhook(self.r, raw, headers, {})
-        bound = dict(env, KEVOROOM_GITHUB_WEBHOOK_REPO="other/repo")
+        bound = dict(env, ANFROOM_GITHUB_WEBHOOK_REPO="other/repo")
         headers2 = dict(headers, **{"X-GitHub-Delivery": "delivery-3"})
         with self.assertRaises(ValueError):  # repo binding rejects other repos
             handle_github_webhook(self.r, raw, headers2, bound)

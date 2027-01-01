@@ -2,7 +2,7 @@
 
 Run before adding any dependency, model, font, or vendored file, and
 again at release. A "no" or an unknown stops the addition — the
-license ledger (`kevoroom/safecore.py: license_entry`) refuses the
+license ledger (`anfroom/safecore.py: license_entry`) refuses the
 same things in code.
 
 - [ ] Needed at all? Ponytail first: stdlib / platform / code we own.

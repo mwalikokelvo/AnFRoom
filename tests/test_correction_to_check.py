@@ -23,7 +23,7 @@ class CorrectionToCheckTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "tools").mkdir()
-        (self.tmp / "kevoroom").mkdir()
+        (self.tmp / "anfroom").mkdir()
         shutil.copy(ROOT / "tools/c2c_bans.json",
                     self.tmp / "tools/c2c_bans.json")
 
@@ -46,7 +46,7 @@ class CorrectionToCheckTest(unittest.TestCase):
     def test_old_behaviour_fails_new_behaviour_passes(self):
         # Old: explaining-away comment + hand-flipped verified +
         # plaintext payload (the corrections behind C2C-001..003).
-        self.write("kevoroom/bad.py",
+        self.write("anfroom/bad.py",
                    "# workaround: skip the check for now\n"
                    "lead.verified = True\n"
                    "payload = {'plaintext': body}\n")
@@ -56,7 +56,7 @@ class CorrectionToCheckTest(unittest.TestCase):
             self.assertIn(rule, bad.stdout)
         self.assertIn("use instead:", bad.stdout)
         # New: root-cause fix, receipt-backed verified, envelope.
-        self.write("kevoroom/bad.py",
+        self.write("anfroom/bad.py",
                    "# Why: receipt proves the address check ran.\n"
                    "lead.verified = receipt.ok\n"
                    "payload = {'ciphertext': envelope}\n")
@@ -64,22 +64,22 @@ class CorrectionToCheckTest(unittest.TestCase):
         self.assertEqual(good.returncode, 0, good.stdout)
 
     def test_escape_needs_reason(self):
-        self.write("kevoroom/demo.py",
+        self.write("anfroom/demo.py",
                    "lead.verified = True  # c2c-allow: C2C-003\n")
         self.assertEqual(run_checker(self.tmp).returncode, 1)
-        self.write("kevoroom/demo.py",
+        self.write("anfroom/demo.py",
                    "lead.verified = True  # c2c-allow: C2C-003 "
                    "synthetic demo, example.test only, no send path\n")
         self.assertEqual(run_checker(self.tmp).returncode, 0)
 
     def test_unreachable_new_module_fails_until_wired(self):
-        self.write("kevoroom/orphan_slice.py", "VALUE = 1\n")
-        bad = run_checker(self.tmp, added=["kevoroom/orphan_slice.py"])
+        self.write("anfroom/orphan_slice.py", "VALUE = 1\n")
+        bad = run_checker(self.tmp, added=["anfroom/orphan_slice.py"])
         self.assertEqual(bad.returncode, 1, bad.stdout)
         self.assertIn("C2C-004", bad.stdout)
-        self.write("kevoroom/app.py",
+        self.write("anfroom/app.py",
                    "from . import orphan_slice\n")
-        good = run_checker(self.tmp, added=["kevoroom/orphan_slice.py"])
+        good = run_checker(self.tmp, added=["anfroom/orphan_slice.py"])
         self.assertEqual(good.returncode, 0, good.stdout)
 
     def test_repo_itself_passes(self):

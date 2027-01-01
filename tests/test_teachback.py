@@ -1,5 +1,5 @@
 import unittest
-from kevoroom.teachback import start, check, concepts
+from anfroom.teachback import start, check, concepts
 
 SOURCE = ("Photosynthesis converts sunlight water and carbon dioxide "
           "into glucose and oxygen. Chlorophyll in leaves absorbs "
@@ -86,7 +86,7 @@ class Teachback(unittest.TestCase):
             self.assertTrue(check(SOURCE, t)["refused_homework"], t)
 
     def test_keyword_salad_not_done(self):
-        from kevoroom.teachback import concepts as _c
+        from anfroom.teachback import concepts as _c
         cs = _c(SOURCE)
         for salad in (" ".join(cs * 4),
                       " ".join(cs) + " banana table window garden river "

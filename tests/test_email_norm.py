@@ -1,6 +1,6 @@
 import tempfile, unittest
-from kevoroom.core import Room
-from kevoroom.email_norm import normalize_email
+from anfroom.core import Room
+from anfroom.email_norm import normalize_email
 
 class EmailNorm(unittest.TestCase):
     def test_gmail_aliases_collapse(self):

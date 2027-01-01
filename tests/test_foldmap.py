@@ -1,14 +1,14 @@
 import unittest
 
-from kevoroom.foldmap import (PRIMITIVES, estimate_tokens, fold_map,
+from anfroom.foldmap import (PRIMITIVES, estimate_tokens, fold_map,
                               runner_config, simulate, unfold)
 
 SRC = {
-    "kevoroom/a.py": '"""Alpha module."""\nimport json\nfrom .core import Room\n\n'
+    "anfroom/a.py": '"""Alpha module."""\nimport json\nfrom .core import Room\n\n'
                      'def run(room, x=1):\n    """Run it."""\n    return x\n\n'
                      'def _hidden():\n    pass\n\n'
                      'class Box:\n    def open(self):\n        pass\n',
-    "kevoroom/b.py": '"""Beta."""\n\ndef go():\n    pass\n',
+    "anfroom/b.py": '"""Beta."""\n\ndef go():\n    pass\n',
 }
 
 
@@ -37,7 +37,7 @@ class FoldMap(unittest.TestCase):
         self.assertLessEqual(r["estimated_tokens"], 60)
 
     def test_unfold_one_and_unknown_refused(self):
-        self.assertIn("_hidden()", unfold(SRC, "kevoroom/a.py"))
+        self.assertIn("_hidden()", unfold(SRC, "anfroom/a.py"))
         with self.assertRaises(ValueError):
             unfold(SRC, "nope.py")
 

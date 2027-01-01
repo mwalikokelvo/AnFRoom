@@ -1,6 +1,6 @@
 # Corrections-mining local loop
 
-Shared core `kevoroom/corrections.py` (KevoRoom + AnF slice reuse).
+Shared core `anfroom/corrections.py` (AnFRoom + AnF slice reuse).
 Local heuristics only: no network, no file writes, no model call.
 Mined quotes are private/local, secret-redacted, never bundled or
 committed with real history; every install starts empty.

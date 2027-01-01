@@ -6,13 +6,13 @@ hidden behaviours tests do not cover would be lost. Strangler slice-by-slice
 behind pass/fail checks; old code deleted only when new passes same checks.
 
 ## Audit scope (when triggered)
-For each of AnF, AnFBooks, AnFSpanish, KevoRoom:
+For each of AnF, AnFBooks, AnFSpanish, AnFRoom:
 1. Module map: real modules vs feature pile-ups in shared files.
 2. Duplication across apps: tier router, privacy labels, toolbox, OCR,
    dictation, playback, UI tokens — shared core built once, app ships slice.
 3. Sprawl hotspots: largest files, most-churned files, dead code,
    duplicate lessons/content generators, stale queue text.
-4. Spec pass/fail: vision behaviours as checks (Skydive-like Kevo lanes,
+4. Spec pass/fail: vision behaviours as checks (Skydive-like AnF lanes,
    three tiers, wake, music, ask-book, explain-sentence, hands-free loop)
    before any module moves.
 5. Slice order: leaf modules first, core (lanes/tier/tools/memory/UI shell)

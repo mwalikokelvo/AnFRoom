@@ -1,7 +1,7 @@
 import unittest
-from kevoroom import fresh_probe as fp
-from kevoroom import Room
-from kevoroom.server import dispatch
+from anfroom import fresh_probe as fp
+from anfroom import Room
+from anfroom.server import dispatch
 
 SPEC = {"statement": "This partner is usually right",
         "reverseStatement": "This partner is usually wrong",

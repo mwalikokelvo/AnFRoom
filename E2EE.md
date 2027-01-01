@@ -6,7 +6,7 @@ sees private keys, room keys, the recovery key, or plaintext.
 
 ## Crypto (vetted primitives only, no homebrew)
 
-Client-side module `kevoroom/e2ee.py`, using the `cryptography` library
+Client-side module `anfroom/e2ee.py`, using the `cryptography` library
 (OpenSSL-backed). Install with `pip install -r requirements-e2ee.txt`;
 the core server stays stdlib-only and never imports it.
 

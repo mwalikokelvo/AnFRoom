@@ -1,10 +1,10 @@
 import unittest
 
-from kevoroom.agent_graph import dashboard, validate_customization, \
+from anfroom.agent_graph import dashboard, validate_customization, \
     validate_graph
 
 NODES = [
-    {"id": "kevo", "label": "Kevo", "kind": "agent", "status": "working",
+    {"id": "anf", "label": "AnF", "kind": "agent", "status": "working",
      "updated_at": 1000},
     {"id": "brain", "label": "Local brain", "kind": "model",
      "status": "idle", "endpoint": "127.0.0.1:11434"},
@@ -12,9 +12,9 @@ NODES = [
     {"id": "build", "label": "Build", "kind": "process",
      "status": "blocked"},
 ]
-EDGES = [{"source": "kevo", "target": "brain", "kind": "uses"},
-         {"source": "kevo", "target": "mem", "kind": "remembers"},
-         {"source": "kevo", "target": "build", "kind": "runs"}]
+EDGES = [{"source": "anf", "target": "brain", "kind": "uses"},
+         {"source": "anf", "target": "mem", "kind": "remembers"},
+         {"source": "anf", "target": "build", "kind": "runs"}]
 
 
 class AgentGraph(unittest.TestCase):
@@ -28,7 +28,7 @@ class AgentGraph(unittest.TestCase):
 
     def test_stale_working_flagged(self):
         d = dashboard(NODES, EDGES, now=5000)
-        self.assertIn("kevo", d["attention"])
+        self.assertIn("anf", d["attention"])
 
     def test_secret_refused(self):
         bad = [dict(NODES[0], detail="api_key=abc")]
@@ -92,7 +92,7 @@ class HardeningFollowUp(unittest.TestCase):
             {"palette": dict(base, bg=0xFFFFFF)}))
 
     def test_palette_not_aliased_and_normalized(self):
-        from kevoroom.agent_graph import THEMES
+        from anfroom.agent_graph import THEMES
         before = dict(THEMES["common_table"])
         d = dashboard(NODES, EDGES)
         d["palette"]["bg"] = "#000000"
@@ -148,7 +148,7 @@ class HardeningFollowUp(unittest.TestCase):
         self.assertTrue(validate_graph([dict(NODES[0], kind=[])], []))
         self.assertTrue(validate_graph([dict(NODES[0], status={})], []))
         self.assertTrue(validate_graph(
-            NODES, [{"source": [], "target": "kevo", "kind": []}]))
+            NODES, [{"source": [], "target": "anf", "kind": []}]))
         self.assertTrue(validate_graph(
             [dict(NODES[0], endpoint=["127.0.0.1"])], []))
         self.assertTrue(validate_graph(

@@ -7,7 +7,7 @@ scoping, plain files carry state — one agent reading the right files
 at the right moment instead of orchestration code. Our existing
 `folder_shapes.py` classifies a tree; this adds the doing half.
 
-## What exists (`kevoroom/stagefolders.py`, stdlib only)
+## What exists (`anfroom/stagefolders.py`, stdlib only)
 
 - **Build mode** — `build <root> --name X --stages intake,draft,review
   [--form pipeline|record_library|knowledge_bundle|context_map|umbrella]

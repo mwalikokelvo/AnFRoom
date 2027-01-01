@@ -3,10 +3,10 @@ import hashlib, hmac, http.client, json, threading, time, unittest
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from kevoroom import Room
-from kevoroom import tokens as tokens_mod
-from kevoroom.hardening import RateLimiter, WebPolicy, parse_host
-from kevoroom.server import dispatch, handle_github_webhook, make_handler
+from anfroom import Room
+from anfroom import tokens as tokens_mod
+from anfroom.hardening import RateLimiter, WebPolicy, parse_host
+from anfroom.server import dispatch, handle_github_webhook, make_handler
 
 
 class TokenLifecycle(unittest.TestCase):
@@ -208,29 +208,29 @@ class TokenLifecycle(unittest.TestCase):
         self.r.create_room(self.owner, "ops")
         self.r.add_member(self.owner, "ops", self.pid)
         raw = json.dumps({"action": "opened",
-                          "repository": {"full_name": "owner/KevoRoom"},
+                          "repository": {"full_name": "owner/AnFRoom"},
                           "pull_request": {"number": 1, "title": "Synthetic",
                                            "merged": False,
-                                           "html_url": "https://github.com/owner/KevoRoom/pull/1"}}).encode()
+                                           "html_url": "https://github.com/owner/AnFRoom/pull/1"}}).encode()
 
         def headers(secret, delivery):
             sig = "sha256=" + hmac.new(secret.encode(), raw,
                                        hashlib.sha256).hexdigest()
             return {"X-Hub-Signature-256": sig, "X-GitHub-Event": "pull_request",
                      "X-GitHub-Delivery": delivery}
-        env = {"KEVOROOM_GITHUB_WEBHOOK_SECRET": "new-synthetic",
-               "KEVOROOM_GITHUB_WEBHOOK_ROOM": "ops",
-               "KEVOROOM_GITHUB_WEBHOOK_AGENT_ID": self.pid}
+        env = {"ANFROOM_GITHUB_WEBHOOK_SECRET": "new-synthetic",
+               "ANFROOM_GITHUB_WEBHOOK_ROOM": "ops",
+               "ANFROOM_GITHUB_WEBHOOK_AGENT_ID": self.pid}
         with self.assertRaises(PermissionError):  # default: old is dead
             handle_github_webhook(self.r, raw, headers("old-synthetic", "d1"),
                                   env)
         now = int(time.time())
-        overlap = dict(env, KEVOROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS="old-synthetic",
-                       KEVOROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS_UNTIL=str(now + 3600))
+        overlap = dict(env, ANFROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS="old-synthetic",
+                       ANFROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS_UNTIL=str(now + 3600))
         self.assertTrue(handle_github_webhook(
             self.r, raw, headers("old-synthetic", "d2"), overlap))
         for until in (now - 1, now + 25 * 3600):  # past / forgotten
-            bad = dict(overlap, KEVOROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS_UNTIL=str(until))
+            bad = dict(overlap, ANFROOM_GITHUB_WEBHOOK_SECRET_PREVIOUS_UNTIL=str(until))
             with self.assertRaises(PermissionError):
                 handle_github_webhook(self.r, raw,
                                       headers("old-synthetic", "d3"), bad)
@@ -292,12 +292,12 @@ class HostOrigin(unittest.TestCase):
 
     def test_policy_config_fails_closed(self):
         with self.assertRaises(ValueError):
-            WebPolicy({"KEVOROOM_ALLOWED_HOSTS": "*.example.com"})
+            WebPolicy({"ANFROOM_ALLOWED_HOSTS": "*.example.com"})
         with self.assertRaises(ValueError):
-            WebPolicy({"KEVOROOM_ALLOWED_ORIGINS": "*"})
+            WebPolicy({"ANFROOM_ALLOWED_ORIGINS": "*"})
         with self.assertRaises(ValueError):
-            WebPolicy({"KEVOROOM_ALLOWED_ORIGINS": "https://x.example/path"})
-        p = WebPolicy({"KEVOROOM_ALLOWED_HOSTS": "room.example:443"})
+            WebPolicy({"ANFROOM_ALLOWED_ORIGINS": "https://x.example/path"})
+        p = WebPolicy({"ANFROOM_ALLOWED_HOSTS": "room.example:443"})
         self.assertTrue(p.host_allowed("room.example", 443))
         self.assertFalse(p.host_allowed("room.example", 8765))
         self.assertFalse(p.host_allowed("evilroom.example", 443))
@@ -334,8 +334,8 @@ class HttpBoundary(unittest.TestCase):
         self.srv = ThreadingHTTPServer(
             ("127.0.0.1", 0),
             make_handler(self.r, policy=WebPolicy({
-                "KEVOROOM_ALLOWED_HOSTS": "room.example",
-                "KEVOROOM_ALLOWED_ORIGINS": "https://app.example"})))
+                "ANFROOM_ALLOWED_HOSTS": "room.example",
+                "ANFROOM_ALLOWED_ORIGINS": "https://app.example"})))
         self.port = self.srv.server_address[1]
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.addCleanup(self.srv.shutdown)
@@ -456,8 +456,8 @@ class HttpBoundary(unittest.TestCase):
             self.port = old
 
     def test_trusted_forwarded_only_when_configured(self):
-        p = WebPolicy({"KEVOROOM_TRUST_FORWARDED": "1",
-                       "KEVOROOM_ALLOWED_HOSTS": "room.example"})
+        p = WebPolicy({"ANFROOM_TRUST_FORWARDED": "1",
+                       "ANFROOM_ALLOWED_HOSTS": "room.example"})
 
         class H(dict):
             def get_all(self, name):

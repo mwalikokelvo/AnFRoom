@@ -1,5 +1,5 @@
 import unittest
-from kevoroom.reel_studio import (captions, export_metadata, render_plan,
+from anfroom.reel_studio import (captions, export_metadata, render_plan,
                                   render_receipt, style_rule_pack, validate_storyboard,
                                   validate_style_sheet, validate_workspace,
                                   validate_workspace_contract)

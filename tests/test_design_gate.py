@@ -1,7 +1,7 @@
 from pathlib import Path
 import re
 import unittest
-from kevoroom.design_gate import check_brief, contrast, scan_css, ship_check
+from anfroom.design_gate import check_brief, contrast, scan_css, ship_check
 
 GOOD = dict(problem="p", user="u", goal="g", why="w", result="r",
             alternatives=["a", "b"], primary_actions=1,
@@ -109,7 +109,7 @@ class T(unittest.TestCase):
 
 class RoomGlass(unittest.TestCase):
     def setUp(self):
-        static = Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+        static = Path(__file__).resolve().parents[1] / "anfroom" / "static"
         css = (static / "styles.css").read_text(encoding="utf-8")
         self.assertTrue("Always & Forever dark frost" in css, "dark-frost layer absent")
         self.original_css, self.css = css.split("Always & Forever dark frost", 1)

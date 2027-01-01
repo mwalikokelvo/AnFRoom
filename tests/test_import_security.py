@@ -12,11 +12,11 @@ import time, unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from kevoroom import Room
-from kevoroom.hardening import (RateLimiter, WebPolicy, backup_database,
+from anfroom import Room
+from anfroom.hardening import (RateLimiter, WebPolicy, backup_database,
                                 restore_database, verify_backup)
-from kevoroom.imports import check_public_https_url, loads_bounded
-from kevoroom.server import handle_github_webhook, make_handler
+from anfroom.imports import check_public_https_url, loads_bounded
+from anfroom.server import handle_github_webhook, make_handler
 
 POSIX = os.name == "posix"
 
@@ -190,9 +190,9 @@ class HttpBody(unittest.TestCase):
 
     def test_webhook_payload_gets_the_same_caps(self):
         secret = "fake-webhook"
-        env = {"KEVOROOM_GITHUB_WEBHOOK_SECRET": secret,
-               "KEVOROOM_GITHUB_WEBHOOK_ROOM": "ops",
-               "KEVOROOM_GITHUB_WEBHOOK_AGENT_ID": "x"}
+        env = {"ANFROOM_GITHUB_WEBHOOK_SECRET": secret,
+               "ANFROOM_GITHUB_WEBHOOK_ROOM": "ops",
+               "ANFROOM_GITHUB_WEBHOOK_AGENT_ID": "x"}
         for raw in (b'{"a": NaN}', b"[" * 40 + b"]" * 40, b"[1, 2]"):
             sig = "sha256=" + hmac.new(secret.encode(), raw,
                                        hashlib.sha256).hexdigest()
@@ -222,7 +222,7 @@ class PublicReadUrl(unittest.TestCase):
                 check_public_https_url(url)
 
     def test_bot_call_gate_uses_it(self):
-        from kevoroom.bots import _check_call
+        from anfroom.bots import _check_call
         definition = {"tools": ["public.read"], "room": "ops"}
         ok = _check_call(definition, {"tool": "public.read",
                                       "args": {"url": "https://example.com/"}})
@@ -291,7 +291,7 @@ class BackupFiles(unittest.TestCase):
             self.assertEqual(verify_backup(backup)["tables"], {'a"b': 1})
 
     def test_encrypted_backup_symlink_header_and_mode(self):
-        from kevoroom.encrypted_backup import (MAGIC, decrypt_backup,
+        from anfroom.encrypted_backup import (MAGIC, decrypt_backup,
                                                encrypt_backup)
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -331,15 +331,15 @@ class BackupFiles(unittest.TestCase):
                     decrypt_backup(bad, d / f"bad{i}.db", "correct horse")
 
     def test_gate_patch_file_symlink_refused(self):
-        from kevoroom.gate import execute_local
+        from anfroom.gate import execute_local
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             victim = d / "victim.txt"; victim.write_text("keep\n")
-            symlink_or_skip(self, d / ".kevo-gate-conflict.patch", victim)
+            symlink_or_skip(self, d / ".anf-gate-conflict.patch", victim)
             manifest = {"claimed": "abc12345", "kind": "conflict_resolve",
-                        "branch": "kevo/feature", "target_branch": "main",
+                        "branch": "anf/feature", "target_branch": "main",
                         "payload": {"patch": "diff --git a/a b/a\n"}}
-            fake = lambda argv, path: "kevo/feature\n" \
+            fake = lambda argv, path: "anf/feature\n" \
                 if "--show-current" in argv else ""
             with self.assertRaises(ValueError):
                 execute_local(manifest, d, push=False, run_argv=fake)
@@ -363,7 +363,7 @@ class ImportForms(unittest.TestCase):
             self.r.post_message(self.owner, "ops", {"not": "text"})
 
     def test_desk_non_dict_step_is_value_error(self):
-        from kevoroom.desk import workflow_export, workflow_import_preview
+        from anfroom.desk import workflow_export, workflow_import_preview
         for payload in ({"name": "W", "steps": ["nope"]},
                         {"name": "W", "steps": [None]}, "nope"):
             with self.assertRaises(ValueError, msg=repr(payload)[:40]):
@@ -389,7 +389,7 @@ class ImportForms(unittest.TestCase):
                 event(url, f"c{i + 2}")
 
     def test_connection_cap_closes_over_the_limit(self):
-        from kevoroom.server import BoundedThreadingHTTPServer
+        from anfroom.server import BoundedThreadingHTTPServer
 
         class Tiny(BoundedThreadingHTTPServer):
             max_connections = 1
@@ -406,7 +406,7 @@ class ImportForms(unittest.TestCase):
             pass
 
     def test_command_stream_deep_line_rejected_not_crash(self):
-        from kevoroom.deskflow import CommandStream
+        from anfroom.deskflow import CommandStream
         out = CommandStream().feed("[" * 1900 + "]" * 1900 + "\n")
         self.assertTrue(out["stopped"])
         ok = CommandStream().feed(
@@ -414,7 +414,7 @@ class ImportForms(unittest.TestCase):
         self.assertEqual(len(ok["accepted"]), 1)
 
     def test_marketplace_adapter_list_caps(self):
-        from kevoroom.marketplace import _validate_payload
+        from anfroom.marketplace import _validate_payload
         base = {"partner": "grok", "adapter_version": "1.0.0",
                 "api_versions": ["1"], "capabilities": ["read"]}
         _validate_payload("adapter", dict(base))
@@ -451,7 +451,7 @@ class NameRename(unittest.TestCase):
             room.db.close()
 
     def test_automation_action_alias_and_db_migration(self):
-        from kevoroom import automation
+        from anfroom import automation
         room = Room(":memory:")
         o = room.register_agent("owner", "owner")
         owner = room.auth(o["token"])
@@ -479,7 +479,7 @@ class NameRename(unittest.TestCase):
         self.assertEqual(snapshot["action"], "notify_needs_user")
 
     def test_coordination_headings_and_sync_migration(self):
-        from kevoroom import github_sync
+        from anfroom import github_sync
         for heading in ("Needs User", "Needs Someone"):
             items = github_sync.parse_coordination(
                 f"## {heading}\n- Decide the thing\n")

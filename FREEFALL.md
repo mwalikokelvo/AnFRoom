@@ -36,7 +36,7 @@ README), no install, no code copied. Video claims checked:
 Already had: pill states, lanes, safety-check, confirm class, kill
 switch, barge-in, instant commands, tier router (private Tier A/B wall
 stronger than any-model), corrections/optimizer.
-Gap built this slice (`kevoroom/pill.py`, original code): action modes
+Gap built this slice (`anfroom/pill.py`, original code): action modes
 dry-run (new default) / guide / background / drive (explicit enable,
 idle only), acts + pointer_moves in snapshot, user takeover stops
 drive/dry-run foreground only, step list with per-step timings,

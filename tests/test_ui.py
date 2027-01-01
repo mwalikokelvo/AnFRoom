@@ -1,7 +1,7 @@
 import pathlib
 import unittest
 
-STATIC = pathlib.Path(__file__).resolve().parents[1] / "kevoroom" / "static"
+STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 ROOT = STATIC.parents[1]
 
 
@@ -36,7 +36,7 @@ class UiGateTests(unittest.TestCase):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         css = (STATIC / "styles.css").read_text(encoding="utf-8")
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        for banned in ("kevo-orb", "orbit-ring", "orbital-arc", "mini-orb",
+        for banned in ("anf-orb", "orbit-ring", "orbital-arc", "mini-orb",
                        'class="stars"', "One room.<br>Every partner in orbit"):
             self.assertNotIn(banned, html)
         self.assertNotIn('"planet"', app)
@@ -46,7 +46,7 @@ class UiGateTests(unittest.TestCase):
             self.assertIn(ours, html)
         for token in ("--green:#0b3d2e", "--gold:#b8860b", "--cream:#f7f1e3"):
             self.assertIn(token, css)
-        for banned in (".stars", ".kevo-orb", ".planet", ".orbit-ring"):
+        for banned in (".stars", ".anf-orb", ".planet", ".orbit-ring"):
             self.assertNotIn(banned, css)
         self.assertIn("body.contrast input", css)
         self.assertIn('"planets") name = "table"', app)

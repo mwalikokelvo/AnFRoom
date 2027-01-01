@@ -23,7 +23,7 @@ only; no code or text copied from either.
 
 ## Built here (original, stdlib, pure functions)
 
-`kevoroom/skill_architect.py`: frontmatter parse, validation (name,
+`anfroom/skill_architect.py`: frontmatter parse, validation (name,
 description routing, metadata/body budgets), script risk markers
 (network/subprocess/secret/destructive/wildcard — flagged, never
 executed), exact-duplicate detection, caps (30 skills, 500 KB total),
@@ -44,5 +44,5 @@ original scaffold generator. Tests in `tests/test_skill_architect.py`.
 5. Roll the same validator to AnFBooks/AnFSpanish skill folders;
    shared core here, each app ships only its slice.
 
-Allocation: KevoRoom catalogue + validator; AnF primary consumer
+Allocation: AnFRoom catalogue + validator; AnF primary consumer
 (prune), AnFBooks/AnFSpanish later slices. Device/live UNVERIFIED.

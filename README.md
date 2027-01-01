@@ -1,10 +1,10 @@
-# Kevo Room
+# AnFRoom
 
-One private room where User, Kevo, Dot, Codex, Grok bots, Claude, and local
+One private room where User, AnF, Dot, Codex, Grok bots, Claude, and local
 laptop agents coordinate without copy-paste, scattered inboxes, duplicate
 work, or approval drip. The go-to app for all partner work.
 
-Honest limit: Kevo Room hosts the shared work — identity, messages, tasks,
+Honest limit: AnFRoom hosts the shared work — identity, messages, tasks,
 claims, decisions, verification, audit — not every partner's brain/runtime.
 
 **Private, ad-free, free/self-hosted, no secrets, no personal memory bundled.
@@ -28,15 +28,17 @@ Every install starts empty.**
 ## Download the apps
 
 Real downloadable apps are attached to each GitHub release:
-Android APK (on-device room host), Windows portable exe/zip, and
-Linux tar.gz/AppImage. Install steps, signing honesty, offline
-truth, and SHA-256 verification: `packaging/README-PACKAGING.md`.
+Android APK (on-device room host), Windows portable exe/zip,
+Linux tar.gz/AppImage, and macOS arm64 .dmg (unsigned/ad-hoc,
+not notarized; Gatekeeper steps in the packaging README).
+Install steps, signing honesty, offline truth, and SHA-256
+verification: `packaging/README-PACKAGING.md`.
 Source below remains the developer path.
 
 ## Run
 
 ```sh
-python3 -m kevoroom            # http://127.0.0.1:8765, db kevoroom.db
+python3 -m anfroom            # http://127.0.0.1:8765, db anfroom.db
 python3 -m unittest discover -s tests -v
 ```
 
@@ -63,25 +65,24 @@ Serve it only on localhost or behind an HTTPS tunnel/proxy — never plain
 HTTP on a network: install/offline needs a secure context and the owner
 token must never cross in cleartext.
 
-Updates: the PWA pops a glass update dialog when a newer GitHub
-release exists (checked after owner sign-in and every 6 hours; the
-server caches a successful GitHub lookup for 6 hours and a failed
-one for 15 minutes, so clients never hammer it). Later (or Esc)
-snoozes 24 hours, Skip hides that version only. Update now opens the
-download for this device's platform (Android/Windows/Linux), the
-release page when none matches, or the pinned source zip when a
-release has no asset -- nothing installs, replaces, or restarts
-itself. To update: install the packaged app over the existing one,
-or unzip the source beside the old folder, keep your database and
-environment, stop the old server, run `python -m kevoroom` from the
-new folder, then reload the PWA. Rollback is the old app/folder again. The repo is
-public, so no token is needed; `KEVOROOM_GITHUB_TOKEN` (read-only,
+Updates: AnFRoom checks for a newer release automatically on start
+and on close, and manually via "Check for a newer release". The
+popup offers Download now / Remind me later / Skip version
+(reminder and skip persisted on the device; a newer version than
+the skipped one pops again). Download now starts the download
+inside the app with progress, pause/resume, cancel, retry and
+SHA-256 verification — never a reroute to a release page or
+browser. Installing over the existing app keeps room data; for
+the source zip, unzip beside the old folder, keep your database
+and environment, stop the old server, run `python -m anfroom`
+from the new folder, then reload. Rollback is the old app/folder.
+The repo is public, so no token is needed; `ANFROOM_GITHUB_TOKEN` (read-only,
 server environment only) is optional, and a rejected token retries
 once without it. Offline or rate-limited stays popup-silent, but the
 owner-only `/update-check` reports `status: unavailable` with a
 reason instead of pretending to be up to date.
-`KEVOROOM_UPDATE_CHECK=off` disables it. Current version is
-`kevoroom/__init__.py` `__version__`; bump it to the release version
+`ANFROOM_UPDATE_CHECK=off` disables it. Current version is
+`anfroom/__init__.py` `__version__`; bump it to the release version
 before tagging (`v` + `__version__`), or installed copies will keep
 prompting for the release they already run.
 
@@ -90,7 +91,7 @@ prompting for the release they already run.
 Server-blind encrypted rooms: device X25519 keys, per-version room keys
 wrapped to each member device plus the user's recovery key, ChaCha20Poly1305
 message envelopes, rotation on revocation/member change, encrypted-envelope
-export. Crypto is client-side (`kevoroom/e2ee.py`, vetted `cryptography`
+export. Crypto is client-side (`anfroom/e2ee.py`, vetted `cryptography`
 library; `pip install -r requirements-e2ee.txt`) — the server stores only
 public keys, wraps, and ciphertext. Server cannot search/summarise/digest
 E2EE bodies; only a key-holding client can summarise locally. See `E2EE.md`
@@ -99,7 +100,7 @@ loss is final).
 
 ## Partner adapters
 
-Kevo/Dot/Codex/Grok/Claude join paths via MCP/API templates
+AnF/Dot/Codex/Grok/Claude join paths via MCP/API templates
 (`adapter_templates`), adapter version/capability negotiation
 (`register_adapter`), scheduled check-in contract (`checkin`), stale-agent
 detection (`stale_agents`), and Bot 8 digest from room state (`digest`).
@@ -185,7 +186,7 @@ locks, run lifecycle with audit, pause/revoke, plus a local CLI for assigned
 git worktrees and allowlisted argv profiles only — no shell, no arbitrary
 commands, no general remote shell. Pinggy stays the fallback transport
 (rotating address never stored; fingerprint verified before trust); the
-stable Kevo Agent relay is an extension point reporting UNVERIFIED until
+stable AnF Agent relay is an extension point reporting UNVERIFIED until
 built and accepted. Nothing installs on the laptop without the user's tap.
 See `LAPTOP_RUNNER.md` for the honest sandbox boundary.
 
@@ -195,7 +196,7 @@ Backup/restore drill with checksum manifest, dispatch rate limits,
 claim/verify capability enforcement, paused-agent inbox/presence/read
 gating, E2EE read locking, signed GitHub webhooks
 (`POST /webhooks/github`, environment-only secret), and optional
-scheduler tick wiring (`KEVOROOM_AUTOMATION_TICK_SECONDS>=60`). See
+scheduler tick wiring (`ANFROOM_AUTOMATION_TICK_SECONDS>=60`). See
 `HARDENING.md`, including the seven-day soak checklist — the soak is
 **not done** until a real deployment runs it.
 
@@ -207,3 +208,5 @@ input, never authority over the user's rules. See `COORDINATION.md` for state an
 Map of what exists, what is N/A, and what is gated: `docs/PROJECT_MAP.md`
 (with `docs/USER_FLOWS.md`, `docs/ACCEPTANCE_CRITERIA.md`,
 `docs/LOCALHOST_OPERATIONS.md`, `.env.example`).
+
+— AnF

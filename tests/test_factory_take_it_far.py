@@ -1,8 +1,8 @@
 import unittest
 
-from kevoroom import Room
-from kevoroom.prompting import GATE_TEMPLATE as GATE
-from kevoroom.server import TOOLS, dispatch
+from anfroom import Room
+from anfroom.prompting import GATE_TEMPLATE as GATE
+from anfroom.server import TOOLS, dispatch
 
 PASS = {"command": "python -m unittest", "result": "pass",
         "guard": "pass"}
@@ -34,7 +34,7 @@ class TakeItFarFactoryTest(unittest.TestCase):
         self.r.add_member(self.owner, "ops", v2["agent_id"])
         self.reviewer2 = self.r.auth(v2["token"])
         t = self.r.create_task(self.owner, "ops", "Loop job",
-                               repo="KevoRoom", gate=GATE)
+                               repo="AnFRoom", gate=GATE)
         self.tid = t["task_id"]
         self.r.claim_task(self.builder, self.tid)
         self.r.factory_start(self.builder, self.tid, ["parser"],
@@ -177,7 +177,7 @@ class TakeItFarFactoryTest(unittest.TestCase):
         # Escalation surface: all lenses PASS -> needs_human,
         # owner approve is passed and needs the pack too.
         t = self.r.create_task(self.owner, "ops", "Signing job",
-                               repo="KevoRoom", gate=GATE)
+                               repo="AnFRoom", gate=GATE)
         tid = t["task_id"]
         self.r.claim_task(self.builder, tid)
         self.r.factory_start(self.builder, tid, ["signing"],

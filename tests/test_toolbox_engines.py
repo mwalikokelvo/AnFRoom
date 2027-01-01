@@ -6,7 +6,7 @@ bad input must refuse, never fake a result.
 """
 import base64, binascii, io, math, struct, unittest, wave, zlib
 
-from kevoroom.toolbox import catalog, run
+from anfroom.toolbox import catalog, run
 
 b64 = lambda raw: base64.b64encode(raw).decode()
 unb64 = lambda s: base64.b64decode(s)
@@ -223,7 +223,7 @@ class QrGraphTest(unittest.TestCase):
         self.assertEqual(check & 0x3FF, unmasked & 0x3FF)
         self.assertEqual((unmasked >> 10) & 7, r["mask"])
         # Unmask data cells and read the byte-mode payload back.
-        from kevoroom.toolbox_engines import _qr_data_cells, _qr_mask_bit
+        from anfroom.toolbox_engines import _qr_data_cells, _qr_mask_bit
         cells = set(_qr_data_cells(1, 21))
         stream = []
         upward, x = True, 20
@@ -254,7 +254,7 @@ class QrGraphTest(unittest.TestCase):
         # Independent check: each block's full codeword polynomial
         # vanishes at alpha^0..alpha^(ec-1) (catches EC table/coef bugs
         # that a payload roundtrip cannot).
-        from kevoroom.toolbox_engines import (_GF_EXP, _QR_EC, _gf_mul,
+        from anfroom.toolbox_engines import (_GF_EXP, _QR_EC, _gf_mul,
                                               _qr_data_cells, _qr_mask_bit,
                                               _qr_matrix)
         for text, level in [("HELLO WORLD", "M"), ("x" * 120, "M"),

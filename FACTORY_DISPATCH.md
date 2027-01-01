@@ -47,7 +47,7 @@ no creator code, text, or look copied.
   not transfer rights. The comment-funnel guide is a sales funnel,
   not evidence.
 
-## What functions (`kevoroom/factory_dispatch.py`)
+## What functions (`anfroom/factory_dispatch.py`)
 
 Dispatch tools `factory_skill_plan`, `factory_story_shorts`,
 `factory_claim_check`; panel `static/factory-dispatch.js`
