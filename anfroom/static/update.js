@@ -120,7 +120,7 @@ function showUpdate(info, force) {
         : info.checksums_url ? " Published sums checked when listed."
         : " No published check for this file.");
   }
-  list.forEach((a) => choices.append(btn(a.name + (a.size != null ? " · " + size(a.size) : ""), "secondary", () => { pick = a; describe(); now.focus(); })));
+  list.forEach((a) => choices.append(btn(a.name + (a.size != null ? " · " + size(a.size) : ""), "secondary", () => { pick = a; describe(); now.textContent = "Download now"; now.focus(); })));
   if (info.rate_limited) {
     const note = meta("Rate-limited.");
     const again = btn("Check again", "secondary", async () => {
@@ -158,15 +158,16 @@ function showUpdate(info, force) {
       busy("Resume");
     } else if (st.status === "failed") {
       status.textContent = st.error === "checksum_mismatch"
-        ? "SHA-256 mismatch — NOT verified, cannot install."
-        : "Download failed: " + (st.error || "unknown") + ". Retry resumes.";
+        ? "SHA-256 mismatch. Cannot install."
+        : "Failed: " + (st.error || "unknown") + ".";
       now.hidden = false; now.textContent = "Retry download";
+      choices.querySelectorAll("button").forEach(b => b.disabled = false);
       now.disabled = false; pauseB.hidden = true;
       cancelB.hidden = false;
     } else if (st.status === "done") {
       bar.value = 100;
       status.textContent = (st.verified
-        ? "Downloaded and SHA-256 verified. "
+        ? "Verified. "
         : (pick && (pick.sha256 || info.checksums_url)
           ? "Downloaded, unverified. "
           : "Downloaded, unverified (no checksum). ")) + activateLabel(st.name || "");
@@ -178,7 +179,7 @@ function showUpdate(info, force) {
     } else {
       bar.hidden = true;
       status.textContent = st.status === "cancelled"
-        ? "Cancelled; partial removed."
+        ? "Cancelled."
         : "No download is running.";
       now.hidden = false; now.disabled = !pick;
       now.textContent = pick ? "Download now"
