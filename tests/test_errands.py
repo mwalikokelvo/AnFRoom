@@ -172,3 +172,61 @@ class Errands(unittest.TestCase):
         c, _ = link_card(self.s, file=f)
         self.assertEqual(Store(self.s.p).get(c["id"])["file"], str(f))
 if __name__ == "__main__": unittest.main()
+
+from anfroom.errands import (listing_clues, address_queries,
+    address_watch_card, record_sale, record_reply, followup_draft,
+    session_stop_card, session_receipt)
+
+class ErrandBotsAdopted(unittest.TestCase):
+    def setUp(self): self.s = Store(tempfile.mktemp())
+    def test_clues_and_queries_no_scrape(self):
+        text = ("Touring 123 Example Ave today! 3 bed 2 bath 1,800 sqft "
+                "listed at $900,000, the one on 456 Sample St sold $1.2m")
+        clues = listing_clues(text)
+        self.assertEqual(clues["addresses"],
+                         ["123 Example Ave", "456 Sample St"])
+        self.assertEqual(clues["prices"], [900000, 1200000])
+        self.assertEqual((clues["beds"], clues["baths"], clues["sqft"]),
+                         (3, 2, 1800))
+        self.assertIn('"123 Example Ave"', address_queries(clues, "Anytown")[0])
+    def test_address_watch_list_vs_sold(self):
+        c, _ = address_watch_card(
+            self.s, "https://www.tiktok.com/t/EXAMPLE/?utm_source=x",
+            "789 Placeholder Rd, 4 bed, listed $1,050,000", area="Example City")
+        self.assertEqual(c["facts"]["list_price"], 1050000)
+        self.assertNotIn("utm_source", c["url"])
+        r = record_sale(self.s, c, 950000)
+        self.assertEqual((r["delta"], r["delta_pct"]), (-100000, -9.5))
+        self.assertEqual(c["status"], "done")
+    def test_refund_reply_voucher_closes_denial_does_not(self):
+        r, _ = refund_card(self.s, "Example Chicken Co.",
+                           "Biscuits and mashed potatoes were missing.",
+                           "receipt.jpg", order_ref="#42")
+        approve(self.s, r); mark_sent(self.s, r, "id1")
+        self.assertFalse(record_reply(
+            self.s, r, "Sorry, can you confirm the order number?"))
+        self.assertEqual(r["status"], "awaiting_approval")  # draft needs yes
+        self.assertIn("Following up", r["draft"])
+        self.assertTrue(record_reply(
+            self.s, r, "We apologized and sent two free meal vouchers. "
+                       "Code MEAL-0000 valid thru 12/31. Case closed."))
+        self.assertEqual(r["status"], "done")
+        self.assertEqual(r["facts"]["resolution"]["codes"], ["MEAL-0000"])
+        r2, _ = refund_card(self.s, "Other", "Cold food.", "r.jpg")
+        approve(self.s, r2); mark_sent(self.s, r2, "id2")
+        self.assertFalse(record_reply(
+            self.s, r2, "We cannot offer a refund for this order."))
+        self.assertNotEqual(r2["status"], "done")
+    def test_session_stopper_buffer_and_receipt(self):
+        start = 1_000_000
+        c, _ = session_stop_card(self.s, "charger", start, 240,
+                                 "Not Charging", rate_per_hour=3,
+                                 buffer_min=5)
+        self.assertEqual(c["facts"]["stop_at"], start + 235 * 60)
+        self.assertIn("idle", c["facts"]["warning"])
+        rec = session_receipt(c, start + 235 * 60)
+        self.assertEqual((rec["minutes_early"], rec["overage_cost"]), (5, 0))
+        late = session_receipt(c, start + 300 * 60)
+        self.assertEqual(late["overage_cost"], 3.0)
+        with self.assertRaises(ValueError):
+            session_stop_card(self.s, "x", start, 10, "y", buffer_min=10)
