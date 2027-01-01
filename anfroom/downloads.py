@@ -340,6 +340,12 @@ class DownloadManager:
                 h.update(chunk)
         digest = h.hexdigest()
         expected = self._expected_sha(st)
+        if not expected and st.get("checksums_url"):
+            # Sums published but unconfirmable: fail closed, distinct
+            # from no checksum published at all.
+            self._set(status="failed", error="checksum_unavailable",
+                      sha256=digest, verified=False, downloaded=got)
+            return
         if expected and digest != expected:
             # Quarantine: never renamed into place, never activatable.
             self._set(status="failed", error="checksum_mismatch",

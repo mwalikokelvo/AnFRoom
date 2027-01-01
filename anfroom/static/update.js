@@ -153,11 +153,11 @@ function showUpdate(info, force) {
       status.textContent = "Downloading in app… " + pct + "% (" + got + ")";
       busy("Pause");
     } else if (st.status === "paused") {
-      status.textContent = "Paused at " + pct + "% (" + got + "). Resume continues where it stopped.";
+      status.textContent = "Paused at " + pct + "% (" + got + ").";
       busy("Resume");
     } else if (st.status === "failed") {
       status.textContent = st.error === "checksum_mismatch"
-        ? "SHA-256 mismatch — NOT verified, cannot install. " + "Retry downloads it again."
+        ? "SHA-256 mismatch — NOT verified, cannot install."
         : "Download failed: " + (st.error || "unknown") + ". Retry resumes.";
       now.hidden = false; now.textContent = "Retry download";
       now.disabled = false; pauseB.hidden = true;
@@ -167,17 +167,18 @@ function showUpdate(info, force) {
       status.textContent = (st.verified
         ? "Downloaded and SHA-256 verified. "
         : (pick && (pick.sha256 || info.checksums_url)
-          ? "Downloaded, unverified (check unconfirmed). "
+          ? "Downloaded, unverified. "
           : "Downloaded, unverified (no checksum). ")) + activateLabel(st.name || "");
       if (st.sha256) fileP.textContent = "File: " + st.name + ". SHA-256 " + st.sha256 + (st.verified ? " (verified)."
         : " (unverified).");
       now.hidden = pauseB.hidden = cancelB.hidden = true;
+      dlg.querySelectorAll(".update-choices button").forEach(b => b.disabled = true);
       showActivate(st);
     } else {
       bar.hidden = true;
       status.textContent = st.status === "cancelled"
-        ? "Download cancelled."
-        : "No download running.";
+        ? "Cancelled."
+        : "No download is running.";
       now.hidden = false; now.disabled = !pick;
       now.textContent = pick ? "Download now"
         : "No build for this device";

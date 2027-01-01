@@ -77,9 +77,10 @@ class ReleaseInfoTest(unittest.TestCase):
         for text in ("Checked before install.",
                      "Published sums checked when listed.",
                      "No published check for this file.",
-                     "check unconfirmed",
                      "Install unverified update"):
             self.assertIn(text, client)
+        downloads = (STATIC.parent / "downloads.py").read_text()
+        self.assertIn("checksum_unavailable", downloads)
         # Checksum asset skipped; the real asset is offered with size.
         self.assertEqual(info["asset"]["name"], "anfroom.zip")
         self.assertEqual(info["asset"]["size"], 123456)
