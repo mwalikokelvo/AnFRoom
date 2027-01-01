@@ -250,9 +250,13 @@ def finish(store, c, observed, now=None):
     hint = c["facts"].get("account_hint", "").strip().lower()
     def unnegated(t):
         i = t.find(v)
-        return i >= 0 and not re.search(
-            r"(\bnot\b|\bno\b|\bnever\b|\bunable\b|\bfailed\b|\bcannot\b|n't)[^.\n]*$",
-            t[max(0, i - 40):i])
+        if i < 0: return False
+        if re.search(r"(\bnot\b|\bno\b|\bnever\b|\bunable\b|\bfailed\b|\bcannot\b|n't)[^.\n]*$",
+                     t[max(0, i - 40):i]): return False
+        # negation after the proof ("Cancelled? No, still charging",
+        # "Stopping failed") is not proof either
+        return not re.search(r"^[^.\n]{0,40}\b(failed|false|still|not|no)\b",
+                             t[i + len(v):i + len(v) + 48])
     # with an account, proof must sit in that account's own segment,
     # so "a@x: Active. b@x: Cancelled" never completes a@x
     ok = bool(v and o and (any(hint in seg and unnegated(seg)
@@ -370,18 +374,26 @@ def address_queries(clues, area=""):
 @_serialized
 def address_watch_card(store, url, pasted_text, area="", interval_h=24):
     """Link-to-address watch: clues + queries now, list-vs-sold later."""
+    if interval_h <= 0: raise ValueError("interval_h must be positive")
     clues = listing_clues(pasted_text)
     c, new = link_card(store, url=url, why="address watch",
                        watch="list_vs_sold", interval_h=interval_h)
+    # pasted-text only: never schedule a fetch of the platform link
+    c["route"] = "pasted_text_only"; c["next_check"] = None
+    c["status"] = "watching"
     c["facts"].update({"clues": clues, "area": area,
                        "queries": address_queries(clues, area),
                        "list_price": max(clues["prices"], default=None),
+                       "list_price_guessed": len(clues["prices"]) > 1,
                        "sold_price": None})
     store.save(); return c, new
 
 @_serialized
 def record_sale(store, c, sold_price, now=None):
     """Close a price watch with the list-vs-sold delta as the receipt."""
+    if c["lane"] != "link" or c.get("watch") != "list_vs_sold":
+        raise ValueError("price-watch cards only")
+    if c["status"] == "done": raise ValueError("sale already recorded")
     if not sold_price or sold_price <= 0:
         raise ValueError("sold price must be a positive amount")
     c["facts"]["sold_price"] = int(sold_price)
@@ -390,7 +402,9 @@ def record_sale(store, c, sold_price, now=None):
     c["history"].append({"at": now or int(time.time()),
                          "sold_price": int(sold_price), "delta": delta})
     c["status"] = "done"; c["next_check"] = None; store.save()
-    return {"list_price": lp, "sold_price": int(sold_price), "delta": delta,
+    return {"list_price": lp, "list_price_guessed":
+            bool(c["facts"].get("list_price_guessed")),
+            "sold_price": int(sold_price), "delta": delta,
             "delta_pct": round(100 * delta / lp, 1) if lp and delta is not None else None}
 
 def followup_draft(c):
@@ -414,15 +428,20 @@ def record_reply(store, c, reply_text, now=None):
     draft, which still needs approval/preapproval before it sends.
     """
     if c["lane"] != "refund": raise ValueError("refund cards only")
+    if c["status"] != "waiting_reply":
+        raise ValueError("reply only after a send, never on a closed case")
     t = (reply_text or "").strip()
     if not t: raise ValueError("empty reply is not a reply")
     now = now or int(time.time())
     codes = re.findall(r"\b[A-Z0-9]{4,}-[A-Z0-9]{4,}(?:-[A-Z0-9]+)?\b", t)
-    confirmed = bool(re.search(
-        r"\b(refund(?:ed)?|voucher|free meal|credit|replacement (?:sent|shipped)|"
-        r"case closed|made it right)\b", t, re.I)) and not re.search(
-        r"\b(not|no|unable|cannot|can't|denied|declined)\b[^.]{0,40}"
-        r"\b(refund|voucher|credit)\b", t, re.I)
+    denied = bool(re.search(
+        r"\b(denied|declined|cannot|can't|unable|not eligible|no (?:refund|replacement|voucher|credit|free)|"
+        r"not (?:offer|provide|issue)|won't|will not)\b", t, re.I))
+    confirmed = not denied and bool(re.search(
+        r"\b(refunded|refund (?:issued|sent|processed|approved)|"
+        r"vouchers? (?:sent|issued|attached|enclosed)|free meal vouchers?|"
+        r"credit (?:issued|applied)|replacement (?:sent|shipped)|"
+        r"made it right)\b", t, re.I))
     c["history"].append({"at": now, "reply": t[:500], "codes": codes})
     if confirmed:
         c["status"] = "done"; c["next_check"] = None
@@ -431,14 +450,17 @@ def record_reply(store, c, reply_text, now=None):
         c["status"] = "unknown"; c["next_check"] = None  # cap: human decides
     else:
         c["draft"] = followup_draft(c)
-        c["status"] = ("approved" if "refund" in store.d["preapprovals"]
-                       else "awaiting_approval")
-        c["next_check"] = now if c["status"] == "approved" else None
+        # escalation wording (bank/regulator) is never auto-sent unseen
+        if "refund" in store.d["preapprovals"] and c.get("sends", 0) < 2:
+            c["status"] = "approved"; c["approved_by"] = "preapproval:refund"
+            c["next_check"] = now
+        else:
+            c["status"] = "awaiting_approval"; c["next_check"] = None
     store.save(); return confirmed
 
 @_serialized
 def session_stop_card(store, service, started_at, free_minutes,
-                      verify_text, rate_per_hour=0, buffer_min=5,
+                      verify_text, rate_per_hour=None, buffer_min=5,
                       account_hint=""):
     """Stop a timed session before its free window ends.
 
@@ -449,6 +471,10 @@ def session_stop_card(store, service, started_at, free_minutes,
     if free_minutes <= 0: raise ValueError("free_minutes must be positive")
     if buffer_min < 0 or buffer_min >= free_minutes:
         raise ValueError("buffer must be smaller than the free window")
+    if rate_per_hour is not None and rate_per_hour < 0:
+        raise ValueError("rate_per_hour cannot be negative")
+    if int(started_at) + free_minutes * 60 <= int(time.time()):
+        raise ValueError("free window already over; stop it yourself now")
     stop_at = int(started_at) + int((free_minutes - buffer_min) * 60)
     c, new = timed_card(store, service, "stop", stop_at, verify_text,
                         account_hint=account_hint)
@@ -464,7 +490,11 @@ def session_receipt(c, stopped_at):
     """Cost avoided by stopping at stopped_at vs running past the cliff."""
     f = c["facts"]; cliff = f["started_at"] + f["free_minutes"] * 60
     over_h = max(0, stopped_at - cliff) / 3600
+    rate = f.get("rate_per_hour")
     return {"stop_at": f["stop_at"], "cliff_at": cliff,
             "stopped_at": int(stopped_at),
             "minutes_early": round((cliff - stopped_at) / 60, 1),
-            "overage_cost": round(over_h * f.get("rate_per_hour", 0), 2)}
+            # unknown rate is unknown cost, never a false $0; idle fees
+            # after an in-app stop are not included either way
+            "overage_cost": round(over_h * rate, 2) if rate is not None else None,
+            "idle_fees_included": False}
