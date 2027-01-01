@@ -6,7 +6,10 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebSettings;
@@ -291,7 +294,10 @@ public class MainActivity extends Activity {
                 .setTitle("First run: bootstrap code")
                 .setMessage("No owner yet. Copy this one-time code "
                         + "into the first-run form. It burns on "
-                        + "first use; restarting the app replaces it.")
+                        + "first use; restarting the app replaces it. "
+                        + "A copied code clears itself from the "
+                        + "clipboard after 2 minutes if still there; "
+                        + "paste promptly.")
                 .setView(view)
                 .setPositiveButton("Copy code", (dialog, which) -> {
                     ClipboardManager clipboard = (ClipboardManager)
@@ -301,10 +307,34 @@ public class MainActivity extends Activity {
                                 ClipData.newPlainText(
                                         "bootstrap code", code));
                     }
-                    toast("Bootstrap code copied.");
+                    toast("Bootstrap code copied; clipboard "
+                            + "clears in 2 minutes.");
+                    // Expiry: clear only if clipboard still holds
+                    // this code, never clobber a later copy.
+                    new Handler(Looper.getMainLooper())
+                            .postDelayed(() -> {
+                        ClipboardManager cb = (ClipboardManager)
+                                getSystemService(
+                                        Context.CLIPBOARD_SERVICE);
+                        if (cb == null || !cb.hasPrimaryClip())
+                            return;
+                        ClipData clip = cb.getPrimaryClip();
+                        if (clip == null || clip.getItemCount() == 0
+                                || !code.equals(String.valueOf(
+                                        clip.getItemAt(0)
+                                                .getText()))) return;
+                        if (Build.VERSION.SDK_INT >= 28) {
+                            cb.clearPrimaryClip();
+                        } else {
+                            cb.setPrimaryClip(ClipData
+                                    .newPlainText("", ""));
+                        }
+                    }, 120_000);
                 })
                 .setNegativeButton("Close", null)
-                .show();
+                .show()
+                .setOnDismissListener(
+                        dialog -> view.setText(""));
     }
 
     private static boolean isBoundLocalUrl(String value) {
