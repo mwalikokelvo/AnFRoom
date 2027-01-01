@@ -1,4 +1,4 @@
-let shownFor = "";
+let shownFor = "", shownAt = 0;
 if (!document.getElementById("update-popup-css")) {
   const css = document.createElement("link");
   css.id = "update-popup-css"; css.rel = "stylesheet";
@@ -36,7 +36,7 @@ function activateLabel(name) {
   if (/\.exe$/i.test(name)) return "Run the installer; your room data is kept.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in.";
   if (/\.appimage$/i.test(name)) return "Make it executable and run it.";
-  return "Unzip beside the old folder, stop the old server, run python -m anfroom there, reload. Rollback is the old folder.";
+  return "Unzip beside old folder, run python -m anfroom there, reload.";
 }
 async function api(path, args) {
   const r = await fetch(path, {cache: "no-store", mode: "same-origin", method: args ? "POST" : "GET",
@@ -53,8 +53,9 @@ function btn(label, cls, fn) {
   return b;
 }
 function showUpdate(info, force) {
-  if (!force && shownFor === info.latest) return;
-  shownFor = info.latest;
+  if (!force && shownFor === info.latest
+      && Date.now() - shownAt < 86400000) return;
+  shownFor = info.latest; shownAt = Date.now();
   const dlg = el("dialog", "", "update-dialog");
   dlg.id = "update-dialog";
   dlg.setAttribute("aria-labelledby", "update-title");
