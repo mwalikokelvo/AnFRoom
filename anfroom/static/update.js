@@ -20,7 +20,7 @@ function pickUpdateAsset(info) {
     && (arch ? !arch.test((a.name || "").toLowerCase())
         : !/arm64|aarch64|x86_64|amd64|x64/.test((a.name || "").toLowerCase()))) || null;
   if (/android/.test(ua)) return find(/\.apk$/i);
-  if (/iphone|ipad|ipod/.test(ua)) return null;
+  if (/iphone|ipad|ipod|cros|chromeos/.test(ua)) return null;
   if (/macintosh|mac os/.test(ua) && navigator.maxTouchPoints > 1)
     return null;
   if (/windows/.test(ua))
@@ -33,7 +33,7 @@ function pickUpdateAsset(info) {
 }
 function activateLabel(name) {
   if (/\.apk$/i.test(name)) return "Android asks to confirm install.";
-  if (/\.exe$/i.test(name)) return "Run the installer; your room data is kept.";
+  if (/\.exe$/i.test(name)) return "Run the installer.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in.";
   if (/\.appimage$/i.test(name)) return "Make it executable and run it.";
   return "Unzip beside old folder, run python -m anfroom there, reload.";
@@ -72,7 +72,7 @@ function showUpdate(info, force) {
     box.append(el("strong", "What's new"), list);
     dlg.append(box);
   }
-  dlg.append(el("p", "Installs over your AnFRoom — do not uninstall first.", "update-installover"));
+  dlg.append(el("p", "Installs over AnFRoom; do not uninstall.", "update-installover"));
   let pick = pickUpdateAsset(info);
   const list = Array.isArray(info.assets) ? info.assets : [];
   const more = el("details", "", "update-more");
@@ -182,6 +182,7 @@ function showUpdate(info, force) {
       status.textContent = st.status === "cancelled"
         ? "Cancelled; partial removed."
         : "No download is running.";
+      choices.querySelectorAll("button").forEach(b => b.disabled = false);
       now.hidden = false; now.disabled = !pick;
       now.textContent = pick ? "Download now"
         : "No build for this device";
