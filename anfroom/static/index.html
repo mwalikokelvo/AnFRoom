@@ -89,6 +89,19 @@
       <button id="save" type="button" class="save-pinned">Save and load</button>
       <button id="forget" type="button" class="secondary">Forget token</button>
     </div>
+    <div id="bootstrap-box" hidden>
+      <h3>First run: create the owner</h3>
+      <p>This room has no owner yet. Enter the one-time bootstrap code
+      printed in the server console. It works once, then it is burned;
+      restarting the server replaces it.</p>
+      <label for="bootstrap-name">Owner name</label>
+      <input id="bootstrap-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="bootstrap-code">Bootstrap code</label>
+      <input id="bootstrap-code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div class="row form-actions">
+        <button id="bootstrap-create" type="button">Create owner and sign in</button>
+      </div>
+    </div>
   </section>
   <details class="fold"><summary>Account sync</summary><section id="account-sync" aria-labelledby="as-h">
     <h2 id="as-h">Account sync</h2>

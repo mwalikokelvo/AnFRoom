@@ -8,8 +8,9 @@ import hashlib
 import json
 import unittest
 
-from kevoroom.core import Room
-from kevoroom.server import dispatch, ensure_bootstrap_code, health
+from anfroom.core import Room
+from anfroom.server import (current_bootstrap_code, dispatch,
+                            ensure_bootstrap_code, health)
 
 
 class RecordingLimiter:
@@ -143,3 +144,27 @@ class BootstrapLock(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BootstrapHostileExtra(unittest.TestCase):
+    def setUp(self):
+        self.room = Room(":memory:")
+
+    def test_replay_after_burn_and_second_owner_refused(self):
+        code = ensure_bootstrap_code(self.room)
+        dispatch(self.room, None, "register_agent",
+                 {"name": "owner", "bootstrap_code": "  " + code + " "})
+        with self.assertRaises(PermissionError):
+            dispatch(self.room, None, "register_agent",
+                     {"name": "mallory", "bootstrap_code": code})
+
+    def test_health_never_carries_code(self):
+        code = ensure_bootstrap_code(self.room)
+        status, body = health(self.room)
+        self.assertEqual(status, 200)
+        self.assertTrue(body["bootstrap_required"])
+        self.assertNotIn(code, json.dumps(body))
+
+    def test_current_code_accessor_defaults_none(self):
+        # serve() sets it in-process for the Android host UI; HTTP never does.
+        self.assertIsNone(current_bootstrap_code())

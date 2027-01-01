@@ -241,6 +241,12 @@ public class MainActivity extends Activity {
                 }
                 localUrl = Python.getInstance().getModule("roomhost")
                         .callAttr("start", getFilesDir().getAbsolutePath()).toString();
+                Object code = Python.getInstance().getModule("roomhost")
+                        .callAttr("bootstrap_code");
+                if (code != null && !code.toString().isEmpty()
+                        && !"None".equals(code.toString())) {
+                    toast("First run bootstrap code: " + code.toString());
+                }
                 if (!isBoundLocalUrl(localUrl)) {
                     throw new IOException("invalid bound room URL");
                 }

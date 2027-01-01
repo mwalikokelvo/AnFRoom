@@ -721,6 +721,37 @@ function toggle(id, cls, key) {
 toggle("contrast", "contrast", "anfroom-contrast");
 toggle("text", "large", "anfroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+async function showBootstrapIfRequired() {
+  if (localStorage.getItem(tokenKey)) return;
+  try {
+    const r = await fetch("/health");
+    const data = await r.json().catch(() => ({}));
+    if (data.bootstrap_required) $("bootstrap-box").hidden = false;
+  } catch (e) { /* offline shell: sign-in still works with a token */ }
+}
+$("bootstrap-create").addEventListener("click", async () => {
+  const name = $("bootstrap-name").value.trim();
+  const code = $("bootstrap-code").value.trim();
+  if (!name) { fieldError($("bootstrap-name"), "Enter the owner name first."); return; }
+  if (!code) { fieldError($("bootstrap-code"), "Paste the bootstrap code from the server console."); return; }
+  setStatus("Creating the owner\u2026");
+  try {
+    const r = await fetch("/api/register_agent", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({args: {name, bootstrap_code: code}})
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ("Request failed: " + r.status));
+    localStorage.setItem(tokenKey, data.token);
+    $("bootstrap-code").value = "";
+    $("bootstrap-box").hidden = true;
+    document.dispatchEvent(new Event("kevoroom-signed-in"));
+    setStatus("Owner created. Bootstrap code burned.");
+    await load();
+  } catch (e) { fieldError($("bootstrap-code"), e.message); }
+});
+showBootstrapIfRequired();
 if (localStorage.getItem(tokenKey)) load();
 
 function renderReplay(v) {
