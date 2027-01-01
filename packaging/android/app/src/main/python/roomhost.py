@@ -33,3 +33,13 @@ def start(files_dir):
         # Stable origin for existing WebView storage; fail closed on conflict.
         _thread, _url = start_bound_host(db_path, 8765)
         return _url
+
+
+def bootstrap_code():
+    """One-time first-owner code for the in-app display, or None.
+
+    A phone has no server console; MainActivity shows this once at
+    first run. It is never served over HTTP.
+    """
+    from anfroom.server import current_bootstrap_code
+    return current_bootstrap_code()

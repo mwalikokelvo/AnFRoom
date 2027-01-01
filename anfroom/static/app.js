@@ -1968,3 +1968,12 @@ document.getElementById("update-check-now")?.addEventListener(
       document.body.append(sc); }, { once: true });
 })();
 
+
+// First-run bootstrap form lazy-loads only when no owner exists
+// and no token is stored (SPEED.md shell budget).
+if (!localStorage.getItem(tokenKey)) fetch("/health")
+  .then(r => r.json())
+  .then(d => d.bootstrap_required && document.body.append(
+    Object.assign(document.createElement("script"),
+      {src: "/bootstrap.js"})))
+  .catch(() => {});

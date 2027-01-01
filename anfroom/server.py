@@ -1,5 +1,5 @@
 """HTTP + MCP-friendly JSON-RPC surface over the thin core. Stdlib only."""
-import gzip, hashlib, json, os, threading, time
+import gzip, hashlib, hmac, json, os, secrets, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from .account_sync import default_store, is_account_path
@@ -20,6 +20,7 @@ STATIC_FILES = {
     "/partner-runs.js": ("partner-runs.js", "text/javascript; charset=utf-8"),
     "/folderlib.js": ("folderlib.js", "text/javascript; charset=utf-8"),
     "/moderation.js": ("moderation.js", "text/javascript; charset=utf-8"),
+    "/bootstrap.js": ("bootstrap.js", "text/javascript; charset=utf-8"),
     "/control-room.js": ("control-room.js", "text/javascript; charset=utf-8"),
     "/retention.js": ("retention.js", "text/javascript; charset=utf-8"),
     "/twins.js": ("twins.js", "text/javascript; charset=utf-8"),
@@ -272,6 +273,76 @@ E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
 PORTABLE_METHODS = {"portable_put", "portable_import",
                     "portable_export", "portable_list"}
 
+
+BOOTSTRAP_CODE_KEY = "bootstrap_code_hash"
+
+# Code issued by serve() in this process, for the Android host UI
+# (a phone has no console). Never exposed over HTTP. Cleared the
+# moment the code burns or an owner is found to exist, so a stale
+# code can never be re-shown in the same process.
+_current_bootstrap_code = None
+
+def _clear_current_bootstrap_code():
+    global _current_bootstrap_code
+    _current_bootstrap_code = None
+
+def current_bootstrap_code():
+    return _current_bootstrap_code
+
+def _has_owner(room):
+    return bool(room.db.execute(
+        "SELECT 1 FROM agents WHERE role='owner'").fetchone())
+
+def ensure_bootstrap_code(room):
+    """Issue the one-time first-owner code, or None once an owner exists.
+
+    Only the SHA-256 hash is stored; the code itself is returned to
+    the local server console (on Android, shown in the app) and
+    nowhere else. Every start while the room is still
+    unbootstrapped mints a fresh code, so a code from an earlier
+    console scrollback is already dead. There is no time-based
+    expiry: a long-running server's code stays valid until first
+    successful use or restart, and restart is the recovery path
+    for a lost code (it invalidates the lost one). Direct
+    database access remains total control (see tokens.py), so
+    this guards the network surface: an exposed tunnel before
+    bootstrap no longer lets the first caller become owner.
+    """
+    with room.lock:
+        if _has_owner(room):
+            room.db.execute("DELETE FROM settings WHERE key=?",
+                            (BOOTSTRAP_CODE_KEY,))
+            room.db.commit()
+            _clear_current_bootstrap_code()
+            return None
+        code = secrets.token_urlsafe(24)
+        room.db.execute(
+            "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)",
+            (BOOTSTRAP_CODE_KEY,
+             hashlib.sha256(code.encode()).hexdigest()))
+        room.db.commit()
+        room._audit("", "bootstrap_issued", "console")
+        return code
+
+def _check_bootstrap_code(room, presented):
+    """Constant-time check; failures audited, code never recorded."""
+    row = room.db.execute("SELECT value FROM settings WHERE key=?",
+                          (BOOTSTRAP_CODE_KEY,)).fetchone()
+    if not row or not row[0]:
+        room._audit("", "bootstrap_failed", "not_issued")
+        raise PermissionError(
+            "bootstrap code not issued; restart the server and use "
+            "the code printed in its console")
+    if not isinstance(presented, str) or not presented.strip():
+        room._audit("", "bootstrap_failed", "missing")
+        raise PermissionError(
+            "bootstrap code required: use the one-time code printed "
+            "in the server console")
+    digest = hashlib.sha256(presented.strip().encode()).hexdigest()
+    if not hmac.compare_digest(digest, row[0]):
+        room._audit("", "bootstrap_failed", "mismatch")
+        raise PermissionError("bootstrap code invalid")
+
 def dispatch(room, token, method, args, limiter=None, client_key="local"):
     if args is not None and not isinstance(args, dict):
         raise ValueError("args must be an object")
@@ -291,7 +362,8 @@ def dispatch(room, token, method, args, limiter=None, client_key="local"):
                 return _dispatch(room, token, method, args)
         return _dispatch(room, token, method, args)
     except PermissionError as e:
-        if limiter is not None and str(e) == "bad or revoked token":
+        if limiter is not None and (str(e) == "bad or revoked token"
+                or str(e).startswith("bootstrap code")):
             # Count failures per client (never per presented token):
             # guessing and leaked-token probing hit 429 quickly, a
             # partner with a working token never sees this bucket.
@@ -308,7 +380,17 @@ def _dispatch(room, token, method, args):
             if args.get("role", "agent") == "owner": raise PermissionError("cannot invite another owner")
             return room.register_agent(args["name"], args.get("role", "agent"),
                                        args.get("capabilities"), args.get("kind"), args.get("email"))
-        return room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
+        # dispatch() holds room.lock across this whole branch, so
+        # check + register + burn is atomic: a concurrent replay
+        # of the same code cannot also become owner.
+        _check_bootstrap_code(room, args.get("bootstrap_code"))
+        owner = room.register_agent(args["name"], "owner", args.get("capabilities"), "human", args.get("email"))
+        # Burn only after owner exists: rejected name/email keeps code.
+        room.db.execute("DELETE FROM settings WHERE key=?", (BOOTSTRAP_CODE_KEY,))
+        room.db.commit()
+        _clear_current_bootstrap_code()
+        room._audit(owner["agent_id"], "bootstrap_used", "console code")
+        return owner
     actor = room.auth(token)
     # Agent-threat guards run before any handler: fence + trifecta on
     # external-capable methods, Factory decisions owner-only, both
@@ -1103,7 +1185,8 @@ def health(room):
     except Exception:
         return 503, {"ok": False, "service": "anfroom",
                      "error": "database unavailable"}
-    return 200, {"ok": True, "service": "anfroom"}
+    return 200, {"ok": True, "service": "anfroom",
+                 "bootstrap_required": not _has_owner(room)}
 
 
 def start_scheduler(room, interval_seconds, stop_event=None):
@@ -1649,6 +1732,8 @@ def check_bind_host(host):
 def serve(db_path=None, host="127.0.0.1", port=None, on_bound=None):
     check_bind_host(host)
     room = Room(db_path or os.environ.get("ANFROOM_DB", "anfroom.db"))
+    global _current_bootstrap_code
+    _current_bootstrap_code = ensure_bootstrap_code(room)
     port = int(os.environ.get("PORT", "8765")) if port is None else port
     tick = os.environ.get("ANFROOM_AUTOMATION_TICK_SECONDS", "")
     if tick:
@@ -1663,6 +1748,10 @@ def serve(db_path=None, host="127.0.0.1", port=None, on_bound=None):
             start_scheduler(room, interval)
             print(f"Automation scheduler tick every {interval}s")
         print(f"AnFRoom on http://{address[0]}:{address[1]} (health: /health, api: /api/<method>, mcp: /mcp)")
+        if _current_bootstrap_code:
+            print("First run: no owner yet. One-time bootstrap code "
+                  "(this console only, burned on first use, replaced "
+                  f"on restart): {_current_bootstrap_code}")
         server.serve_forever()
 
 
