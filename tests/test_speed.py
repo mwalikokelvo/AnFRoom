@@ -55,7 +55,10 @@ RAW_BUDGET, GZIP_BUDGET = 205_000, 55_000
 # 16,194 gzipped (main headroom was 36 gzipped bytes); raw cap
 # unchanged, gzip cap raised to 16,400.
 DEFERRED = ("intake.js", "workflow-files.js",
-            "portable.js", "partner-runs.js", "twins.js")
+            "portable.js", "partner-runs.js", "twins.js",
+            "mobile-nav.js")  # bottom-tab scroll-hide; shell
+# 200,127/54,636 and deferred 43,174/14,675 measured on the
+# combined tree, caps unchanged
 # Main raised deferred to 56,500/19,400 for key-shield.js; the
 # refresh makes key-shield (and agent-guard/self-improve/app-shelf,
 # deferred but unaccounted on main) lazy-on-More-open instead, so

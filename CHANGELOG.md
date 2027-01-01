@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Mobile bottom tab bar: on narrow screens the rail groups become
+  a fixed bottom tab bar in Bar navigation (non-Bar drawers keep
+  their own layout), with safe-area insets and fast-scroll
+  top-actions hiding. Device/taste UNVERIFIED.
+
 ## 0.2.2
 
 - Renamed to AnFRoom everywhere user-facing and internal (package,

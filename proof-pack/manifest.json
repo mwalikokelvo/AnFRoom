@@ -1,0 +1,9 @@
+{
+ "journey": "Mobile bottom tab bar in Bar navigation; non-Bar drawer keeps its layout; rail-sub hidden in Bar",
+ "artifacts": [
+  {
+   "path": "proof-pack/mobile-nav-receipt.txt",
+   "kind": "receipt"
+  }
+ ]
+}

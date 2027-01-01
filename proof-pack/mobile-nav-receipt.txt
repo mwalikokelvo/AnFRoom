@@ -1,0 +1,6 @@
+Mobile bottom tab bar, rebased onto main with nav varieties + bootstrap.
+Local: test_mobile_nav + test_nav_varieties + test_thumb = 21 tests OK.
+Budget: shell 200127/205000 raw, 54636/55000 gzipped; deferred 43174/48000 raw, 14675/16400 gzipped.
+SW cache anfroom-shell-v21 with /mobile-nav.js precached.
+Device/taste/screenshot UNVERIFIED.
+- AnF
