@@ -160,7 +160,7 @@ function showUpdate(info, force) {
       status.textContent = st.error === "checksum_mismatch"
         ? "SHA-256 mismatch. Cannot install."
         : "Failed: " + (st.error || "unknown") + ".";
-      now.hidden = false; now.textContent = "Retry download";
+      now.hidden = false; now.textContent = "Retry";
       choices.querySelectorAll("button").forEach(b => b.disabled = false);
       now.disabled = false; pauseB.hidden = true;
       cancelB.hidden = false;
@@ -246,7 +246,7 @@ function showUpdate(info, force) {
     } catch (e) {
       bar.hidden = true;
       status.textContent = "Could not start: " + e.message;
-      now.textContent = "Retry download"; now.disabled = false;
+      now.textContent = "Retry"; now.disabled = false;
     }
   });
   pauseB.addEventListener("click", async () => {
