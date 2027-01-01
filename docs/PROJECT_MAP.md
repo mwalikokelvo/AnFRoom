@@ -1,6 +1,6 @@
 # Project map — roadmap audit (Dec 17, 2026)
 
-AnFRoom audited against a generic vibe-coding roadmap, steps 1-9 and
+Kevo Room audited against a generic vibe-coding roadmap, steps 1-9 and
 11. Step 10 was not supplied, so it is not assessed and not counted.
 This is a map, not a second copy of the docs: each item points at the
 real evidence, says N/A where the item does not fit a private,
@@ -19,10 +19,10 @@ security ledger #91, privacy defense #93), registry 170 capabilities, 700 tests
 
 ## Shape in one paragraph
 
-Stdlib-only Python server (`anfroom/server.py`, `ThreadingHTTPServer`,
-loopback bind enforced) over SQLite (`anfroom/core.py` plus per-domain
+Stdlib-only Python server (`kevoroom/server.py`, `ThreadingHTTPServer`,
+loopback bind enforced) over SQLite (`kevoroom/core.py` plus per-domain
 modules that create their own tables), one vanilla HTML/CSS/JS PWA
-(`anfroom/static/`), optional `cryptography` for client-side E2EE and
+(`kevoroom/static/`), optional `cryptography` for client-side E2EE and
 marketplace signatures only. No build step, no framework, no cloud
 database, no outbound LLM/email calls from the server. That shape is
 the reason several roadmap items are honestly N/A rather than missing.
@@ -32,9 +32,9 @@ the reason several roadmap items are honestly N/A rather than missing.
 | Item | Status | Evidence / limit |
 |---|---|---|
 | PRD | Partial | No `PRD.md`; product intent lives in `README.md` (thin core, rules encoded) + `COORDINATION.md`. Deliberately not duplicated here |
-| DESIGN | Present | `UI.md` (original identity, screenshot gate), `DESIGN_GATE.md` (#89), `MOTION_UI.md` (#90), `anfroom/design_gate.py`, `motion_ui.py` |
+| DESIGN | Present | `UI.md` (original identity, screenshot gate), `DESIGN_GATE.md` (#89), `MOTION_UI.md` (#90), `kevoroom/design_gate.py`, `motion_ui.py` |
 | TECH_STACK | Present | README run section + shape paragraph above; `requirements-e2ee.txt` is the only dependency file (client crypto only) |
-| TASKS | Present | `COORDINATION.md` queue, Prompt Pyramid gate (`PROMPTING.md`, `anfroom/prompting.py`); ungated = Proposed, unclaimable |
+| TASKS | Present | `COORDINATION.md` queue, Prompt Pyramid gate (`PROMPTING.md`, `kevoroom/prompting.py`); ungated = Proposed, unclaimable |
 | ARCHITECTURE | Partial | Distributed per domain (`E2EE.md`, `AUTOMATION.md`, `MARKETPLACE.md`, `PUBLIC_ROOMS.md`, `GATE.md`, `LAPTOP_RUNNER.md`, `CLEAN_CORE_AUDIT.md`) + this map; no single diagram |
 | DATABASE_SCHEMA | Partial | Schema is code: `core.py` SCHEMA (agents, rooms, members, messages, tasks, decisions, audit, settings, adapters, devices, room_key_wraps) plus domain tables in `work/automation/marketplace/public_rooms/runner/gate/github_sync/gitread/registry/optimizer/activity.py` — 46 tables, additive `ALTER TABLE` migrations in `core.py`. No generated schema doc |
 | API_DOCUMENTATION | Partial | README examples (`/health`, `/api/<method>`, `/mcp`, `/webhooks/github`), `TOOLS` list in `server.py`, per-domain docs. No per-method parameter/response reference — gap G7 |
@@ -47,7 +47,7 @@ the reason several roadmap items are honestly N/A rather than missing.
 
 | Item | Status | Evidence / limit |
 |---|---|---|
-| One workflow, not tool soup | Present | `AGENTS.md`: user decides, Dot owns queue, Codex builds, AnF reviews/merges; Prompt Pyramid before building |
+| One workflow, not tool soup | Present | `AGENTS.md`: user decides, Dot owns queue, Codex builds, Kevo reviews/merges; Prompt Pyramid before building |
 | Branch + PR, main locked | Partial | Convention + `GATE.md` merge queue in code, but branch protection is **not server-enforced** (private repo without Pro; verified via API Dec 17). A direct push is technically possible |
 | CI green before merge | Present | `.github/workflows/ci.yml`: ubuntu + windows, Python 3.12, guard mirror, full unittest suite. No workflow change in this PR |
 | Independent review | Partial | Rule in `AGENTS.md`/PR template and verifier != builder in core tasks; enforcement is human/agent discipline, not a server rule, and past PRs have merged without a second reviewer |
@@ -107,7 +107,7 @@ Cross-checked against `HARDENING.md`, `SHIP_CHECK.md` (S01-S22),
 | Item | Status | Evidence / limit |
 |---|---|---|
 | Input validation | Present | Bounds/allowlists at registration and domain boundaries, secret scanner blocks token-like posts, body/params must be objects |
-| Auth | Present | Step 4. Limits: bootstrap race G1, no token expiry/rotation G4 |
+| Auth | Present | Step 4. Bootstrap lock (one-time console code, G1 closed) and token expiry/rotation (`kevoroom/tokens.py`, G4 was stale) |
 | RLS-equivalent | Partial | Step 4: application-level membership/participant/owner checks |
 | SQL injection | Present | Parameterized queries throughout; the three f-string SQL sites interpolate only hardcoded table names (`core.py` migrations/export) or `sqlite_master` names (`hardening.py`), never caller input |
 | XSS | Present | Frontend renders with `textContent` (no `innerHTML`/`eval` found), strict CSP `default-src 'self'`, nosniff. Token in `localStorage` is why this must stay true |
@@ -150,12 +150,13 @@ Cross-checked against `HARDENING.md`, `SHIP_CHECK.md` (S01-S22),
 Severity is for the actual deployment — loopback, private, one user —
 not for a hypothetical public SaaS.
 
-- **G1 Medium — bootstrap owner race.** First `register_agent` becomes
-  owner. Atomic under lock and rate-limited, but if a tunnel is exposed
-  before bootstrap, the first caller wins. Fix shape: one-time bootstrap
-  token printed locally, or refuse bootstrap unless the request is
-  loopback-direct. Until then: bootstrap before any tunnel (operations
-  checklist says so).
+- **G1 Closed — bootstrap owner race.** First `register_agent` becomes
+  owner only with the one-time bootstrap code printed in the local
+  server console at startup (hash-only storage, constant-time check,
+  burned on first use, replaced on restart while unbootstrapped,
+  failed attempts audited and rate-limited). An exposed tunnel before
+  bootstrap no longer lets the first caller win. Device/phone
+  first-run flow UNVERIFIED until a real-device pass.
 - **G2 Medium-low — no Host/Origin validation.** Wire the existing
   `security_ledger.csrf_check` idea into `server.py` for state-changing
   requests and validate `Host` against loopback/tunnel names
@@ -164,11 +165,12 @@ not for a hypothetical public SaaS.
 - **G3 Low — unauthenticated, unlimited `tools/list`; unlimited GET.**
   Tool names only, loopback only. Fix shape: rate-limit by client like
   dispatch; keep `/health` cheap and open.
-- **G4 Medium — no token expiry or rotation.** Revoke works for agents,
-  but the owner cannot revoke themselves and no reissue path exists, so
-  a leaked owner token means database surgery. Fix shape: owner token
-  rotation requiring the current token, audited, plus a documented
-  offline recovery. Own PR, auth tests first.
+- **G4 Closed (this entry was stale) — token expiry and rotation.**
+  `kevoroom/tokens.py` already provides hashed id-prefixed tokens per
+  agent with expiry, owner-only issue/rotate/revoke/revoke-all,
+  zero-default rotation grace, redacted audit, and a CLI recovery path
+  against the database file. A leaked owner token is rotated or
+  revoked, not database surgery.
 - **G5 Low — no foreign keys / WAL / busy_timeout.** Single-process
   loopback today, so impact is small; FKs on existing data need a
   migration plan, not a pragma flip.
