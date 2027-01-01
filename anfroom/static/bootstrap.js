@@ -35,7 +35,8 @@
       code.value = ""; name.value = ""; box.remove();
       document.dispatchEvent(new Event("anfroom-signed-in"));
       setStatus("Owner created.");
-      await load();
+      await load().catch(() =>
+        setStatus("Owner created; reload to finish loading."));
     } catch (e) { fieldError(code, e.message); }
   };
 })();
