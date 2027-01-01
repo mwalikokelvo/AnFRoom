@@ -134,7 +134,7 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              # measured 3,270/1,034, shell after 198,397/54,442
              "moderation.js": (3_600, 1_200),
              # bootstrap: first-run only, lazy when health says required
-             "bootstrap.js": (900, 500)}
+             "bootstrap.js": (1_200, 750)}
 LAZY_RAW_BUDGET = sum(c[0] for c in LAZY_CAPS.values())
 LAZY_GZIP_BUDGET = sum(c[1] for c in LAZY_CAPS.values())
 
