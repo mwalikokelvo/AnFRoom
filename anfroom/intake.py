@@ -125,6 +125,15 @@ def _magic_fmt(data, ext_fmt=None):
     """Strong magic bytes win over a wrong/missing extension (DOCX or
     CBZ named .zip, PDF named .txt). Aliases keep their label: an
     .azw3 stays azw3, an .m4a with an M4B brand stays m4a."""
+    # Upload allowlist (five-hole audit): executable magic is refused
+    # whatever the extension claims -- a disguised binary named .txt
+    # or .pdf never reaches a parser or the originals store.
+    if data[:2] == b"MZ" or data[:4] == b"\x7fELF" or data[:4] in (
+            b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe",
+            b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
+        raise IntakeError(
+            "executable file refused; uploads are an allowlist of "
+            "book/document/audio/image formats, by content not name")
     if data[:5] == b"%PDF-":
         return "pdf"
     if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
