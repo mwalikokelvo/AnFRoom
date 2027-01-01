@@ -32,7 +32,7 @@ function pickUpdateAsset(info) {
   return list.length === 1 && /-source\.zip$/i.test(list[0].name || "") ? list[0] : null;
 }
 function activateLabel(name) {
-  if (/\.apk$/i.test(name)) return "Android will ask to confirm installing over the existing app.";
+  if (/\.apk$/i.test(name)) return "Android will ask to confirm installing over this app.";
   if (/\.exe$/i.test(name)) return "Run the installer; your room data is kept.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in.";
   if (/\.appimage$/i.test(name)) return "Make it executable and run it.";
@@ -71,7 +71,7 @@ function showUpdate(info, force) {
     box.append(el("strong", "What's new"), list);
     dlg.append(box);
   }
-  dlg.append(el("p", "Installs over your current AnFRoom — do not uninstall first.", "update-installover"));
+  dlg.append(el("p", "Installs over your AnFRoom — do not uninstall first.", "update-installover"));
   let pick = pickUpdateAsset(info);
   const list = Array.isArray(info.assets) ? info.assets : [];
   const more = el("details", "", "update-more");
@@ -112,10 +112,10 @@ function showUpdate(info, force) {
       now.textContent = "Download now";
     fileP.textContent = "File: " + pick.name + (pick.size != null ? " · " + size(pick.size) : "") +
       (pick.sha256 ? ". SHA-256 checked before use. Published: " + pick.sha256
-        : info.checksums_url ? ". Published sums are checked when they list this file."
-        : ". No published checksum; SHA-256 shown after download, unverified.");
+        : info.checksums_url ? ". Published sums checked when they list this file."
+        : ". No published checksum; SHA-256 shown after, unverified.");
     line.textContent = (pick.size != null
-      ? size(pick.size) + " · " : "") + "Downloads here in the app." + (pick.size >= 20971520 ? " Wi-Fi recommended." : "") +
+      ? size(pick.size) + " · " : "") + "Downloads in-app." + (pick.size >= 20971520 ? " Wi-Fi recommended." : "") +
       (pick.sha256 ? " Checked before install."
         : info.checksums_url ? " Published sums checked when listed."
         : " No published check for this file.");
@@ -160,14 +160,14 @@ function showUpdate(info, force) {
       status.textContent = st.error === "checksum_mismatch"
         ? "SHA-256 mismatch. Cannot install."
         : "Failed: " + (st.error || "unknown") + ".";
-      now.hidden = false; now.textContent = "Retry";
+      now.hidden = false; now.textContent = "Retry download";
       choices.querySelectorAll("button").forEach(b => b.disabled = false);
       now.disabled = false; pauseB.hidden = true;
       cancelB.hidden = false;
     } else if (st.status === "done") {
       bar.value = 100;
       status.textContent = (st.verified
-        ? "Verified. "
+        ? "Downloaded and SHA-256 verified. "
         : (pick && (pick.sha256 || info.checksums_url)
           ? "Downloaded, unverified. "
           : "Downloaded, unverified (no checksum). ")) + activateLabel(st.name || "");
@@ -179,7 +179,7 @@ function showUpdate(info, force) {
     } else {
       bar.hidden = true;
       status.textContent = st.status === "cancelled"
-        ? "Done."
+        ? "Cancelled; partial removed."
         : "No download is running.";
       now.hidden = false; now.disabled = !pick;
       now.textContent = pick ? "Download now"
@@ -246,7 +246,7 @@ function showUpdate(info, force) {
     } catch (e) {
       bar.hidden = true;
       status.textContent = "Could not start: " + e.message;
-      now.textContent = "Retry"; now.disabled = false;
+      now.textContent = "Retry download"; now.disabled = false;
     }
   });
   pauseB.addEventListener("click", async () => {
@@ -290,19 +290,19 @@ globalThis.manualUpdateCheck = function () {
   checkForUpdate({manual: true, say: (info) => say(!info
     ? "Check failed; nothing claimed."
     : info.status === "signed_out"
-    ? "Sign in first, then check again."
+    ? "Sign in first, then retry."
     : info.status === "load_failed"
     ? "Version " + info.latest + " available, but the dialog " + "could not load. Nothing downloaded."
     : info.available && info.rate_limited
-    ? "Version " + info.latest + " available; app-build list " + "rate-limited, source update only for now."
+    ? "Version " + info.latest + " available; app-build list " + "rate-limited, source only for now."
     : info.available && !pickUpdateAsset(info)
     ? "Version " + info.latest + " available, but no build " + "for this device yet."
     : info.available ? "Version " + info.latest + " available."
     : info.status === "up_to_date"
     ? "Up to date (" + info.current + ")."
     : info.status === "disabled"
-    ? "Update checks are off on this host."
+    ? "Update checks are off here."
     : info.reason === "rate_limited"
-    ? "Could not check: rate-limited right now; nothing claimed."
+    ? "Could not check: rate-limited; nothing claimed."
     : "Could not check; nothing claimed.")});
 };
