@@ -36,7 +36,7 @@ function activateLabel(name) {
   if (/\.exe$/i.test(name)) return "Run the installer.";
   if (/\.dmg$/i.test(name)) return "Open it and drag the app in.";
   if (/\.appimage$/i.test(name)) return "Make it executable and run it.";
-  return "Unzip beside old folder, run python -m anfroom there, reload.";
+  return "Unzip beside the old folder, stop the old server, run python -m anfroom there, reload. Rollback is the old folder.";
 }
 async function api(path, args) {
   const r = await fetch(path, {cache: "no-store", mode: "same-origin", method: args ? "POST" : "GET",

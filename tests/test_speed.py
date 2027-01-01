@@ -106,7 +106,7 @@ LAZY_CAPS = {"account-sync.js": (31_000, 9_000),
              "self-improve.js": (4_800, 2_000),
              "app-shelf.js": (6_700, 2_600),
              "key-shield.js": (8_600, 3_200),
-             "update.js": (13_700, 4_500),
+             "update.js": (14_200, 4_700),  # honest copy restored
              # update.css: popup-only styles, lazy with update.js so
              # the shell cap stands (measured ~700/320)
              "update.css": (900, 420),
