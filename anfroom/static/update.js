@@ -177,7 +177,7 @@ function showUpdate(info, force) {
       bar.hidden = true;
       status.textContent = st.status === "cancelled"
         ? "Download cancelled."
-        : "No download is running.";
+        : "No download running.";
       now.hidden = false; now.disabled = !pick;
       now.textContent = pick ? "Download now"
         : "No build for this device";
