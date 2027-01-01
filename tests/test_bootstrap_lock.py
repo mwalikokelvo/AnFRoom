@@ -276,6 +276,9 @@ class BootstrapHostileExtra(unittest.TestCase):
         self.assertIn("clearPrimaryClip", java)
         self.assertIn("clears itself from the", java)
         self.assertIn('view.setText("")', java)
+        self.assertIn("EXTRA_IS_SENSITIVE", java)
+        self.assertIn("clearBootstrapClipboardIfExpired", java)
+        self.assertIn("onResume", java)
 
     def test_current_code_accessor_defaults_none(self):
         # serve() sets it in-process for the Android host UI; HTTP never does.
