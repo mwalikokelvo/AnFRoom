@@ -244,7 +244,13 @@ class ErrandBotsPoison(unittest.TestCase):
                       "We cannot offer a free meal.",
                       "No replacement sent.",
                       "Regarding your refund, please send the receipt.",
-                      "We are reviewing your voucher request."]:
+                      "We are reviewing your voucher request.",
+                      "We have not refunded you.",
+                      "We didn't send free meal vouchers.",
+                      "Refund issued? No.",
+                      "Refund approved? Not yet.",
+                      "If a refund issued, it would take 5 days.",
+                      "Credit issued in error and reversed."]:
             r = self._sent()
             self.assertFalse(record_reply(self.s, r, reply), reply)
             self.assertNotEqual(r["status"], "done", reply)
@@ -287,5 +293,26 @@ class ErrandBotsPoison(unittest.TestCase):
         calls = []
         out = dict(run_due(self.s, {"refund": lambda c: calls.append(1) or "x"}))
         self.assertEqual(calls, []); self.assertEqual(out[r["id"]], "revoked")
+
+    def test_preapprove_never_auto_approves_escalation(self):
+        r = self._sent(); approve(self.s, r); mark_sent(self.s, r, "id2")
+        record_reply(self.s, r, "Can you confirm the order number?")
+        self.assertEqual(r["status"], "awaiting_approval")
+        preapprove(self.s, "refund")
+        self.assertEqual(r["status"], "awaiting_approval")  # escalation unseen
+    def test_session_future_and_revive(self):
+        import time as _t
+        with self.assertRaises(ValueError):
+            session_stop_card(self.s, "charger", int(_t.time()) + 9999,
+                              240, "Not Charging")
+        preapprove(self.s, "timed")
+        c, _ = session_stop_card(self.s, "charger", int(_t.time()), 240,
+                                 "Not Charging")
+        c["status"] = "unknown"; c["next_check"] = None; self.s.save()
+        c2, new = session_stop_card(self.s, "charger",
+                                    c["facts"]["started_at"], 240,
+                                    "Not Charging")
+        self.assertFalse(new); self.assertEqual(c2["status"], "approved")
+        self.assertIsNotNone(c2["next_check"])
 
 if __name__ == "__main__": unittest.main()

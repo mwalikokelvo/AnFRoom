@@ -120,7 +120,8 @@ def preapprove(store, lane, by="user"):
     for c in store.d["cards"]:  # the lane yes covers cards already waiting
         if c["lane"] == lane and c["status"] in (
                 "awaiting_approval", "awaiting_preapproval") and not (
-                lane == "refund" and c.get("sends", 0) >= c.get("max_sends", 3)):
+                # escalation wording is never auto-approved unseen
+                lane == "refund" and c.get("sends", 0) >= 2):
             c["status"] = "approved"; c["approved_by"] = "preapproval:" + lane
             if lane == "refund" and not c.get("next_check"):
                 c["next_check"] = int(time.time())
@@ -384,7 +385,7 @@ def address_watch_card(store, url, pasted_text, area="", interval_h=24):
     c["facts"].update({"clues": clues, "area": area,
                        "queries": address_queries(clues, area),
                        "list_price": max(clues["prices"], default=None),
-                       "list_price_guessed": len(clues["prices"]) > 1,
+                       "list_price_guessed": not re.search(r"\b(listed|list price|asking)\b", pasted_text or "", re.I),
                        "sold_price": None})
     store.save(); return c, new
 
@@ -393,7 +394,7 @@ def record_sale(store, c, sold_price, now=None):
     """Close a price watch with the list-vs-sold delta as the receipt."""
     if c["lane"] != "link" or c.get("watch") != "list_vs_sold":
         raise ValueError("price-watch cards only")
-    if c["status"] == "done": raise ValueError("sale already recorded")
+    if c["status"] != "watching": raise ValueError("sale only on a watching card")
     if not sold_price or sold_price <= 0:
         raise ValueError("sold price must be a positive amount")
     c["facts"]["sold_price"] = int(sold_price)
@@ -436,7 +437,8 @@ def record_reply(store, c, reply_text, now=None):
     codes = re.findall(r"\b[A-Z0-9]{4,}-[A-Z0-9]{4,}(?:-[A-Z0-9]+)?\b", t)
     denied = bool(re.search(
         r"\b(denied|declined|cannot|can't|unable|not eligible|no (?:refund|replacement|voucher|credit|free)|"
-        r"not (?:offer|provide|issue)|won't|will not)\b", t, re.I))
+        r"not (?:offer|provide|issue)|won't|will not|not yet|in error|reversed|"
+        r"not|never)\b|n't|\?\s*(?:no|not)\b|\bif\b[^.]{0,60}\bwould\b", t, re.I))
     confirmed = not denied and bool(re.search(
         r"\b(refunded|refund (?:issued|sent|processed|approved)|"
         r"vouchers? (?:sent|issued|attached|enclosed)|free meal vouchers?|"
@@ -473,11 +475,18 @@ def session_stop_card(store, service, started_at, free_minutes,
         raise ValueError("buffer must be smaller than the free window")
     if rate_per_hour is not None and rate_per_hour < 0:
         raise ValueError("rate_per_hour cannot be negative")
+    if int(started_at) > int(time.time()) + 60:
+        raise ValueError("started_at is in the future")
     if int(started_at) + free_minutes * 60 <= int(time.time()):
         raise ValueError("free window already over; stop it yourself now")
     stop_at = int(started_at) + int((free_minutes - buffer_min) * 60)
     c, new = timed_card(store, service, "stop", stop_at, verify_text,
                         account_hint=account_hint)
+    if not new and c["status"] in ("unknown", "cancelled", "done"):
+        # same session re-registered: revive instead of a stale dead card
+        c["status"] = ("approved" if "timed" in store.d["preapprovals"]
+                       else "awaiting_preapproval")
+        c["next_check"] = stop_at
     c["facts"].update({
         "started_at": int(started_at), "free_minutes": free_minutes,
         "buffer_min": buffer_min, "rate_per_hour": rate_per_hour,
