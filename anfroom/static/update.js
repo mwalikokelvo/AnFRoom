@@ -135,7 +135,7 @@ function showUpdate(info, force) {
           : fresh.status === "up_to_date"
           ? "Up to date (" + fresh.current + ") after all."
           : "Could not check just now" + (fresh.reason === "rate_limited" ? ": rate-limited" : "") + "; nothing claimed.";
-      } catch (e) { note.textContent = "Check failed: " + e.message; }
+      } catch (e) { note.textContent = "Check failed."; }
       again.disabled = false;
     });
     dlg.insertBefore(note, bar); dlg.insertBefore(again, bar);
