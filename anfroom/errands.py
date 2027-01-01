@@ -447,7 +447,7 @@ def record_reply(store, c, reply_text, now=None):
     codes = re.findall(r"\b[A-Z0-9]{4,}-[A-Z0-9]{4,}(?:-[A-Z0-9]+)?\b", t)
     denied = bool(re.search(
         r"\b(denied|declined|cannot|can't|unable|not eligible|no (?:refund|replacement|voucher|credit|free)|"
-        r"not (?:offer|provide|issue)|won't|will not|not yet|in error|reversed|pending|under review|mistake|mistakenly|"
+        r"not (?:offer|provide|issue)|won't|will not|not yet|in error|reversed|pending|under review|mistake|mistakenly|accidental(?:ly)?|erroneous(?:ly)?|inadvertent(?:ly)?|unintentional(?:ly)?|wrongly|by accident|"
         r"not|never)\b|n't|\?\s*(?:no|not)\b|\bif\b[^.]{0,60}\bwould\b", t, re.I))
     # a question is not a confirmation ("Have you been refunded?")
     interrogative = any("?" in seg for seg in re.split(r"(?<=[.!])\s+", t)
