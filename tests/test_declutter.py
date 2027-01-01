@@ -11,7 +11,8 @@ from html.parser import HTMLParser
 
 STATIC = pathlib.Path(__file__).resolve().parents[1] / "anfroom" / "static"
 
-PRIMARY = ["hero-h", "summary", "views-h", "interfaces", "signin-h",
+PRIMARY = ["hero-h", "summary", "live-board-h", "live-board-app",
+           "views-h", "interfaces", "signin-h",
            "token", "needs-h", "flight-h", "blocked-h", "done-h",
            "activity-h", "decisions-h", "work-h", "board-h",
            "presence-h", "gate-h", "gate", "stop-h", "stop",

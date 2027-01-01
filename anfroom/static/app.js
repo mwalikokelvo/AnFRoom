@@ -161,7 +161,7 @@ function clearDashboard() {
   $("live-state").textContent = "Live updates off until sign-in.";
   $("digest").textContent = "No digest loaded yet.";
   $("pause-state").textContent = "Pause state unknown until loaded.";
-  globalThis.clearPartnerRuns?.(); globalThis.clearControlRoom?.();
+  globalThis.clearPartnerRuns?.(); globalThis.clearControlRoom?.(); globalThis.clearLiveBoard?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
   globalThis.resetWorkBadge?.();
   $("stop").textContent = "Pause all agents";
@@ -573,7 +573,19 @@ async function load(quiet = false) {
       checkForUpdate();
     }
     $("summary").textContent = d.summary;
-    renderCounts(d); renderTableSeats(d.presence); renderViews(d); renderActivity(d.activity || []);
+    renderCounts(d);
+    if (globalThis.renderLiveBoard) globalThis.renderLiveBoard(d);
+    else if (!globalThis.__liveBoardLoading) {
+      globalThis.__liveBoardLoading = true;
+      const css = document.createElement("link");
+      css.rel = "stylesheet"; css.href = "/live-board.css";
+      document.head.append(css);
+      const js = document.createElement("script");
+      js.src = "/live-board.js";
+      js.onerror = () => { globalThis.__liveBoardLoading = false; };
+      document.body.append(js);
+    }
+    renderTableSeats(d.presence); renderViews(d); renderActivity(d.activity || []);
     renderWork(d); renderRoutines(d.routines || []); renderNotifications(d.notifications || []);
     globalThis.renderGitRepos?.(d.git_repos || []); renderBoard(d.board);
     renderSeats(d.seats); renderIntegrations(d.integrations);
@@ -1686,7 +1698,7 @@ $("backup-create").addEventListener("click", async () => {
 
 // UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
-  const groups={overview:["hero-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
+  const groups={overview:["hero-h","live-board-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
     work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
     code:["lanes-h","gate-h"],
