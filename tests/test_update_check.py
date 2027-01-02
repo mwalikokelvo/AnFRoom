@@ -112,6 +112,20 @@ class ReleaseInfoTest(unittest.TestCase):
         self.assertEqual(brief_notes(None), [])
         self.assertLessEqual(len(brief_notes("x" * 900)[0]), 90)
 
+    def test_brief_notes_video_regression_no_other_platform(self):
+        # Jan 1 owner video, Windows: popup showed macOS Apple
+        # Silicon instructions and raw ** markdown from the old
+        # server's release body. Brief notes must carry neither.
+        body = ("# AnFRoom\n## Download\n"
+                "- **macOS (Apple Silicon):** open the .dmg\n"
+                "- **Windows:** run the .exe\n"
+                "## What changed\n- **Faster** room sync\n")
+        notes = brief_notes(body)
+        self.assertEqual(notes, ["Faster room sync"])
+        joined = " ".join(notes)
+        for banned in ("macOS", "Apple", "**", "#", "Windows"):
+            self.assertNotIn(banned, joined)
+
     def test_brief_notes_heading_state_and_walls(self):
         # Setext/bold/quoted/no-space headings open a skipped
         # section; subheadings of a skipped section stay skipped;

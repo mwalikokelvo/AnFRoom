@@ -129,12 +129,17 @@ class LauncherTest(unittest.TestCase):
         thread.is_alive.return_value = False
         with patch.object(launcher.Path, "mkdir"), \
              patch.object(server, "start_bound_host", return_value=(thread, "http://127.0.0.1:4567/")), \
-             patch.object(launcher.webbrowser, "open") as opened:
+             patch.object(launcher, "open_room",
+                          return_value="native") as opened:
             self.assertEqual(launcher.main(["--data-dir", "synthetic"]), 0)
-            opened.assert_called_once_with("http://127.0.0.1:4567/")
+            opened.assert_called_once_with("http://127.0.0.1:4567/",
+                                           browser=False)
+        import io
         with patch.object(launcher.Path, "mkdir"), \
              patch.object(server, "start_bound_host", side_effect=RuntimeError("occupied")), \
-             patch.object(launcher.webbrowser, "open") as opened:
+             patch.object(launcher, "probe_existing", return_value=None), \
+             patch.object(launcher.sys, "stdin", io.StringIO()), \
+             patch.object(launcher, "open_room") as opened:
             self.assertEqual(launcher.main(["--data-dir", "synthetic"]), 1)
             opened.assert_not_called()
 
@@ -148,12 +153,40 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(roomhost.start("synthetic"), "http://127.0.0.1:8765/")
             start.assert_called_once()
         thread.is_alive.return_value = False
+        roomhost._thread, roomhost._url = None, None
+        # Port held by something else: fallback port, never dead-end.
+        calls = []
+        def flaky(db, port):
+            calls.append(port)
+            if port == 8765:
+                raise RuntimeError("room failed to bind")
+            return thread, "http://127.0.0.1:%d/" % port
         with patch.object(roomhost.os, "makedirs"), \
-             patch.object(server, "start_bound_host", side_effect=RuntimeError("occupied")):
-            with self.assertRaisesRegex(RuntimeError, "occupied"):
+             patch.object(roomhost, "_probe", return_value=None), \
+             patch.object(server, "start_bound_host", side_effect=flaky):
+            self.assertEqual(roomhost.start("synthetic"),
+                             "http://127.0.0.1:8766/")
+        self.assertEqual(calls, [8765, 8766])
+        # Healthy same-version stale instance: reuse it.
+        roomhost._thread, roomhost._url = None, None
+        from anfroom import __version__
+        with patch.object(roomhost.os, "makedirs"), \
+             patch.object(roomhost, "_probe", return_value={
+                 "service": "anfroom", "ok": True,
+                 "version": __version__}), \
+             patch.object(server, "start_bound_host",
+                          side_effect=RuntimeError("bind")):
+            self.assertEqual(roomhost.start("synthetic"),
+                             "http://127.0.0.1:8765/")
+        # Every port fails: plain message, no raw bind error.
+        roomhost._thread, roomhost._url = None, None
+        with patch.object(roomhost.os, "makedirs"), \
+             patch.object(roomhost, "_probe", return_value=None), \
+             patch.object(server, "start_bound_host",
+                          side_effect=RuntimeError("bind")):
+            with self.assertRaisesRegex(RuntimeError, "tap Retry"):
                 roomhost.start("synthetic")
-        self.assertIsNone(roomhost._url)
-        self.assertIsNone(roomhost._thread)
+        roomhost._thread, roomhost._url = None, None
 
     def test_java_uses_returned_url_not_health(self):
         java = (ROOT / "packaging/android/app/src/main/java/app/kevoroom/MainActivity.java").read_text()
@@ -247,3 +280,168 @@ class MacPackagingTest(unittest.TestCase):
         self.assertIn(
             r"if (/iphone|ipad|ipod|cros|chrome\s?os|chromebook/"
             r".test(ua)) return null", upd)
+
+
+class StaleServerIdentityTest(unittest.TestCase):
+    """Jan 1 video: old 0.1.0 server held 8765, new build failed
+    bind invisibly, browser showed old popup. Identity must be
+    explicit and the failure must stay readable."""
+
+    def _run_main_bind_fails(self, existing, no_browser=True):
+        import io, contextlib
+        out = io.StringIO()
+        argv = ["--port", "8765"] + (["--no-browser"]
+                                     if no_browser else [])
+        with patch("anfroom.server.start_bound_host",
+                   side_effect=RuntimeError("room failed to bind")), \
+             patch.object(launcher, "probe_existing",
+                          return_value=existing), \
+             patch.object(launcher.sys, "stdin", io.StringIO()), \
+             patch.object(launcher, "open_room",
+                          return_value="native") as opened, \
+             contextlib.redirect_stdout(out):
+            rc = launcher.main(argv)
+        return rc, out.getvalue(), opened
+
+    def test_older_server_named_never_opened_as_new(self):
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "kevo-room", "ok": True})
+        self.assertEqual(rc, 1)
+        self.assertIn("older room server", text)
+        self.assertIn("unknown (older build)", text)
+        self.assertIn("not this build", text)
+        opened.assert_not_called()
+
+    def test_older_versioned_server_named(self):
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "anfroom", "version": "0.1.0"})
+        self.assertEqual(rc, 1)
+        self.assertIn("version 0.1.0", text)
+        opened.assert_not_called()
+
+    def test_same_version_already_running_opens(self):
+        from anfroom import __version__
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "anfroom", "version": __version__,
+             "ok": True}, no_browser=False)
+        self.assertEqual(rc, 0)
+        self.assertIn("already running", text)
+        opened.assert_called_once_with("http://127.0.0.1:8765/",
+                                       browser=False)
+
+    def test_newer_and_unhealthy_and_spoofed_versions(self):
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "anfroom", "version": "9.9.9", "ok": True})
+        self.assertEqual(rc, 1)
+        self.assertIn("newer room server (version 9.9.9)", text)
+        opened.assert_not_called()
+        from anfroom import __version__
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "anfroom", "version": __version__,
+             "ok": False})
+        self.assertEqual(rc, 1)
+        self.assertIn("unhealthy", text)
+        opened.assert_not_called()
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "anfroom",
+             "version": "1.0\x1b[31m\nspoof", "ok": True})
+        self.assertEqual(rc, 1)
+        self.assertNotIn("spoof", text)
+        self.assertIn("unknown (older build)", text)
+
+    def test_probe_classifies_and_refuses_redirects(self):
+        import io, json as _json, urllib.error
+        def fake_open_factory(payload, error=False):
+            class Opener:
+                def open(self, url, timeout=None):
+                    if error:
+                        raise urllib.error.HTTPError(
+                            url, 503, "x", {},
+                            io.BytesIO(_json.dumps(payload).encode()))
+                    return io.BytesIO(_json.dumps(payload).encode())
+            return lambda *a, **k: Opener()
+        for payload, expected in (
+                ({"service": "anfroom", "version": "0.2.2"}, True),
+                ({"service": "kevo-room"}, True),
+                ({"service": "other"}, False)):
+            with patch.object(
+                    launcher.urllib.request, "build_opener",
+                    fake_open_factory(payload)):
+                got = launcher.probe_existing(8765)
+            self.assertEqual(got is not None, expected, payload)
+        # 503 body still identifies a database-broken room.
+        with patch.object(
+                launcher.urllib.request, "build_opener",
+                fake_open_factory({"service": "anfroom",
+                                   "version": "0.2.2",
+                                   "ok": False}, error=True)):
+            self.assertEqual(
+                launcher.probe_existing(8765)["version"], "0.2.2")
+        # Redirect handler refuses every redirect.
+        handler = launcher._NoRedirect()
+        self.assertIsNone(handler.redirect_request(
+            None, None, 302, "x", {}, "http://127.0.0.1:9/health"))
+
+    def test_foreign_port_holder_honest(self):
+        rc, text, opened = self._run_main_bind_fails(None)
+        self.assertEqual(rc, 1)
+        self.assertIn("Another program may be using that port", text)
+        opened.assert_not_called()
+
+    def test_health_and_update_current_match_package_version(self):
+        from anfroom import __version__
+        from anfroom.server import health
+        from anfroom.update_check import CURRENT_VERSION
+        room = Mock()
+        room.db.execute.return_value.fetchone.return_value = (1,)
+        with patch("anfroom.server._has_owner", return_value=True):
+            status, body = health(room)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["version"], __version__)
+        self.assertEqual(CURRENT_VERSION, __version__)
+
+
+class NativeWindowTest(unittest.TestCase):
+    """Owner correction Jan 1: packaged build is an app window,
+    not a localhost browser tab."""
+
+    def test_native_by_default_browser_only_when_asked(self):
+        with patch.object(launcher, "open_native_window",
+                          return_value=True) as native, \
+             patch.object(launcher.webbrowser, "open") as opened:
+            self.assertEqual(
+                launcher.open_room("http://127.0.0.1:8765/"),
+                "native")
+            native.assert_called_once()
+            opened.assert_not_called()
+            self.assertEqual(
+                launcher.open_room("http://127.0.0.1:8765/",
+                                   browser=True), "browser")
+            opened.assert_called_once()
+
+    def test_native_failure_labelled_fallback_never_silent(self):
+        import io, contextlib
+        out = io.StringIO()
+        with patch.object(launcher, "open_native_window",
+                          side_effect=RuntimeError("no webview")), \
+             patch.object(launcher.webbrowser, "open") as opened, \
+             contextlib.redirect_stdout(out):
+            mode = launcher.open_room("http://127.0.0.1:8765/")
+        self.assertEqual(mode, "browser-fallback")
+        self.assertIn("Native app window could not open",
+                      out.getvalue())
+        opened.assert_called_once()
+
+    def test_release_builds_bundle_native_window(self):
+        wf = (ROOT / ".github/workflows/release-build.yml").read_text()
+        self.assertEqual(wf.count("pywebview=="), 3)
+        self.assertEqual(wf.count("--collect-all webview"), 3)
+
+
+class AndroidBindFailureTest(unittest.TestCase):
+    def test_no_raw_runtime_error_dead_screen(self):
+        java = (ROOT / "packaging/android/app/src/main/java/app/kevoroom/MainActivity.java").read_text()
+        self.assertNotIn('showMessage("Room failed to start: " + failure)',
+                         java)
+        self.assertIn('"Retry"', java)
+        self.assertIn("Your room data is kept", java)

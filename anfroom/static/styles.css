@@ -602,3 +602,7 @@ h1[id],h2[id]{scroll-margin-top:10.5rem}
   body:not([data-nav]) .rail button,body[data-nav="bar"] .rail button{font-size:.72em;overflow-wrap:anywhere}}
 /* Declutter folds. */
 .fold{margin-bottom:1rem}.fold>summary{min-height:48px;cursor:pointer;padding:.65rem .9rem;border:1px solid var(--line2);border-radius:1rem}.fold:has(>section[hidden]){display:none}
+
+body.signed-out :is(.views-panel,.activity-panel,.panel-grid,#pill,
+[aria-labelledby="live-board-h"],.table-scene,#counts){display:none!important}
+.display-menu>summary{cursor:pointer;padding:.5rem;color:#f3e9c8;list-style:none}

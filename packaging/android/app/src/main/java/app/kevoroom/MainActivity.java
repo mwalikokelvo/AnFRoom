@@ -306,7 +306,20 @@ public class MainActivity extends Activity {
                         showBootstrapCode(firstRunCode);
                     }
                 } else {
-                    showMessage("Room failed to start: " + failure);
+                    showMessage("Your room could not start on this "
+                            + "phone. Close other apps that may be "
+                            + "using it, then tap Retry.");
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Room could not start")
+                            .setMessage("Something else on this phone "
+                                    + "is using the room's port, or "
+                                    + "the room needs a fresh start. "
+                                    + "Your room data is kept.")
+                            .setPositiveButton("Retry",
+                                    (dialog, which) -> showLocal())
+                            .setNegativeButton("Close",
+                                    (dialog, which) -> finish())
+                            .show();
                 }
             });
         }).start();

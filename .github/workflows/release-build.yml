@@ -42,14 +42,14 @@ jobs:
       - name: Version must match the package
         run: grep -q "__version__ = \"$APP_VERSION\"" anfroom/__init__.py
       - run: pip install pyinstaller==6.11.1 pillow==11.0.0
-          cryptography==44.0.0
+          cryptography==44.0.0 pywebview==5.4
       - run: python packaging/make_icons.py icons
       - name: Build portable binary
         run: >
           python -m PyInstaller --onefile --name AnFRoom
           --icon icons/icon-256.png
           --add-data "anfroom/static:anfroom/static"
-          --collect-submodules anfroom
+          --collect-submodules anfroom --collect-all webview
           packaging/launcher.py
       - name: Smoke test the built app
         run: |
@@ -121,7 +121,7 @@ jobs:
         shell: bash
         run: grep -q "__version__ = \"$APP_VERSION\"" anfroom/__init__.py
       - run: pip install pyinstaller==6.11.1 pillow==11.0.0
-          cryptography==44.0.0
+          cryptography==44.0.0 pywebview==5.4
       - run: python packaging/make_icons.py icons
       - name: Build portable exe
         shell: bash
@@ -129,7 +129,7 @@ jobs:
           python -m PyInstaller --onefile --name AnFRoom
           --icon icons/anfroom.ico
           --add-data "anfroom/static;anfroom/static"
-          --collect-submodules anfroom
+          --collect-submodules anfroom --collect-all webview
           packaging/launcher.py
       - name: Smoke test the built app
         shell: pwsh
@@ -249,7 +249,7 @@ jobs:
           grep -q "__version__ = \"$APP_VERSION\"" anfroom/__init__.py
           test "$(uname -m)" = "arm64"
       - run: pip install pyinstaller==6.11.1 pillow==11.0.0
-          cryptography==44.0.0
+          cryptography==44.0.0 pywebview==5.4
       - run: python packaging/make_icons.py icons
       - name: Build .icns from generated PNGs (iconutil, built in)
         run: |
@@ -271,7 +271,7 @@ jobs:
           --icon icons/anfroom.icns
           --osx-bundle-identifier app.kevoroom
           --add-data "anfroom/static:anfroom/static"
-          --collect-submodules anfroom
+          --collect-submodules anfroom --collect-all webview
           packaging/launcher.py
       - name: Ad-hoc sign + verify (not notarized, no Developer ID)
         run: |

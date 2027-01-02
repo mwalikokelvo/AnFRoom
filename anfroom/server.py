@@ -7,6 +7,7 @@ from .core import Room
 from .hardening import RateLimiter, WebPolicy, verify_github_signature
 from .imports import loads_bounded
 from .downloads import DownloadManager
+from . import __version__
 from .update_check import UpdateChecker
 
 STATIC = Path(__file__).parent / "static"
@@ -630,6 +631,9 @@ def _dispatch(room, token, method, args):
         "checkin": lambda: room.checkin(actor),
         "stale_agents": lambda: room.stale_agents(actor),
         "digest": lambda: room.digest(actor),
+        "bridge_preview": lambda: room.bridge_preview(actor, args.get("schema_text", "")),
+        "bridge_checklist": lambda: room.bridge_checklist(actor, args.get("schema_text", ""), args.get("table", ""), args.get("op", "insert"), args.get("checked")),
+        "bridge_export": lambda: room.bridge_export(actor, args.get("schema_text", ""), args.get("table", ""), args.get("op", "insert"), args.get("checked")),
         "dashboard": lambda: room.dashboard(actor, args.get("day_start")),
         "retention_preview": lambda: __import__("anfroom.retention_preview", fromlist=["preview"]).preview(room, actor, args.get("keep_days", 90), args.get("notice_days", 7), args.get("starts_at"), args.get("batch", 100)),
         "ask": lambda: room.ask(actor, args.get("query", "")),
@@ -1200,8 +1204,10 @@ def health(room):
         room.db.execute("SELECT 1 FROM agents LIMIT 1").fetchone()
     except Exception:
         return 503, {"ok": False, "service": "anfroom",
+                     "version": __version__,
                      "error": "database unavailable"}
     return 200, {"ok": True, "service": "anfroom",
+                 "version": __version__,
                  "bootstrap_required": not _has_owner(room)}
 
 
