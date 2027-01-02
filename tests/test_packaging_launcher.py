@@ -440,8 +440,7 @@ class NativeWindowTest(unittest.TestCase):
 
 class AndroidBindFailureTest(unittest.TestCase):
     def test_no_raw_runtime_error_dead_screen(self):
-        java = (ROOT / "packaging/android/app/src/main/java/app/"
-                "kevoroom/MainActivity.java").read_text()
+        java = (ROOT / "packaging/android/app/src/main/java/app/kevoroom/MainActivity.java").read_text()
         self.assertNotIn('showMessage("Room failed to start: " + failure)',
                          java)
         self.assertIn('"Retry"', java)

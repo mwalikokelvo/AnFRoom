@@ -120,7 +120,7 @@ class DeclutterJan1Tests(unittest.TestCase):
                     "live-board-h"):
             self.assertIn("body.signed-out", css)
             self.assertIn(sel, css)
-        self.assertIn('classList.toggle("signed-out"', app)
+        self.assertIn('classList?.toggle("signed-out"', app)
         # Duplicate Digest panel gone; hero summary + API remain.
         self.assertNotIn('id="digest-h"', html)
         self.assertIn('id="summary"', html)

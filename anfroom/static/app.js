@@ -696,7 +696,7 @@ $("save").addEventListener("click", async () => {
     if (pendingOwner !== attempt || attempt.gen !== generation) return;
     if (me.role !== "owner") throw new Error("That token is not the owner token.");
     localStorage.setItem(tokenKey, token);
-    document.body.classList.remove("signed-out");
+    document.body?.classList?.remove("signed-out");
     pendingOwner = null;
     $("token").value = ""; document.dispatchEvent(new Event("anfroom-signed-in")); await load();
   } catch (e) {
@@ -708,7 +708,7 @@ $("save").addEventListener("click", async () => {
   }
 });
 $("forget").addEventListener("click", () => {
-  document.body.classList.add("signed-out");
+  document.body?.classList?.add("signed-out");
   pendingOwner = null;
   localStorage.removeItem(tokenKey); $("token").value = ""; clearDashboard();
   document.dispatchEvent(new Event("anfroom-signed-out"));
@@ -809,7 +809,7 @@ toggle("contrast", "contrast", "anfroom-contrast");
 })();
 toggle("text", "large", "anfroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
-document.body.classList.toggle("signed-out",
+document.body?.classList?.toggle("signed-out",
   !localStorage.getItem(tokenKey));
 if (localStorage.getItem(tokenKey)) load();
 
