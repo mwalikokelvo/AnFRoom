@@ -32,6 +32,7 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || r.status);
       localStorage.setItem(tokenKey, d.token);
+      document.body?.classList?.remove("signed-out");
       code.value = ""; name.value = ""; box.remove();
       document.dispatchEvent(new Event("anfroom-signed-in"));
       setStatus("Owner created.");

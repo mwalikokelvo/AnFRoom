@@ -2,9 +2,14 @@
 
 ## Unreleased
 
-- Native app window: packaged desktop builds open AnFRoom in its
-  own window, not a browser tab (--browser opts in; native failure
-  is labelled before any fallback). Stale-server guard: if an older
+- Native app window: packaged Windows/macOS builds open AnFRoom
+  in its own window, not a browser tab (--browser opts in; native
+  failure is labelled before any fallback; Linux needs GTK/WebKit
+  system libraries for the native window, else labelled browser
+  fallback). Android: port conflict reuses a healthy same-version
+  room or falls back to a nearby port (sign-in token is per-origin,
+  so re-paste it there; room data is kept), plain Retry dialog
+  instead of a raw error screen. Stale-server guard: if an older
   room server holds the port, the launcher names it instead of
   flashing shut while the browser shows the old build.
 - Declutter: signed-out first screen is sign-in (empty Views /

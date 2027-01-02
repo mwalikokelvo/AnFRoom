@@ -105,7 +105,8 @@ def _version_key(value):
                  re.split(r"[-+]", value)[0].split("."))
 
 def _hold(message):
-    """Keep a double-clicked console readable instead of flashing shut."""
+    """Keep the failure readable: console when there is one, a
+    native message window when there is not (windowed builds)."""
     print(message)
     try:
         interactive = sys.stdin is not None and sys.stdin.isatty()
@@ -116,6 +117,21 @@ def _hold(message):
             input("Press Enter to close. ")
         except (EOFError, KeyboardInterrupt):
             pass
+        return 1
+    try:
+        import html as _html
+        import webview
+        webview.create_window(
+            "AnFRoom could not start",
+            html="<body style='font-family:sans-serif;padding:2em'>"
+                 "<h2>AnFRoom could not start</h2><p>%s</p>"
+                 "<p>Close this window, fix the above, then run "
+                 "AnFRoom again.</p></body>"
+                 % _html.escape(message),
+            width=560, height=380)
+        webview.start()
+    except Exception:
+        pass
     return 1
 
 
