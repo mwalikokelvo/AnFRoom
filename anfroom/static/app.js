@@ -25,7 +25,6 @@ function scrollToId(id) {
   if (window.showGroupFor) window.showGroupFor(id);
   document.getElementById(id).scrollIntoView({behavior: reducedMotion.matches ? "auto" : "smooth"});
 }
-
 function setStatus(text) { $("status").textContent = text; }
 function el(tag, text, cls) {
   const n = document.createElement(tag);
@@ -175,7 +174,6 @@ async function decide(id, outcome) {
     await load();
   } catch (e) { setStatus(e.message); }
 }
-
 function attentionCard(i) {
   const c = el("article", "", "card attention-" + i.tier);
   c.dataset.room = i.room || "";
@@ -812,7 +810,6 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 document.body?.classList?.toggle("signed-out",
   !localStorage.getItem(tokenKey));
 if (localStorage.getItem(tokenKey)) load();
-
 function renderReplay(v) {
   replayView = v;
   const meta = $("replay-meta");
@@ -1472,7 +1469,6 @@ function renderTracker(d) {
       vCell(p.verdict, "prefect-healthy", p.reasons.join(", "))]),
     "No Prefect checks yet."));
 }
-
 async function loadTracker(gen) {
   try {
     const out = await api("tracker_snapshot");
@@ -1578,7 +1574,6 @@ document.addEventListener("keydown", (e) => {
     cards[next].focus();
   }
 });
-
 // -- Board pin/snooze, Seats, Integrations (shell) --
 function boardCard(item) {
   const c = el("article", "", "card work-card");
@@ -1661,7 +1656,6 @@ function renderIntegrations(data) {
     box.append(c);
   });
 }
-
 // Offline relay actions.
 $("offline-send").addEventListener("click", async () => {
   try {
@@ -1697,14 +1691,12 @@ $("backup-create").addEventListener("click", async () => {
     await load(true);
   } catch (e) { setStatus(e.message); }
 });
-
-// UI shell: one calm group at a time (Dec 13 overhaul). DOM/API unchanged.
 (function uiShell(){
   const groups={overview:["hero-h","live-board-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
     work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
     partners:["presence-h","offline-h","seats-h","integrations-h"],
     code:["lanes-h","gate-h"],
-    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","folderlib-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","update-h","bridge-h","fleet-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
+    more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","folderlib-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","update-h","bridge-h","fleet-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h","picture-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));
   const lazyDone={};
   function lazy(name,host,label,after){
@@ -1738,6 +1730,7 @@ $("backup-create").addEventListener("click", async () => {
       lazy("paved-paths.js","paved-paths-app","Paved Paths");
       lazy("fresh-probe.js","fresh-probe-app","Fresh-Context Probe");
       lazy("factory-dispatch.js","factory-dispatch-app","Factory Dispatch");
+      lazy("picture-review.js","picture-app","Picture");
       lazy("more.js","doctor","More panels",()=>{
         const d=document.getElementById("doctor");
         if(d && d.textContent.includes("could not load")) d.textContent="";
@@ -1777,7 +1770,6 @@ $("backup-create").addEventListener("click", async () => {
     window.scrollTo({top:sec.getBoundingClientRect().top+window.scrollY-190,behavior:"instant"});};
     jump(); requestAnimationFrame(jump);}
 })();
-
 // the kill switch and always works.
 let pillState = "idle";
 let pillRecognition = null;
@@ -1965,7 +1957,6 @@ document.getElementById("update-check-now")?.addEventListener(
     document.body.append(s);
   });
 
-
 // Account sync lazy-loads for signed-in devices or on section open,
 // so cold load never pays for the opt-in crypto client (SPEED.md).
 (() => { let done = false;
@@ -1976,7 +1967,6 @@ document.getElementById("update-check-now")?.addEventListener(
   document.getElementById("account-sync")
     ?.addEventListener("click", load, { once: true });
 })();
-
 // Signal proof lazy-loads on first Prepare tap (SPEED.md).
 (() => { let done = false;
   document.getElementById("signal-prepare")
@@ -1986,7 +1976,6 @@ document.getElementById("update-check-now")?.addEventListener(
       sc.onload = () => document.getElementById("signal-prepare")?.click();
       document.body.append(sc); }, { once: true });
 })();
-
 
 // First-run bootstrap form lazy-loads only when no owner exists
 // and no token is stored (SPEED.md shell budget).
