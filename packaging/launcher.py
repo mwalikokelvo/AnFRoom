@@ -65,7 +65,8 @@ def probe_existing(port, timeout=2):
     answers. Loopback only, redirects refused, error bodies parsed
     (a database-broken room still identifies itself).
     """
-    opener = urllib.request.build_opener(_NoRedirect)
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _NoRedirect)
     try:
         with opener.open("http://127.0.0.1:%d/health" % port,
                          timeout=timeout) as resp:
@@ -87,12 +88,14 @@ def probe_existing(port, timeout=2):
     return None
 
 
-_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+_VERSION_RE = re.compile(r"\d{1,6}\.\d{1,6}\.\d{1,6}"
+                         r"(?:[-+][0-9A-Za-z.-]{1,16})?\Z")
 
 
 def _clean_version(value):
     """Strict version or None; never echo untrusted console text."""
-    if isinstance(value, str) and _VERSION_RE.match(value):
+    if isinstance(value, str) and len(value) <= 32 \
+            and _VERSION_RE.fullmatch(value):
         return value
     return None
 

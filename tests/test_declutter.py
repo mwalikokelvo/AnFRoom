@@ -24,7 +24,7 @@ FOLDED = ["as-h", "workflow-h", "intake-h", "portable-h", "routines-h",
           "ack-room", "ack-prefect", "ack-forms", "notifications-h",
           "retention-h", "replay-h", "control-room-h",
           "partner-runs-h", "lanes-h", "repo-register", "gate-create",
-          "assists", "seats-h", "integrations-h", "digest-h",
+          "assists", "seats-h", "integrations-h", 
           "offline-h", "key-backup", "harness-h", "teachback-h",
           "automation-h", "bots-h", "bot-create", "catalogue-h",
           "listing-h", "folderlib-h", "moderation-h", "optimizer-h",
@@ -83,8 +83,10 @@ class DeclutterTests(unittest.TestCase):
     def test_every_fold_labelled_and_closed(self):
         folds = self.html.count('<details class="fold">')
         labels = re.findall(r"<summary>([^<]+)</summary>", self.html)
-        self.assertGreaterEqual(folds, 63)
-        self.assertEqual(len(labels), folds)
+        # 62 after Digest duplicate panel removed (Jan 1 declutter;
+        # summary lives in hero, digest API unchanged).
+        self.assertGreaterEqual(folds, 62)
+        self.assertGreaterEqual(len(labels), folds)  # + Display menu
         self.assertTrue(all(label.strip() for label in labels))
         self.assertNotIn('<details class="fold" open', self.html)
 
@@ -105,3 +107,26 @@ class DeclutterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeclutterJan1Tests(unittest.TestCase):
+    def test_signed_out_first_screen_and_display_menu(self):
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        css = (STATIC / "styles.css").read_text(encoding="utf-8")
+        app = (STATIC / "app.js").read_text(encoding="utf-8")
+        self.assertIn('<body class="signed-out">', html)
+        self.assertIn('class="display-menu"', html)
+        for sel in (".views-panel", ".activity-panel", ".panel-grid",
+                    "live-board-h"):
+            self.assertIn("body.signed-out", css)
+            self.assertIn(sel, css)
+        self.assertIn('classList.toggle("signed-out"', app)
+        # Duplicate Digest panel gone; hero summary + API remain.
+        self.assertNotIn('id="digest-h"', html)
+        self.assertIn('id="summary"', html)
+
+    def test_bridge_dispatch_wired(self):
+        server = (STATIC.parent / "server.py").read_text(encoding="utf-8")
+        for method in ("bridge_preview", "bridge_checklist",
+                       "bridge_export"):
+            self.assertIn('"%s"' % method, server)

@@ -159,7 +159,6 @@ function clearDashboard() {
   $("lp-result")?.replaceChildren(); if ($("lp-copy")) $("lp-copy").disabled = true;
   $("summary").textContent = "Sign in to see what needs you.";
   $("live-state").textContent = "Live updates off until sign-in.";
-  $("digest").textContent = "No digest loaded yet.";
   $("pause-state").textContent = "Pause state unknown until loaded.";
   globalThis.clearPartnerRuns?.(); globalThis.clearControlRoom?.(); globalThis.clearLiveBoard?.();
   paused = null; publicPaused = null; lastDashboard = null; activeView = "all"; askQuery = ""; activeAsk = ""; $("ask").value = ""; renderViews(null);
@@ -591,7 +590,6 @@ async function load(quiet = false) {
     renderSeats(d.seats); renderIntegrations(d.integrations);
     globalThis.renderGate?.(d.gate); globalThis.renderAssists?.(d.assists || []);
     maybeNotify(d);
-    $("digest").textContent = d.summary;
     try {
       const att = await api("needs_you");
       if (gen !== generation) return;
@@ -698,6 +696,7 @@ $("save").addEventListener("click", async () => {
     if (pendingOwner !== attempt || attempt.gen !== generation) return;
     if (me.role !== "owner") throw new Error("That token is not the owner token.");
     localStorage.setItem(tokenKey, token);
+    document.body.classList.remove("signed-out");
     pendingOwner = null;
     $("token").value = ""; document.dispatchEvent(new Event("anfroom-signed-in")); await load();
   } catch (e) {
@@ -709,6 +708,7 @@ $("save").addEventListener("click", async () => {
   }
 });
 $("forget").addEventListener("click", () => {
+  document.body.classList.add("signed-out");
   pendingOwner = null;
   localStorage.removeItem(tokenKey); $("token").value = ""; clearDashboard();
   document.dispatchEvent(new Event("anfroom-signed-out"));
@@ -809,6 +809,8 @@ toggle("contrast", "contrast", "anfroom-contrast");
 })();
 toggle("text", "large", "anfroom-large-text");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+document.body.classList.toggle("signed-out",
+  !localStorage.getItem(tokenKey));
 if (localStorage.getItem(tokenKey)) load();
 
 function renderReplay(v) {
@@ -1700,7 +1702,7 @@ $("backup-create").addEventListener("click", async () => {
 (function uiShell(){
   const groups={overview:["hero-h","live-board-h","views-h","signin-h","as-h","activity-h","replay-h","needs-h","flight-h","blocked-h","done-h"],
     work:["decisions-h","control-room-h","partner-runs-h","portable-h","intake-h","workflow-h","work-h","board-h","routines-h","ack-tracker-h","tw-h","la-h","tip-h","notifications-h","retention-h"],
-    partners:["presence-h","offline-h","seats-h","integrations-h","digest-h"],
+    partners:["presence-h","offline-h","seats-h","integrations-h"],
     code:["lanes-h","gate-h"],
     more:["reel-h","teachback-h","automation-h","bots-h","catalogue-h","folderlib-h","listing-h","moderation-h","optimizer-h","doctor-h","desk-h","update-h","bridge-h","fleet-h","stop-h","harness-h","toolbox-h","security-desk-h","agent-guard-h","self-improve-h","app-shelf-h","free-shelf-h","key-shield-h","seven-layers-h","stack-desk-h","drift-gates-h","paved-paths-h","fresh-probe-h","factory-dispatch-h"]};
   const owner={}; Object.entries(groups).forEach(([g,ids])=>ids.forEach(id=>owner[id]=g));

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Native app window: packaged desktop builds open AnFRoom in its
+  own window, not a browser tab (--browser opts in; native failure
+  is labelled before any fallback). Stale-server guard: if an older
+  room server holds the port, the launcher names it instead of
+  flashing shut while the browser shows the old build.
+- Declutter: signed-out first screen is sign-in (empty Views /
+  activity / board / talk pill hidden until sign-in), display
+  controls fold into one Display menu, duplicate Digest panel
+  removed (summary stays in hero, digest API unchanged), Bridge
+  Desk preview/checklist/export wired to the server (was dead).
+
 - Mobile bottom tab bar: on narrow screens the rail groups become
   a fixed bottom tab bar in Bar navigation (non-Bar drawers keep
   their own layout), with safe-area insets and fast-scroll

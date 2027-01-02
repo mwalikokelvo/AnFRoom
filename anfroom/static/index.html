@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/motion.css">
 </head>
-<body>
+<body class="signed-out">
 <header class="topbar">
   <a class="brand" href="#top" aria-label="AnFRoom home">
     <span class="crest" aria-hidden="true">&#9884;</span>
@@ -23,6 +23,7 @@
     <input id="ask" type="search" autocomplete="off" placeholder="Ask the room &#8212; needs, blocked, partners&#8230;">
     <button type="submit">Ask</button>
   </form>
+  <details class="display-menu"><summary>Display</summary>
   <nav class="top-actions" aria-label="Display and refresh">
     <button id="refresh" type="button" class="ghost">Refresh</button>
     <button id="contrast" type="button" class="ghost" aria-pressed="false">Contrast</button>
@@ -34,6 +35,7 @@
       <select id="nav-style" aria-label="Navigation style"></select>
     </label>
   </nav>
+  </details>
 </header>
 <button id="nav-toggle" type="button" class="secondary" aria-expanded="false" aria-controls="rail">Sections</button>
 <nav class="rail" id="rail" aria-label="AnFRoom sections">
@@ -437,7 +439,6 @@
     <textarea id="assist-context" rows="3"></textarea>
     <div class="row"><button id="assist-create" type="button" class="secondary">Request assist</button></div></details>
   </section>
-  <details class="fold"><summary>Digest</summary><section aria-labelledby="digest-h"><h2 id="digest-h">Digest</h2><p id="digest">No digest loaded yet.</p></section></details>
   <section aria-labelledby="presence-h"><h2 id="presence-h">Partners</h2><div id="presence" class="partner-grid"></div></section>
   <details class="fold"><summary>Offline relay</summary><section aria-labelledby="offline-h">
     <h2 id="offline-h">Offline relay — store &amp; forward</h2>
