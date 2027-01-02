@@ -58,7 +58,8 @@ _FILE_EXCEPTIONS = {
     "anfroom/static/intake.js": (_OLD + "IntakeShared",),
     "anfroom/static/signal.js": ('"' + _OLD_ROOM + '"',),
     "anfroom/static/update.js": (_OLD_ROOM_TITLE + "Native",),
-    "packaging/launcher.py": ('"' + _OLD_ROOM_TITLE + '"',
+    "packaging/launcher.py": ('"' + _OLD + '-room"',
+                              '"' + _OLD_ROOM_TITLE + '"',
                               '"' + _OLD_ROOM + '"',
                               '"' + _OLD_ROOM + '.db"',
                               _OLD_ROOM.upper() + "_DB"),
@@ -72,7 +73,8 @@ _FILE_EXCEPTIONS = {
     "tests/test_downloads.py": (_OLD_ROOM_TITLE,),
     "tests/test_app_shelf.py": (_OLD_ROOM_TITLE,),
     ".github/workflows/release-build.yml": (_OLD_ROOM.upper() + "_",),
-    "tests/test_packaging_launcher.py": (_OLD_ROOM_TITLE,
+    "tests/test_packaging_launcher.py": ('"' + _OLD + '-room"',
+                                         _OLD_ROOM_TITLE,
                                          _OLD_ROOM + ".db"),
 }
 _BINARY = re.compile(

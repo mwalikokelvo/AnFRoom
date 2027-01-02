@@ -11,6 +11,8 @@ import argparse
 import json
 import os
 import sys
+import re
+import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -48,17 +50,32 @@ def db_file(folder):
     return legacy
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 def probe_existing(port, timeout=2):
     """Identify a room server already holding the loopback port.
 
     Returns its /health dict, or None when nothing identifiable
-    answers. Loopback only; never used to claim a foreign service.
+    answers. Loopback only, redirects refused, error bodies parsed
+    (a database-broken room still identifies itself).
     """
+    opener = urllib.request.build_opener(_NoRedirect)
     try:
-        with urllib.request.urlopen(
-                "http://127.0.0.1:%d/health" % port,
-                timeout=timeout) as resp:
-            info = json.loads(resp.read(65536).decode("utf-8", "replace"))
+        with opener.open("http://127.0.0.1:%d/health" % port,
+                         timeout=timeout) as resp:
+            raw = resp.read(65536)
+    except urllib.error.HTTPError as exc:
+        try:
+            raw = exc.read(65536)
+        except Exception:
+            return None
+    except Exception:
+        return None
+    try:
+        info = json.loads(raw.decode("utf-8", "replace"))
     except Exception:
         return None
     if isinstance(info, dict) and info.get("service") in (
@@ -67,10 +84,28 @@ def probe_existing(port, timeout=2):
     return None
 
 
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+
+
+def _clean_version(value):
+    """Strict version or None; never echo untrusted console text."""
+    if isinstance(value, str) and _VERSION_RE.match(value):
+        return value
+    return None
+
+
+def _version_key(value):
+    return tuple(int(part) for part in
+                 re.split(r"[-+]", value)[0].split("."))
+
 def _hold(message):
     """Keep a double-clicked console readable instead of flashing shut."""
     print(message)
-    if sys.stdin is not None and sys.stdin.isatty():
+    try:
+        interactive = sys.stdin is not None and sys.stdin.isatty()
+    except Exception:
+        interactive = False
+    if interactive:
         try:
             input("Press Enter to close. ")
         except (EOFError, KeyboardInterrupt):
@@ -109,21 +144,30 @@ def main(argv=None):
     except RuntimeError as exc:
         existing = probe_existing(args.port)
         if existing is not None:
-            theirs = str(existing.get("version") or "unknown (older build)")
-            if theirs == __version__:
+            theirs = _clean_version(existing.get("version"))
+            if theirs == __version__ and existing.get("ok"):
                 print("AnFRoom %s is already running at "
                       "http://127.0.0.1:%d/ - opening it."
                       % (__version__, args.port))
                 if not args.no_browser:
                     webbrowser.open("http://127.0.0.1:%d/" % args.port)
                 return 0
+            if theirs is None:
+                label, direction = "unknown (older build)", "older"
+            elif _version_key(theirs) < _version_key(__version__):
+                label, direction = theirs, "older"
+            elif _version_key(theirs) > _version_key(__version__):
+                label, direction = theirs, "newer"
+            else:
+                label, direction = theirs, "same-version but unhealthy"
             return _hold(
-                "An older room server (version %s) is already running "
+                "A %s room server (version %s) is already running "
                 "on port %d, so AnFRoom %s did not start. The page in "
-                "your browser is that older server, not this build. "
-                "Stop the old server (close its window), then run "
+                "your browser is that server, not this build. "
+                "Stop that server (close its window), then run "
                 "AnFRoom %s again. Your room data is kept."
-                % (theirs, args.port, __version__, __version__))
+                % (direction, label, args.port, __version__,
+                   __version__))
         return _hold("AnFRoom %s failed to start on port %d: %s. "
                      "Another program may be using that port."
                      % (__version__, args.port, exc))
