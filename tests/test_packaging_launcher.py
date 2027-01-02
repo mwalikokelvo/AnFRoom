@@ -129,12 +129,17 @@ class LauncherTest(unittest.TestCase):
         thread.is_alive.return_value = False
         with patch.object(launcher.Path, "mkdir"), \
              patch.object(server, "start_bound_host", return_value=(thread, "http://127.0.0.1:4567/")), \
-             patch.object(launcher.webbrowser, "open") as opened:
+             patch.object(launcher, "open_room",
+                          return_value="native") as opened:
             self.assertEqual(launcher.main(["--data-dir", "synthetic"]), 0)
-            opened.assert_called_once_with("http://127.0.0.1:4567/")
+            opened.assert_called_once_with("http://127.0.0.1:4567/",
+                                           browser=False)
+        import io
         with patch.object(launcher.Path, "mkdir"), \
              patch.object(server, "start_bound_host", side_effect=RuntimeError("occupied")), \
-             patch.object(launcher.webbrowser, "open") as opened:
+             patch.object(launcher, "probe_existing", return_value=None), \
+             patch.object(launcher.sys, "stdin", io.StringIO()), \
+             patch.object(launcher, "open_room") as opened:
             self.assertEqual(launcher.main(["--data-dir", "synthetic"]), 1)
             opened.assert_not_called()
 
@@ -148,12 +153,40 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(roomhost.start("synthetic"), "http://127.0.0.1:8765/")
             start.assert_called_once()
         thread.is_alive.return_value = False
+        roomhost._thread, roomhost._url = None, None
+        # Port held by something else: fallback port, never dead-end.
+        calls = []
+        def flaky(db, port):
+            calls.append(port)
+            if port == 8765:
+                raise RuntimeError("room failed to bind")
+            return thread, "http://127.0.0.1:%d/" % port
         with patch.object(roomhost.os, "makedirs"), \
-             patch.object(server, "start_bound_host", side_effect=RuntimeError("occupied")):
-            with self.assertRaisesRegex(RuntimeError, "occupied"):
+             patch.object(roomhost, "_probe", return_value=None), \
+             patch.object(server, "start_bound_host", side_effect=flaky):
+            self.assertEqual(roomhost.start("synthetic"),
+                             "http://127.0.0.1:8766/")
+        self.assertEqual(calls, [8765, 8766])
+        # Healthy same-version stale instance: reuse it.
+        roomhost._thread, roomhost._url = None, None
+        from anfroom import __version__
+        with patch.object(roomhost.os, "makedirs"), \
+             patch.object(roomhost, "_probe", return_value={
+                 "service": "anfroom", "ok": True,
+                 "version": __version__}), \
+             patch.object(server, "start_bound_host",
+                          side_effect=RuntimeError("bind")):
+            self.assertEqual(roomhost.start("synthetic"),
+                             "http://127.0.0.1:8765/")
+        # Every port fails: plain message, no raw bind error.
+        roomhost._thread, roomhost._url = None, None
+        with patch.object(roomhost.os, "makedirs"), \
+             patch.object(roomhost, "_probe", return_value=None), \
+             patch.object(server, "start_bound_host",
+                          side_effect=RuntimeError("bind")):
+            with self.assertRaisesRegex(RuntimeError, "tap Retry"):
                 roomhost.start("synthetic")
-        self.assertIsNone(roomhost._url)
-        self.assertIsNone(roomhost._thread)
+        roomhost._thread, roomhost._url = None, None
 
     def test_java_uses_returned_url_not_health(self):
         java = (ROOT / "packaging/android/app/src/main/java/app/kevoroom/MainActivity.java").read_text()
@@ -403,3 +436,13 @@ class NativeWindowTest(unittest.TestCase):
         wf = (ROOT / ".github/workflows/release-build.yml").read_text()
         self.assertEqual(wf.count("pywebview=="), 3)
         self.assertEqual(wf.count("--collect-all webview"), 3)
+
+
+class AndroidBindFailureTest(unittest.TestCase):
+    def test_no_raw_runtime_error_dead_screen(self):
+        java = (ROOT / "packaging/android/app/src/main/java/app/"
+                "kevoroom/MainActivity.java").read_text()
+        self.assertNotIn('showMessage("Room failed to start: " + failure)',
+                         java)
+        self.assertIn('"Retry"', java)
+        self.assertIn("Your room data is kept", java)

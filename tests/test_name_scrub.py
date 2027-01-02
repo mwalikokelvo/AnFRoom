@@ -65,7 +65,7 @@ _FILE_EXCEPTIONS = {
                               _OLD_ROOM.upper() + "_DB"),
     "packaging/android/app/build.gradle": (_OLD_ROOM.upper() + "_",),
     "packaging/android/app/src/main/python/roomhost.py":
-        ('"' + _OLD_ROOM + '.db"',),
+        ('"' + _OLD + '-room"', '"' + _OLD_ROOM + '.db"',),
     "tests/test_account_sync.py": (),
     "tests/test_name_scrub.py": (),
     "tests/test_update_check.py": (_OLD_ROOM_TITLE,
