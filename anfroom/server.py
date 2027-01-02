@@ -45,6 +45,7 @@ STATIC_FILES = {
     "/paved-paths.js": ("paved-paths.js", "text/javascript; charset=utf-8"),
     "/factory-dispatch.js": ("factory-dispatch.js", "text/javascript; charset=utf-8"),
     "/fresh-probe.js": ("fresh-probe.js", "text/javascript; charset=utf-8"),
+    "/picture-review.js": ("picture-review.js", "text/javascript; charset=utf-8"),
     "/app-shelf.js": ("app-shelf.js", "text/javascript; charset=utf-8"),
     "/free-shelf.js": ("free-shelf.js", "text/javascript; charset=utf-8"),
     "/update.js": ("update.js", "text/javascript; charset=utf-8"),
@@ -273,7 +274,9 @@ TOOLS = ["whoami", "inbox", "needs_you", "request_review", "request_handoff", "a
          "stack_catalog", "stack_pick", "stack_cost", "stack_plan",
          "factory_skill_plan", "factory_story_shorts",
          "factory_claim_check",
-         "probe_plan", "probe_report"]
+         "probe_plan", "probe_report",
+         "picture_snapshot", "picture_version_add", "picture_note_add",
+         "picture_note_answer", "picture_gate", "picture_export"]
 
 E2EE_READ_METHODS = {"messages", "inbox", "needs_you", "list_reviews",
                      "list_steer", "list_devices", "room_key_wraps",
@@ -537,6 +540,12 @@ def _dispatch(room, token, method, args):
         "factory_claim_check": lambda: __import__("anfroom.factory_dispatch", fromlist=["claim_check"]).claim_check(),
         "probe_plan": lambda: __import__("anfroom.fresh_probe", fromlist=["plan"]).plan(args.get("spec") or {}),
         "probe_report": lambda: __import__("anfroom.fresh_probe", fromlist=["report"]).report(args.get("spec") or {}),
+        "picture_snapshot": lambda: __import__("anfroom.picture_review", fromlist=["snapshot"]).snapshot(room, actor),
+        "picture_version_add": lambda: __import__("anfroom.picture_review", fromlist=["add_version"]).add_version(room, actor, args.get("title", ""), args.get("factors") or {}),
+        "picture_note_add": lambda: __import__("anfroom.picture_review", fromlist=["add_note"]).add_note(room, actor, args.get("version_ids") or [], args.get("body", "")),
+        "picture_note_answer": lambda: __import__("anfroom.picture_review", fromlist=["answer_note"]).answer_note(room, actor, args["note_id"], args.get("before", ""), args.get("after", "")),
+        "picture_gate": lambda: __import__("anfroom.picture_review", fromlist=["gate_action"]).gate_action(room, actor, args.get("verb", ""), args["version_id"]),
+        "picture_export": lambda: __import__("anfroom.picture_review", fromlist=["export_json"]).export_json(room, actor),
         "guard_state": lambda: __import__("anfroom.agent_guard", fromlist=["state"]).state(room, actor),
         "guard_risk_map": lambda: __import__("anfroom.agent_guard", fromlist=["risk_map"]).risk_map(room, actor),
         "guard_scopes": lambda: {"scopes": __import__("anfroom.agent_guard", fromlist=["scopes"]).scopes(room, actor)},
