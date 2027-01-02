@@ -2,8 +2,11 @@
 
 Starts the room server on loopback only, stores the database in the
 user's own data folder (every install starts empty), waits for its own
-successful bind, then opens the room in the default browser. Closing
-this window (or Ctrl+C) stops the room. No account, no cloud, no
+successful bind, then opens the room in its own native app window
+(WebView2/WKWebView/GTK via pywebview) - never a browser tab by
+default. --browser is an explicit opt-in; if the native window
+cannot open, that is said plainly before any browser fallback.
+Closing the app window (or Ctrl+C) stops the room. No account, no cloud, no
 telemetry: partners reach this host only through an HTTPS tunnel or
 relay the user sets up, exactly as README/HARDENING describe.
 """
@@ -113,11 +116,46 @@ def _hold(message):
     return 1
 
 
+def open_native_window(url, title="AnFRoom"):
+    """Open the room in a native app window; block until closed.
+
+    Returns True when the native window ran. Raises on failure so
+    the caller can label the fallback honestly - never silently
+    downgrade an app to a browser tab.
+    """
+    import webview
+    webview.create_window(title, url, width=1180, height=820,
+                          min_size=(380, 560))
+    webview.start()
+    return True
+
+
+def open_room(url, browser=False):
+    """Native window by default; browser only when asked or when
+    the native window honestly cannot open. Returns mode string."""
+    if browser:
+        webbrowser.open(url)
+        return "browser"
+    try:
+        open_native_window(url)
+        return "native"
+    except Exception as exc:
+        print("Native app window could not open (%s). Opening in "
+              "your browser instead - the room itself is unchanged."
+              % type(exc).__name__)
+        webbrowser.open(url)
+        return "browser-fallback"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="anfroom", description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", default=None)
-    parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--no-browser", action="store_true",
+                        help="headless: no window at all (CI/smoke)")
+    parser.add_argument("--browser", action="store_true",
+                        help="open in the default browser instead of "
+                             "the native app window")
     parser.add_argument("--version", action="store_true")
     parser.add_argument("--self-check", action="store_true")
     args = parser.parse_args(argv)
@@ -131,6 +169,13 @@ def main(argv=None):
     if args.self_check:
         import cryptography  # desktop E2EE crypto must be bundled
         print("self-check ok: cryptography %s" % cryptography.__version__)
+        try:
+            import webview  # native app window must be bundled
+            print("self-check ok: native window (pywebview) present")
+        except Exception as exc:
+            print("self-check FAILED: native window missing (%s)"
+                  % type(exc).__name__)
+            return 1
         return 0
 
     folder = Path(args.data_dir) if args.data_dir else data_dir()
@@ -150,7 +195,8 @@ def main(argv=None):
                       "http://127.0.0.1:%d/ - opening it."
                       % (__version__, args.port))
                 if not args.no_browser:
-                    webbrowser.open("http://127.0.0.1:%d/" % args.port)
+                    open_room("http://127.0.0.1:%d/" % args.port,
+                              browser=args.browser)
                 return 0
             if theirs is None:
                 label, direction = "unknown (older build)", "older"
@@ -173,10 +219,20 @@ def main(argv=None):
                      % (__version__, args.port, exc))
     print("AnFRoom %s is running at %s" % (__version__, url))
     print("Data folder: %s" % Path(db_path).parent)
-    print("First run: register the owner in the page, keep the token safe.")
-    print("Close this window or press Ctrl+C to stop the room.")
-    if not args.no_browser:
-        webbrowser.open(url)
+    print("First run: register the owner in the app, keep the token safe.")
+    if args.no_browser:
+        print("Headless mode: no window. Ctrl+C stops the room.")
+        try:
+            while thread.is_alive():
+                thread.join(timeout=1)
+        except KeyboardInterrupt:
+            print("AnFRoom stopped.")
+        return 0
+    print("Close the AnFRoom window to stop the room.")
+    mode = open_room(url, browser=args.browser)
+    if mode == "native":
+        print("AnFRoom window closed; room stopped.")
+        return 0
     try:
         while thread.is_alive():
             thread.join(timeout=1)

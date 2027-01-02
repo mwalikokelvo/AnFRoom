@@ -264,7 +264,8 @@ class StaleServerIdentityTest(unittest.TestCase):
              patch.object(launcher, "probe_existing",
                           return_value=existing), \
              patch.object(launcher.sys, "stdin", io.StringIO()), \
-             patch.object(launcher.webbrowser, "open") as opened, \
+             patch.object(launcher, "open_room",
+                          return_value="native") as opened, \
              contextlib.redirect_stdout(out):
             rc = launcher.main(argv)
         return rc, out.getvalue(), opened
@@ -292,7 +293,8 @@ class StaleServerIdentityTest(unittest.TestCase):
              "ok": True}, no_browser=False)
         self.assertEqual(rc, 0)
         self.assertIn("already running", text)
-        opened.assert_called_once_with("http://127.0.0.1:8765/")
+        opened.assert_called_once_with("http://127.0.0.1:8765/",
+                                       browser=False)
 
     def test_newer_and_unhealthy_and_spoofed_versions(self):
         rc, text, opened = self._run_main_bind_fails(
@@ -364,3 +366,40 @@ class StaleServerIdentityTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["version"], __version__)
         self.assertEqual(CURRENT_VERSION, __version__)
+
+
+class NativeWindowTest(unittest.TestCase):
+    """Owner correction Jan 1: packaged build is an app window,
+    not a localhost browser tab."""
+
+    def test_native_by_default_browser_only_when_asked(self):
+        with patch.object(launcher, "open_native_window",
+                          return_value=True) as native, \
+             patch.object(launcher.webbrowser, "open") as opened:
+            self.assertEqual(
+                launcher.open_room("http://127.0.0.1:8765/"),
+                "native")
+            native.assert_called_once()
+            opened.assert_not_called()
+            self.assertEqual(
+                launcher.open_room("http://127.0.0.1:8765/",
+                                   browser=True), "browser")
+            opened.assert_called_once()
+
+    def test_native_failure_labelled_fallback_never_silent(self):
+        import io, contextlib
+        out = io.StringIO()
+        with patch.object(launcher, "open_native_window",
+                          side_effect=RuntimeError("no webview")), \
+             patch.object(launcher.webbrowser, "open") as opened, \
+             contextlib.redirect_stdout(out):
+            mode = launcher.open_room("http://127.0.0.1:8765/")
+        self.assertEqual(mode, "browser-fallback")
+        self.assertIn("Native app window could not open",
+                      out.getvalue())
+        opened.assert_called_once()
+
+    def test_release_builds_bundle_native_window(self):
+        wf = (ROOT / ".github/workflows/release-build.yml").read_text()
+        self.assertEqual(wf.count("pywebview=="), 3)
+        self.assertEqual(wf.count("--collect-all webview"), 3)
