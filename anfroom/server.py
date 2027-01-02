@@ -7,6 +7,7 @@ from .core import Room
 from .hardening import RateLimiter, WebPolicy, verify_github_signature
 from .imports import loads_bounded
 from .downloads import DownloadManager
+from . import __version__
 from .update_check import UpdateChecker
 
 STATIC = Path(__file__).parent / "static"
@@ -1200,8 +1201,10 @@ def health(room):
         room.db.execute("SELECT 1 FROM agents LIMIT 1").fetchone()
     except Exception:
         return 503, {"ok": False, "service": "anfroom",
+                     "version": __version__,
                      "error": "database unavailable"}
     return 200, {"ok": True, "service": "anfroom",
+                 "version": __version__,
                  "bootstrap_required": not _has_owner(room)}
 
 

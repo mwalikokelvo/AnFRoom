@@ -8,8 +8,10 @@ telemetry: partners reach this host only through an HTTPS tunnel or
 relay the user sets up, exactly as README/HARDENING describe.
 """
 import argparse
+import json
 import os
 import sys
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -46,6 +48,36 @@ def db_file(folder):
     return legacy
 
 
+def probe_existing(port, timeout=2):
+    """Identify a room server already holding the loopback port.
+
+    Returns its /health dict, or None when nothing identifiable
+    answers. Loopback only; never used to claim a foreign service.
+    """
+    try:
+        with urllib.request.urlopen(
+                "http://127.0.0.1:%d/health" % port,
+                timeout=timeout) as resp:
+            info = json.loads(resp.read(65536).decode("utf-8", "replace"))
+    except Exception:
+        return None
+    if isinstance(info, dict) and info.get("service") in (
+            "anfroom", "kevo-room"):
+        return info
+    return None
+
+
+def _hold(message):
+    """Keep a double-clicked console readable instead of flashing shut."""
+    print(message)
+    if sys.stdin is not None and sys.stdin.isatty():
+        try:
+            input("Press Enter to close. ")
+        except (EOFError, KeyboardInterrupt):
+            pass
+    return 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="anfroom", description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
@@ -75,8 +107,26 @@ def main(argv=None):
     try:
         thread, url = start_bound_host(db_path, args.port)
     except RuntimeError as exc:
-        print("AnFRoom failed to start: %s" % exc)
-        return 1
+        existing = probe_existing(args.port)
+        if existing is not None:
+            theirs = str(existing.get("version") or "unknown (older build)")
+            if theirs == __version__:
+                print("AnFRoom %s is already running at "
+                      "http://127.0.0.1:%d/ - opening it."
+                      % (__version__, args.port))
+                if not args.no_browser:
+                    webbrowser.open("http://127.0.0.1:%d/" % args.port)
+                return 0
+            return _hold(
+                "An older room server (version %s) is already running "
+                "on port %d, so AnFRoom %s did not start. The page in "
+                "your browser is that older server, not this build. "
+                "Stop the old server (close its window), then run "
+                "AnFRoom %s again. Your room data is kept."
+                % (theirs, args.port, __version__, __version__))
+        return _hold("AnFRoom %s failed to start on port %d: %s. "
+                     "Another program may be using that port."
+                     % (__version__, args.port, exc))
     print("AnFRoom %s is running at %s" % (__version__, url))
     print("Data folder: %s" % Path(db_path).parent)
     print("First run: register the owner in the page, keep the token safe.")

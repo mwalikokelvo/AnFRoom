@@ -247,3 +247,62 @@ class MacPackagingTest(unittest.TestCase):
         self.assertIn(
             r"if (/iphone|ipad|ipod|cros|chrome\s?os|chromebook/"
             r".test(ua)) return null", upd)
+
+
+class StaleServerIdentityTest(unittest.TestCase):
+    """Jan 1 video: old 0.1.0 server held 8765, new build failed
+    bind invisibly, browser showed old popup. Identity must be
+    explicit and the failure must stay readable."""
+
+    def _run_main_bind_fails(self, existing):
+        import io, contextlib
+        out = io.StringIO()
+        with patch("anfroom.server.start_bound_host",
+                   side_effect=RuntimeError("room failed to bind")), \
+             patch.object(launcher, "probe_existing",
+                          return_value=existing), \
+             patch.object(launcher.webbrowser, "open") as opened, \
+             contextlib.redirect_stdout(out):
+            rc = launcher.main(["--port", "8765", "--no-browser"])
+        return rc, out.getvalue(), opened
+
+    def test_older_server_named_never_opened_as_new(self):
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "kevo-room", "ok": True})
+        self.assertEqual(rc, 1)
+        self.assertIn("older room server", text)
+        self.assertIn("unknown (older build)", text)
+        self.assertIn("not this build", text)
+        opened.assert_not_called()
+
+    def test_older_versioned_server_named(self):
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "anfroom", "version": "0.1.0"})
+        self.assertEqual(rc, 1)
+        self.assertIn("version 0.1.0", text)
+        opened.assert_not_called()
+
+    def test_same_version_already_running_opens(self):
+        from anfroom import __version__
+        rc, text, opened = self._run_main_bind_fails(
+            {"service": "anfroom", "version": __version__})
+        self.assertEqual(rc, 0)
+        self.assertIn("already running", text)
+
+    def test_foreign_port_holder_honest(self):
+        rc, text, opened = self._run_main_bind_fails(None)
+        self.assertEqual(rc, 1)
+        self.assertIn("Another program may be using that port", text)
+        opened.assert_not_called()
+
+    def test_health_and_update_current_match_package_version(self):
+        from anfroom import __version__
+        from anfroom.server import health
+        from anfroom.update_check import CURRENT_VERSION
+        room = Mock()
+        room.db.execute.return_value.fetchone.return_value = (1,)
+        with patch("anfroom.server._has_owner", return_value=True):
+            status, body = health(room)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["version"], __version__)
+        self.assertEqual(CURRENT_VERSION, __version__)
