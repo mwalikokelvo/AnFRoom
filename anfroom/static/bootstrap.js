@@ -5,14 +5,14 @@
   const lab = (id, text) => { const n = el("label", text);
     n.htmlFor = id; return n; };
   const box = el("div"); box.id = "bb";
-  const name = inp("bn", "text"), code = inp("bc", "password");
+  const name = inp("bn", "text"); name.id = "bn";
+  const code = inp("bc", "password"); code.id = "bc";
   const go = el("button", "Create owner and sign in");
   go.id = "bgo"; go.type = "button";
   const row = el("div", null, "row form-actions"); row.append(go);
   box.append(el("h3", "First run: create the owner"),
-    el("p", "No owner yet. Enter the one-time code from the " +
-      "server console (shown in-app on Android). " +
-      "Restarting the server replaces it."),
+    el("p", "No owner yet. Enter the one-time code shown " +
+      "in the app/console. Restarting replaces it."),
     lab("bn", "Owner name"), name,
     lab("bc", "Bootstrap code"), code, row);
   $("signin").append(box);
