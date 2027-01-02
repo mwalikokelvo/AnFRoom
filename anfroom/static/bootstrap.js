@@ -1,14 +1,11 @@
 "use strict";
-/* First-run form, lazy only when /health says bootstrap_required.
-   createElement/textContent only. */
 (() => {
   const inp = (id, type) => { const n = el("input");
     n.id = id; n.type = type; n.autocomplete = "off"; return n; };
   const lab = (id, text) => { const n = el("label", text);
     n.htmlFor = id; return n; };
   const box = el("div"); box.id = "bb";
-  const name = inp("bn", "text"); name.id = "bn";
-  const code = inp("bc", "password"); code.id = "bc";
+  const name = inp("bn", "text"), code = inp("bc", "password");
   const go = el("button", "Create owner and sign in");
   go.id = "bgo"; go.type = "button";
   const row = el("div", null, "row form-actions"); row.append(go);
