@@ -3,7 +3,7 @@
    by factor intersection, before/after answers, human-only
    approve/share/post/delete with honest receipts, JSON export. */
 (function pictureReview() {
-  const host = document.getElementById("picture-review-app");
+  const host = document.getElementById("picture-app");
   if (!host) return;
   let snap = {versions: [], notes: [], receipts: []};
 
@@ -41,7 +41,8 @@
     const status = mk("p", snap.versions.length + " version(s) · " +
       snap.notes.length + " note(s) · " + snap.receipts.length +
       " gate receipt(s). Approve / share / post / delete are " +
-      "human-only; an agent attempt is blocked with a receipt.",
+      "human-only; an agent attempt is blocked with a receipt. "
+      + "Local. Device UNVERIFIED.",
       "meta");
     host.append(status);
 
