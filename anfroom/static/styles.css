@@ -603,19 +603,11 @@ h1[id],h2[id]{scroll-margin-top:10.5rem}
 /* Declutter folds. */
 .fold{margin-bottom:1rem}.fold>summary{min-height:48px;cursor:pointer;padding:.65rem .9rem;border:1px solid var(--line2);border-radius:1rem}.fold:has(>section[hidden]){display:none}
 
-/* Declutter (owner, Jan 1 2027): signed-out first screen is
-   sign-in, not empty panels; display controls fold into one menu. */
-body.signed-out .views-panel,
-body.signed-out .activity-panel,
-body.signed-out .panel-grid,
+body.signed-out .views-panel,body.signed-out .activity-panel,
+body.signed-out .panel-grid,body.signed-out #pill,
 body.signed-out section[aria-labelledby="live-board-h"],
-body.signed-out .table-scene,
-body.signed-out #counts { display: none !important; }
-.display-menu { position: relative; }
-.display-menu > summary { cursor: pointer; padding: .55rem .9rem;
-  border: 1px solid var(--line, #2c5f4c); border-radius: 999px;
-  list-style: none; }
-.display-menu .top-actions { display: flex; flex-wrap: wrap;
-  gap: .4rem; padding: .6rem 0; }
-.display-menu > summary { color: #f3e9c8; }
-body.signed-out #pill { display: none !important; }
+body.signed-out .table-scene,body.signed-out #counts{display:none!important}
+.display-menu{position:relative}
+.display-menu>summary{cursor:pointer;padding:.5rem .8rem;color:#f3e9c8;
+border:1px solid #2c5f4c;border-radius:999px;list-style:none}
+.display-menu .top-actions{display:flex;flex-wrap:wrap;gap:.3rem;padding:.5rem 0}

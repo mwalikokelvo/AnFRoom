@@ -188,7 +188,7 @@ def main(argv=None):
                or str(db_file(folder)))
     from anfroom.server import start_bound_host
     try:
-        thread, url = start_bound_host(db_path, args.port)
+        thread, url = start_bound_host(db_path, args.port, timeout=90)
     except RuntimeError as exc:
         existing = probe_existing(args.port)
         if existing is not None:
